@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jirosearch"
-version = "0.5.1"
+version = "0.6.0"
 description = "Self-hosted, AI-native web search and scraping API. 9 engines, 12 social platforms, query graphs and an MCP server. No cloud, no credits, MIT."
 readme = "README.md"
 requires-python = ">=3.11"

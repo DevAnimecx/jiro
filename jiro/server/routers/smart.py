@@ -215,12 +215,11 @@ async def _execute_search(
 
 async def _execute_monitor_setup(intent: IntentResult, query: str) -> Dict[str, Any]:
     """Handle monitor/alert setup intent."""
-    # This would integrate with the monitors system (Pro feature)
     return {
         "type": "monitor_setup",
-        "message": "Monitor setup requires Pro subscription",
+        "message": "Monitor setup is not available in this release.",
         "query": query,
-        "suggestion": "Use /monitors endpoint with Pro API key",
+        "suggestion": "Use the durable task runtime to schedule recurring searches.",
     }
 
 

@@ -17,7 +17,6 @@ from typing import Optional
 
 
 CREDENTIALS_PATH = Path("~/.jiro/credentials.enc").expanduser()
-CLOUD_CONFIG_PATH = Path("~/.jiro/cloud.json").expanduser()  # Legacy fallback
 
 
 def _machine_fingerprint() -> bytes:
@@ -110,13 +109,6 @@ def save_credentials(data: dict) -> None:
     CREDENTIALS_PATH.write_bytes(encrypted)
     _set_permissions(CREDENTIALS_PATH)
 
-    # Remove legacy plaintext config if it exists
-    if CLOUD_CONFIG_PATH.exists():
-        try:
-            CLOUD_CONFIG_PATH.unlink()
-        except OSError:
-            pass
-
 
 def load_credentials() -> Optional[dict]:
     """Load credentials from encrypted file."""
@@ -130,16 +122,6 @@ def load_credentials() -> Optional[dict]:
         except Exception:
             pass
 
-    # Fallback: legacy plaintext config
-    if CLOUD_CONFIG_PATH.exists():
-        try:
-            data = json.loads(CLOUD_CONFIG_PATH.read_text(encoding="utf-8"))
-            # Migrate to encrypted storage
-            save_credentials(data)
-            return data
-        except Exception:
-            pass
-
     return None
 
 
@@ -149,12 +131,6 @@ def clear_credentials() -> bool:
     if CREDENTIALS_PATH.exists():
         try:
             CREDENTIALS_PATH.unlink()
-            found = True
-        except OSError:
-            pass
-    if CLOUD_CONFIG_PATH.exists():
-        try:
-            CLOUD_CONFIG_PATH.unlink()
             found = True
         except OSError:
             pass

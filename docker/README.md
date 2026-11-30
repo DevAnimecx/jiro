@@ -23,7 +23,7 @@ nothing outside it, and has no account, credit or license server.
 ```bash
 docker run -p 8000:8000 -v jiro-data:/data \
   -e JIRO_DB__PATH=/data/jiro.db \
-  ghcr.io/devanimecx/jiro:0.5.1
+  ghcr.io/devanimecx/jiro:0.6.0
 ```
 
 ### Docker Compose
@@ -31,7 +31,7 @@ docker run -p 8000:8000 -v jiro-data:/data \
 ```yaml
 services:
   jiro:
-    image: ghcr.io/devanimecx/jiro:0.5.1
+    image: ghcr.io/devanimecx/jiro:0.6.0
     ports:
       - "8000:8000"
     volumes:

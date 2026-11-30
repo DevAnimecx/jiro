@@ -13,7 +13,7 @@ This file is a factual snapshot. The repository and its docs are canonical.
 - Maintainer: Blackvault Technology
 - Repository: https://github.com/DevAnimecx/jiro
 - License: MIT
-- Version: 0.5.1
+- Version: 0.6.0
 - Python: 3.11+
 - Hosted service: none
 - Pricing: $0. No tiers, credits, accounts or license server.

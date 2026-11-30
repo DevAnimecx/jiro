@@ -5,6 +5,20 @@ All notable changes to Jiro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-11-30
+
+### Changed
+- Version 0.6.0, codename "Nexus".
+- Removed the last commercial-tier code: the `jiro_premium` package,
+  the legacy `~/.jiro/cloud.json` credential migration, and the "Pro
+  subscription" copy in the smart router.
+- Bumped the Python, JavaScript and Go SDK manifests to 0.6.0.
+- Added a no-cloud import gate (`tests/test_no_cloud_code.py`) so cloud,
+  billing and hosted-SaaS dependencies cannot return.
+
+### Removed
+- `jiro_premium/` and its license-gated feature wrappers.
+
 ## [0.5.1] - 2026-11-30
 
 ### Fixed

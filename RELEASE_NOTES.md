@@ -1,3 +1,28 @@
+# Jiro 0.6.0 — Nexus
+
+**Self-hosted only. MIT. Free.**
+
+The 0.6 line finishes the cloud removal and moves the agent surface to the
+stateless MCP 2026-07-28 protocol.
+
+## Install
+
+```bash
+pip install jirosearch==0.6.0
+jiro serve
+```
+
+## Highlights
+
+- **One package, no tiers.** `jiro_premium/`, the legacy cloud credential
+  migration and the last "Pro subscription" copy are gone.
+- **No cloud dependency gate.** A test fails if `firebase_admin`, `stripe`,
+  `supabase`, `jiro.cloud` or `jiro_cloud` reappears in the package.
+- **SDK versions aligned.** Python, JavaScript and Go SDKs plus the npm CLI
+  wrapper report 0.6.0.
+
+---
+
 # Jiro 0.5.1 — Self-Hosted Only
 
 **Released: November 30, 2026**

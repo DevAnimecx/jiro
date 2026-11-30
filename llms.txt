@@ -31,7 +31,7 @@ jiro serve
 
 ## Facts
 
-- Version: 0.5.1
+- Version: 0.6.0
 - License: MIT
 - Python: 3.11+
 - Price: $0. No tiers, credits, accounts or hosted service.
