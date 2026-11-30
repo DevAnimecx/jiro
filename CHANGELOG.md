@@ -49,6 +49,13 @@ hosted proxy endpoint.
   installed client.
 - `jiro connect --list` and `jiro connect --json`.
 - Client ids accept `claude-code`, `Claude Code`, `vs-code` and similar aliases.
+- **`POST /context`** (`jiro/context.py`) — search, optionally read the top
+  pages, filter by domain/date, and return one cited block under a token
+  budget. `fetch_pages=false` uses snippets only. The response reports
+  `budget.used`, per-source token counts, and the effective filters.
+- **MCP `get_context`** — the same behaviour for agents, returning the block
+  as text so it is not duplicated as JSON.
+- `docs/context.md`.
 
 ### Changed
 - `require_feature()` is now an identity dependency. Endpoints no longer check a
@@ -80,6 +87,13 @@ hosted proxy endpoint.
 - Clients launched with a bare `sys.executable` when `jiro` was not on PATH,
   which started a Python REPL instead of the server. The fallback is now
   `python -m jiro mcp`.
+- **`/search` ignored its filter parameters.** `include_domains`,
+  `exclude_domains`, `start_date`, `end_date`, `category` and `time_range` were
+  accepted and dropped. They are now applied to the response, included in the
+  cache key, and reported as `search_metadata.filtered_out`.
+- **`search_parallel` crashed when two engines succeeded.** It called
+  `dict.get` on `OrganicResult` models while merging. Fixed, and the merged
+  result now passes through the same filters.
 
 ### Breaking
 - `jiro auth` and `jiro license` no longer exist.

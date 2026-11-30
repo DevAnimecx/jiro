@@ -511,8 +511,9 @@ class JiroMCPServer:
                 "- Compare results across multiple engines\n"
                 "- Server health monitoring\n"
                 "- Budgeted query graphs with cited evidence packets\n"
+                "- Budgeted context blocks for prompts (get_context)\n"
                 "- Cache management and statistics\n\n"
-                "22 TOOLS: search, scrape, ai_search, search_hybrid, search_structured, "
+                "23 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
                 "social_scrape, social_search, social_batch, smart_search, smart_classify, "
                 "compare_engines, monitor_status, health_check, cache_stats, task_submit, "
                 "task_status, task_cancel, list_engines, list_social_platforms, "
@@ -765,6 +766,8 @@ class JiroMCPServer:
 
         if name == "search":
             return await self._tool_search(args, progress)
+        elif name == "get_context":
+            return await self._tool_get_context(args, progress)
         elif name == "search_graph":
             return await self._tool_search_graph(args, progress)
         elif name == "plan_search":
@@ -812,6 +815,7 @@ class JiroMCPServer:
                            data={
                                "available_tools": [
                                    {"name": "search", "description": "Search 9 engines (Google, Bing, Brave, etc.)"},
+                                   {"name": "get_context", "description": "Budgeted, cited context block for a prompt"},
                                    {"name": "search_graph", "description": "Budgeted query graph with cited packet"},
                                    {"name": "plan_search", "description": "Dry-run graph plan and cost estimate"},
                                    {"name": "scrape", "description": "Scrape URL to markdown/text/html/json"},
@@ -875,6 +879,91 @@ class JiroMCPServer:
             payload,
             summary=self._search_summary(payload, engine),
         )
+
+    async def _tool_get_context(self, args: Dict[str, Any],
+                                progress: ProgressReporter) -> Dict[str, Any]:
+        """Search, read and return one budgeted context block."""
+        from datetime import datetime
+
+        from jiro.context import build_context
+
+        query = self._require_query(args, "q", "query")
+        engine = self._validate_engine(args.get("engine"))
+        search_type = self._validate_type(args.get("type"), engine)
+        budget = self._validate_int(args, "token_budget", 4000, 200, 100_000)
+        max_sources = self._validate_int(args, "max_sources", 8, 1, 20)
+        max_fetch = self._validate_int(args, "max_fetch", 5, 0, 10)
+
+        fetch_pages = args.get("fetch_pages", True)
+        if not isinstance(fetch_pages, bool):
+            raise MCPError(INVALID_PARAMS, "'fetch_pages' must be a boolean",
+                           data={"field": "fetch_pages"})
+
+        fresh_days = None
+        if args.get("fresh_days") is not None:
+            fresh_days = self._validate_int(args, "fresh_days", 1, 1, 3650)
+
+        include = self._validate_str_list(
+            args, "include_domains", required=False, max_items=20)
+        exclude = self._validate_str_list(
+            args, "exclude_domains", required=False, max_items=20)
+
+        def _date(name: str) -> Optional[str]:
+            value = args.get(name)
+            if value in (None, ""):
+                return None
+            if not isinstance(value, str):
+                raise MCPError(INVALID_PARAMS, f"'{name}' must be a string",
+                               data={"field": name})
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError:
+                raise MCPError(INVALID_PARAMS,
+                               f"'{name}' must use YYYY-MM-DD",
+                               data={"field": name, "value": value}) from None
+            return value
+
+        start_date, end_date = _date("start_date"), _date("end_date")
+        if start_date and end_date and start_date > end_date:
+            raise MCPError(INVALID_PARAMS,
+                           "'start_date' must not be after 'end_date'",
+                           data={"field": "start_date"})
+
+        orchestrator = await self._require_orchestrator()
+        if progress.enabled:
+            progress.report(0.1, total=1.0, message="searching and reading")
+        payload = await build_context(
+            query,
+            orchestrator=orchestrator,
+            client=self.client,
+            token_budget=budget,
+            max_sources=max_sources,
+            engine=engine,
+            search_type=search_type,
+            fetch_pages=fetch_pages,
+            max_fetch=max_fetch,
+            fresh_days=fresh_days,
+            include_domains=include or None,
+            exclude_domains=exclude or None,
+            start_date=start_date,
+            end_date=end_date,
+        )
+        if progress.enabled:
+            progress.report(1.0, total=1.0, message="done")
+
+        used = payload["budget"]["used"]
+        text = payload.get("context") or "(no context assembled)"
+        lines = [
+            f"Context for: {query}",
+            f"Budget: {used}/{payload['budget']['requested']} tokens, "
+            f"{len(payload['sources'])} source(s)",
+            "",
+            text,
+        ]
+        warnings = payload.get("warnings") or []
+        if warnings:
+            lines.extend(["", "Notes:", *[f"- {w}" for w in warnings]])
+        return {"content": [{"type": "text", "text": "\n".join(lines)}]}
 
     async def _tool_search_graph(self, args: Dict[str, Any],
                                  progress: ProgressReporter) -> Dict[str, Any]:

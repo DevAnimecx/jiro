@@ -67,6 +67,43 @@ def estimate_tokens(text: str) -> int:
     return max(1, (len(text) + 3) // 4)
 
 
+def truncate_text(text: str, max_tokens: int) -> str:
+    """Trim ``text`` to roughly ``max_tokens`` on paragraph boundaries.
+
+    Used by the context builder, where a hard character cut in the middle of a
+    sentence makes the excerpt look broken to the model reading it. If the
+    first paragraph alone is over budget it is cut at a character boundary
+    found by binary search, so a single huge block still fits.
+    """
+    if not text or max_tokens <= 0:
+        return ""
+    if estimate_tokens(text) <= max_tokens:
+        return text
+
+    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    kept: List[str] = []
+    used = 0
+    for para in paragraphs:
+        cost = estimate_tokens(para) + (1 if kept else 0)
+        if used + cost <= max_tokens:
+            kept.append(para)
+            used += cost
+            continue
+        remaining = max_tokens - used - (1 if kept else 0)
+        if remaining > 10:
+            lo, hi = 0, len(para)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if estimate_tokens(para[:mid]) <= remaining:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            if lo:
+                kept.append(para[:lo].rstrip() + " …")
+        break
+    return "\n\n".join(kept)
+
+
 def claim_cost(claim: Dict[str, Any]) -> int:
     # 12 tokens approximates JSON keys, source ids, and punctuation overhead.
     return estimate_tokens(str(claim.get("text") or "")) + 12

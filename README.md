@@ -4,7 +4,7 @@
 
 # JIRO — Search API, Web Scraping & Query Graph Engine
 
-**9 search engines. 12 social platforms. 22 MCP tools. One self-hosted API.**
+**9 search engines. 12 social platforms. 23 MCP tools. One self-hosted API.**
 
 [![PyPI version](https://img.shields.io/pypi/v/jirosearch.svg)](https://pypi.org/project/jirosearch/)
 [![npm version](https://img.shields.io/npm/v/jiro-sdk.svg)](https://www.npmjs.com/package/jiro-sdk)
@@ -103,6 +103,37 @@ estimate without touching the network.
 `session_handoff` is an MCP tool that packages a finished run into a brief another agent can act on —
 resolvable evidence ids, open questions taken from gaps, contradictions, remaining budget, and the
 next node to run. Roles: `planner`, `retriever`, `verifier`, `writer`, `observer`.
+
+---
+
+## Shaped context (0.5.0)
+
+`POST /context` is one call for the thing agents actually need: **web text that fits a token
+budget**, with numbered sources. It searches, optionally reads the top pages, filters by domain and
+date, then assembles the excerpts until the budget is full.
+
+```bash
+curl -X POST http://localhost:8000/context \
+  -H "Content-Type: application/json" \
+  -d '{"query": "EU AI Act obligations for deployers",
+       "token_budget": 2500, "fresh_days": 90,
+       "include_domains": ["europa.eu"]}'
+```
+
+```json
+{
+  "context": "[1] AI Act ...\nhttps://...\n\nDeployers must ...\n\n---\n\n[2] ...",
+  "sources": [{"title": "AI Act", "url": "https://...", "tokens": 412, "fetched": true}],
+  "budget": {"requested": 2500, "used": 2331, "remaining": 169, "tokenizer": "tiktoken:o200k_base"},
+  "warnings": []
+}
+```
+
+- `fetch_pages: false` uses snippets only and makes no request to the result pages.
+- `fresh_days` sets the engine's coarse time filter and then applies the exact day window.
+- Results with no parseable date are kept and counted in `search.undated`; a window never
+  silently drops a page because an engine omitted its date.
+- The MCP tool `get_context` takes the same arguments and returns the block as text.
 
 ---
 
@@ -239,7 +270,7 @@ change so `jiro mcp setup --uninstall --client <id>` can roll it back.
 
 </details>
 
-### 22 MCP tools
+### 23 MCP tools
 
 <details>
 <summary><strong>Expand the full tool list</strong></summary>
@@ -247,6 +278,7 @@ change so `jiro mcp setup --uninstall --client <id>` can roll it back.
 | Tool | What it does |
 |------|--------------|
 | `search` | Search across 9 engines |
+| `get_context` | Search and shape the web to a token budget |
 | `scrape` | Scrape a URL to markdown |
 | `smart_classify` | Classify search intent |
 | `compare_engines` | Compare results across engines |
@@ -355,7 +387,7 @@ pip install jirosearch && jiro serve       # Local
 
 ```
 jiro/
-├── server/routers/      FastAPI endpoints (75+ routes)
+├── server/routers/      FastAPI endpoints (80+ routes)
 ├── graph/               Query graph (0.4.0)
 │   ├── planner.py       Turns a query into a validated graph
 │   ├── executor.py      Ready-driven DAG execution
@@ -366,8 +398,8 @@ jiro/
 ├── scraping/            9 engines, stealth client, 12 social platforms
 ├── ai/                  LLM integration + MCP tool schemas
 ├── runtime/             Durable execution, leases, config
-├── mcp.py               MCP server (22 tools)
-├── ratelimit.py         Rate limiting & quotas
+├── context.py           Budgeted context assembly (POST /context)
+├── mcp.py               MCP server (23 tools)
 ├── cache_advanced.py    Cache with analytics
 └── dashboard.py         Web UI
 ```

@@ -18,14 +18,12 @@ and no license server. Every feature listed here ships in the same package that
 ## Next
 
 - **v0.5.x — finish line.** Cloud code deleted, licensing and tier gates
-  removed, honest docs. Engine reliability ships here: a scheduled canary,
-  a breaker that demotes a failing engine instead of failing the request, and
-  `/health` reporting per-engine success rates.
-- **v0.6 — context endpoint.** Token budgets, freshness windows and
-  include/exclude filters in one call, so agents can ask for "the web, shaped".
-- **v0.7 — one-command agent connect.** `jiro mcp setup` already detects 16
-  clients; the goal is a single command with no JSON editing.
-- **Later** — optional Camoufox stealth mode, a public benchmark page with
+  removed, honest docs. Three capabilities ship here: engine reliability (a
+  scheduled canary, a breaker that demotes instead of failing the request, and
+  per-engine success rates on `/health`), one-command client setup
+  (`jiro connect`), and `POST /context` (token budgets, freshness windows and
+  domain filters in one call).
+- **Next** — optional Camoufox stealth mode, a public benchmark page with
   committed artifacts, and a plugin registry for engines.
 
 ## Not planned

@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Set, Type
 from jiro.config import Settings
 from jiro.log import get_logger
 from jiro.errors import EngineBlockedError, EngineError
-from jiro.models import SearchRequest, SearchResponse
+from jiro.models import OrganicResult, SearchRequest, SearchResponse
 from jiro.scraping.client import ScrapingClient
 from jiro.scraping.health import default_health
 from jiro.scraping.latency import default_recorder
@@ -354,11 +354,7 @@ class SearchOrchestrator:
         
         engines = self.available_engines(req.engine)
         requested_engine = req.engine
-        cache_key = self.cache.make_key(
-            "search", req.engine, req.q, req.type, req.num, req.start,
-            req.location, req.language, req.safe, req.time_range, req.device,
-            req.gl, req.hl, req.mode, getattr(req, "depth", "basic"),
-        )
+        cache_key = self._cache_key("search", req)
 
         if not fresh:
             cached = await self.cache.get(cache_key)
@@ -474,6 +470,7 @@ class SearchOrchestrator:
                 # Walk further pages on the same engine so a request for 50
                 # results is not silently served as 3.
                 await self._paginate(engine_name, engine_cls, req, result)
+                result = self._apply_filters(req, result)
 
                 await self.cache.put(cache_key, result.model_dump(), engine=engine_name)
                 if self.semantic is not None:
@@ -525,6 +522,56 @@ class SearchOrchestrator:
         # is what `engines` already is (requested first, then fallbacks).
         return True
 
+    @staticmethod
+    def _filter_key(req: SearchRequest) -> str:
+        """Filters are part of the cache identity, not a post-processing step."""
+        return "|".join([
+            ",".join(req.include_domains or []),
+            ",".join(req.exclude_domains or []),
+            req.start_date or "",
+            req.end_date or "",
+            req.category or "",
+            req.time_range or "any",
+        ])
+
+    def _cache_key(self, prefix: str, req: SearchRequest) -> str:
+        """Build the cache identity for a request, filters included."""
+        return self.cache.make_key(
+            prefix, req.engine, req.q, req.type, req.num, req.start,
+            req.location, req.language, req.safe, req.time_range, req.device,
+            req.gl, req.hl, req.mode, getattr(req, "depth", "basic"),
+            self._filter_key(req),
+        )
+
+    def _apply_filters(self, req: SearchRequest,
+                       result: SearchResponse) -> SearchResponse:
+        """Apply the request's domain/date/category filters to a response.
+
+        ``/search`` has advertised these parameters since v0.2 and never
+        applied them: an unknown field was simply ignored. Filtering here means
+        the HTTP endpoint, the MCP tool and the context builder all see the
+        same result set. Undated results are kept because engines frequently
+        omit dates; callers that need dated results can filter themselves.
+        """
+        # Imported lazily: jiro.search.__init__ imports the hybrid searcher,
+        # which imports this module. A top-level import is a cycle.
+        from jiro.search.filters import SearchFilter, build_filter_config
+
+        config = build_filter_config(req)
+        if not (config.include_domains or config.exclude_domains
+                or config.category or config.start_date or config.end_date
+                or (config.time_range and config.time_range != "any")):
+            return result
+        before = len(result.organic_results)
+        kept = SearchFilter(config, self.settings).filter(
+            [item.model_dump() for item in result.organic_results])
+        result.organic_results = [OrganicResult(**item) for item in kept]
+        dropped = before - len(result.organic_results)
+        if dropped:
+            result.search_metadata["filtered_out"] = dropped
+        result.search_information["organic_results_count"] = len(result.organic_results)
+        return result
+
     async def _finish_result(
         self, winner: Dict[str, Any], requested_engine: str,
         errors: List[Dict[str, Any]], req: SearchRequest, cache_key: str,
@@ -543,6 +590,7 @@ class SearchOrchestrator:
             result.search_metadata["skipped_engines"] = errors
 
         await self._paginate(engine_name, engine_cls, req, result)
+        result = self._apply_filters(req, result)
 
         await self.cache.put(cache_key, result.model_dump(), engine=engine_name)
         if self.semantic is not None:
@@ -934,11 +982,7 @@ class SearchOrchestrator:
         engines = self._select_engines_for_query(req.q, req.engine)
         engines = engines[:num_engines]
 
-        cache_key = self.cache.make_key(
-            "search_parallel", req.engine, req.q, req.type, req.num, req.start,
-            req.location, req.language, req.safe, req.time_range, req.device,
-            req.gl, req.hl, req.mode, getattr(req, "depth", "basic"),
-        )
+        cache_key = self._cache_key("search_parallel", req)
 
         if not fresh:
             cached = await self.cache.get(cache_key)
@@ -991,7 +1035,7 @@ class SearchOrchestrator:
             merged_results = []
             for result, _ in successful:
                 for item in result.organic_results or []:
-                    url = item.get("link", "")
+                    url = item.link
                     if url and url not in seen_urls:
                         seen_urls.add(url)
                         merged_results.append(item)
@@ -1010,6 +1054,7 @@ class SearchOrchestrator:
             best_result.search_metadata["engines_queried"] = engines
 
         # Cache the result
+        best_result = self._apply_filters(req, best_result)
         await self.cache.put(cache_key, best_result.model_dump(), engine=best_result.search_metadata.get("engine", "unknown"))
         if self.semantic is not None:
             await self.semantic.store(req.q, cache_key)

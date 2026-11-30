@@ -232,6 +232,7 @@ def create_app(settings: Optional[Settings] = None,
             "| Endpoint | Description |\n"
             "|----------|-------------|\n"
             "| `GET /search` | Web search across 9 engines |\n"
+            "| `POST /context` | Search shaped to a token budget, with sources |\n"
             "| `POST /scrape` | Scrape any URL to markdown |\n"
             "| `POST /social` | Scrape 12 social platforms |\n"
             "| `POST /ai/search` | AI-powered research |\n"
@@ -256,7 +257,7 @@ def create_app(settings: Optional[Settings] = None,
         },
         license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
         openapi_tags=[
-            {"name": "search", "description": "Web search across 9 engines"},
+            {"name": "search", "description": "Web search across 9 engines, plus token-budgeted context"},
             {"name": "scrape", "description": "URL scraping to markdown/text/html/json"},
             {"name": "social", "description": "Social media scraping (12 platforms)"},
             {"name": "ai", "description": "AI-powered research and extraction"},
@@ -391,11 +392,12 @@ def _add_favicon(app: FastAPI) -> None:
 
 
 def _mount_routers(app: FastAPI) -> None:
-    from jiro.server.routers import admin, ai, analytics, compliance, graph, jobs, ops, params, plugins, scrape, search, smart, social, stream, system, tasks
+    from jiro.server.routers import admin, ai, analytics, compliance, context, graph, jobs, ops, params, plugins, scrape, search, smart, social, stream, system, tasks
     from jiro.server.routers import analytics_v2
 
     app.include_router(system.router)
     app.include_router(search.router)
+    app.include_router(context.router)
     app.include_router(graph.router)
     app.include_router(params.router)
     app.include_router(scrape.router)

@@ -10,6 +10,7 @@ and a built-in legal compliance layer.
 | Guide | What it covers |
 |-------|----------------|
 | [MCP Integration](mcp.md) | Connect Jiro to Claude Desktop, Cursor, Continue.dev, Zed, Cline |
+| [Shaped Context](context.md) | `POST /context`: search, read and fit a token budget |
 | [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker, and the canary |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |
 | [Roadmap](ROADMAP.md) | What ships next, and what is deliberately not planned |

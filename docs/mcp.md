@@ -46,11 +46,12 @@ records the change for rollback. To undo: `jiro mcp setup --uninstall --client c
 
 ## Tools
 
-22 tools. The core ones:
+23 tools. The core ones:
 
 | Tool | Description |
 |------|-------------|
 | `search` | Web search across 9 engines, 6 search types (web/images/news/videos/shopping/places) |
+| `get_context` | Search, read and return one context block sized to a token budget |
 | `scrape` | URL → markdown / text / html / json |
 | `ai_search` | Agentic research with citations (plan → search → read → synthesize) |
 | `search_graph` | Execute a query graph, return the evidence packet |
