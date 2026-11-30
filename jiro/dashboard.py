@@ -655,14 +655,14 @@ def create_dashboard_app(api_base_url: str = "http://localhost:8000") -> Starlet
         import httpx
         body = await request.json()
         async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/v1/search", json=body)
+            resp = await client.post(f"{api_base_url}/search", json=body)
             return JSONResponse(resp.json())
 
     async def api_social(request):
         import httpx
         body = await request.json()
         async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/v1/social", json=body)
+            resp = await client.post(f"{api_base_url}/social", json=body)
             return JSONResponse(resp.json())
 
     async def api_smart_classify(request):
@@ -676,14 +676,14 @@ def create_dashboard_app(api_base_url: str = "http://localhost:8000") -> Starlet
         import httpx
         body = await request.json()
         async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/v1/batch/search", json=body)
+            resp = await client.post(f"{api_base_url}/search/batch", json=body)
             return JSONResponse(resp.json())
 
     async def api_batch_scrape(request):
         import httpx
         body = await request.json()
         async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/v1/batch/scrape", json=body)
+            resp = await client.post(f"{api_base_url}/scrape/batch", json=body)
             return JSONResponse(resp.json())
 
     routes = [
@@ -702,6 +702,11 @@ def create_dashboard_app(api_base_url: str = "http://localhost:8000") -> Starlet
 
 # Standalone runner
 if __name__ == "__main__":
+    import os
+
     import uvicorn
-    app = create_dashboard_app()
-    uvicorn.run(app, host="0.0.0.0", port=3000)
+
+    api_base = os.environ.get("JIRO_API_URL", "http://localhost:8000")
+    port = int(os.environ.get("JIRO_DASHBOARD_PORT", "3000"))
+    app = create_dashboard_app(api_base)
+    uvicorn.run(app, host="0.0.0.0", port=port)

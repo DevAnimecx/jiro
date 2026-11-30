@@ -607,9 +607,8 @@ class Database:
 
     SQLite allows many concurrent *readers* but only one *writer* at a time.
     We keep a pool of connections (so reads can run concurrently) and serialize
-    writes through a single async lock. For horizontally-scaled (multi-replica)
-    deployments use PostgreSQL — see the roadmap — and run the Helm chart with a
-    single replica when using the built-in SQLite backend.
+    writes through a single async lock. SQLite is the only supported backend:
+    run a single replica and keep the database on a local volume.
     """
 
     # Schema migrations are applied in order, once each, tracked by `schema_version`.

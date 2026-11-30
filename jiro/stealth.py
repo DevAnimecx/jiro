@@ -5,8 +5,9 @@ Implements:
 2. Behavioral simulation (mouse movement, scroll patterns, referer chains)
 3. Browser fingerprint randomization (canvas, WebGL, screen dimensions, plugins)
 
-The goal is a 98%+ success rate across Cloudflare, DataDome, Akamai, Imperva,
-and Kasada anti-bot systems.
+The aim is to reduce bot-wall friction, not to defeat every challenge: JS
+challenges (Cloudflare Turnstile, DataDome interstitials) need a browser, which
+is the separate Playwright mode. TLS impersonation alone will not pass them.
 """
 
 from __future__ import annotations

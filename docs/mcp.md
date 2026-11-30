@@ -14,24 +14,6 @@ search, page scraping and agentic research directly.
 
 Protocol versions negotiated: `2025-03-26`, `2024-11-05`.
 
-## Tools
-
-| Tool | Description |
-|------|-------------|
-| `search` | Web search across 9 engines, 6 search types (web/images/news/videos/shopping/places) |
-| `scrape` | URL → markdown / text / html / json |
-| `ai_search` | Agentic research with citations (plan → search → read → synthesize) |
-
-## Prompts
-
-- `search_and_summarize` — search the web and produce a cited summary.
-- `compare_engines` — compare results across google/bing/brave.
-
-## Autocompletion
-
-The server provides argument completion for engine names, search types, time
-ranges and scrape formats.
-
 ## Setup
 
 ```bash
@@ -42,7 +24,7 @@ jiro connect codex --server http://box:8000 --api-key $JIRO_KEY
 ```
 
 The command writes the client's own config file, backs up the previous one, and
-records the change for rollback. To undo: `jiro mcp setup --uninstall --client cursor`.
+records the change for rollback. To undo: `jiro setup --uninstall --client cursor`.
 
 ## Tools
 

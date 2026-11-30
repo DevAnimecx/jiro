@@ -8,10 +8,12 @@
  */
 
 const { program } = require('commander');
-const { execSync, spawn } = require('child_process');
+const { execSync, spawn, execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const chalk = require('chalk');
+
+const VERSION = require('../package.json').version;
 
 // Check if Python is available
 function checkPython() {
@@ -42,7 +44,7 @@ function checkJiroInstalled() {
 function installJiro() {
   console.log(chalk.yellow('Jiro is not installed. Installing...'));
   try {
-    execSync('pip install jirosearch==0.2.1', { stdio: 'inherit' });
+    execSync(`${getPythonCmd()} -m pip install "jirosearch>=0.5.0"`, { stdio: 'inherit' });
     console.log(chalk.green('✓ Jiro installed successfully'));
     return true;
   } catch (error) {
@@ -65,7 +67,7 @@ function getPythonCmd() {
 program
   .name('jiro')
   .description('Jiro Search - Local-first, AI-native web search & scraping')
-  .version('0.2.1');
+  .version(VERSION);
 
 program
   .command('serve')
@@ -97,11 +99,17 @@ program
     const args = [
       '-m', 'uvicorn',
       'jiro.server:create_app',
+      '--factory',
       '--host', options.host,
       '--port', options.port,
     ];
 
-    const child = spawn(python, args, { stdio: 'inherit' });
+    const child = spawn(python, args, {
+      stdio: 'inherit',
+      env: options.auth === false
+        ? { ...process.env, JIRO_AUTH__ENABLED: 'false' }
+        : process.env,
+    });
     child.on('error', (error) => {
       console.error(chalk.red('Failed to start server:'), error.message);
       process.exit(1);
@@ -131,7 +139,10 @@ program
     const python = getPythonCmd();
     const args = ['-m', 'jiro.dashboard'];
 
-    const child = spawn(python, args, { stdio: 'inherit' });
+    const child = spawn(python, args, {
+      stdio: 'inherit',
+      env: { ...process.env, JIRO_DASHBOARD_PORT: options.port },
+    });
     child.on('error', (error) => {
       console.error(chalk.red('Failed to start dashboard:'), error.message);
       process.exit(1);
@@ -141,7 +152,9 @@ program
 program
   .command('mcp')
   .description('Start MCP server for AI agents')
-  .action(() => {
+  .option('--transport <transport>', 'stdio or http', 'stdio')
+  .option('--port <port>', 'Port for HTTP transport', '8000')
+  .action((options) => {
     if (!checkPython()) {
       console.error(chalk.red('Error: Python 3.11+ is required'));
       process.exit(1);
@@ -154,11 +167,55 @@ program
     }
 
     const python = getPythonCmd();
-    const args = ['-m', 'jiro.mcp'];
+    const cliArgs = ['-m', 'jiro', 'mcp'];
+    if (options.transport !== 'stdio') {
+      cliArgs.push('--transport', options.transport);
+      if (options.transport === 'http') {
+        cliArgs.push('--port', String(options.port));
+      }
+    }
 
-    const child = spawn(python, args, { stdio: 'inherit' });
+    const child = spawn(python, cliArgs, { stdio: 'inherit' });
     child.on('error', (error) => {
       console.error(chalk.red('Failed to start MCP server:'), error.message);
+      process.exit(1);
+    });
+  });
+
+program
+  .command('connect [client]')
+  .description('Configure Jiro MCP in an AI client (no client = detect all)')
+  .option('--list', 'List supported client ids')
+  .option('--json', 'Machine-readable output')
+  .option('--dry-run', 'Show what would change without writing')
+  .option('--server <url>', 'Remote Jiro server URL')
+  .option('--api-key <key>', 'API key for the remote server')
+  .action((client, options) => {
+    if (!checkPython()) {
+      console.error(chalk.red('Error: Python 3.11+ is required'));
+      process.exit(1);
+    }
+
+    if (!checkJiroInstalled()) {
+      if (!installJiro()) {
+        process.exit(1);
+      }
+    }
+
+    const python = getPythonCmd();
+    const cliArgs = ['-m', 'jiro', 'connect'];
+    if (client) {
+      cliArgs.push(client);
+    }
+    if (options.list) cliArgs.push('--list');
+    if (options.json) cliArgs.push('--json');
+    if (options.dryRun) cliArgs.push('--dry-run');
+    if (options.server) cliArgs.push('--server', options.server);
+    if (options.apiKey) cliArgs.push('--api-key', options.apiKey);
+
+    const child = spawn(python, cliArgs, { stdio: 'inherit' });
+    child.on('error', (error) => {
+      console.error(chalk.red('Failed to configure client:'), error.message);
       process.exit(1);
     });
   });
@@ -185,6 +242,7 @@ program
     const script = `
 import asyncio
 import json
+import sys
 from jiro.config import Settings
 from jiro.scraping.client import ScrapingClient
 from jiro.scraping.engines import SearchOrchestrator
@@ -194,23 +252,25 @@ async def search():
     settings = Settings.load()
     client = ScrapingClient(settings)
     orchestrator = SearchOrchestrator(settings, client)
-    
+
     req = SearchRequest(
-        q="${query}",
-        engine="${options.engine}",
-        type="${options.type}",
-        num=${options.num}
+        q=sys.argv[1],
+        engine=sys.argv[2],
+        type=sys.argv[3],
+        num=int(sys.argv[4]),
     )
-    
+
     result = await orchestrator.search(req)
     print(json.dumps(result.model_dump(), indent=2))
-    
+
     await client.close()
 
 asyncio.run(search())
 `;
 
-    execSync(`${python} -c "${script}"`, { stdio: 'inherit' });
+    execFileSync(python, [
+      '-c', script, query, options.engine, options.type, String(options.num),
+    ], { stdio: 'inherit' });
   });
 
 program
@@ -233,6 +293,7 @@ program
     const script = `
 import asyncio
 import json
+import sys
 from jiro.extract import scrape_url
 from jiro.scraping.client import ScrapingClient
 from jiro.config import Settings
@@ -240,16 +301,16 @@ from jiro.config import Settings
 async def scrape():
     settings = Settings.load()
     client = ScrapingClient(settings)
-    
-    result = await scrape_url("${url}", client, fmt="${options.format}")
+
+    result = await scrape_url(sys.argv[1], client, fmt=sys.argv[2])
     print(json.dumps(result, indent=2))
-    
+
     await client.close()
 
 asyncio.run(scrape())
 `;
 
-    execSync(`${python} -c "${script}"`, { stdio: 'inherit' });
+    execFileSync(python, ['-c', script, url, options.format], { stdio: 'inherit' });
   });
 
 program
@@ -258,7 +319,7 @@ program
   .option('--url <url>', 'Server URL', 'http://localhost:8000')
   .action((options) => {
     const http = require('http');
-    const url = `${options.url}/v1/monitor/health`;
+    const url = `${options.url}/health`;
     
     console.log(chalk.cyan('Checking Jiro status...'));
     

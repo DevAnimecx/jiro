@@ -13,7 +13,7 @@
 [![Docker](https://img.shields.io/docker/pulls/devanimecx/jiro.svg)](https://hub.docker.com/r/devanimecx/jiro)
 [![Downloads](https://img.shields.io/pypi/dm/jirosearch.svg)](https://pypi.org/project/jirosearch/)
 
-[Docs](https://searchjiro.vercel.app/docs) · [Blog](https://searchjiro.vercel.app/blog) · [Changelog](https://searchjiro.vercel.app/changelog)
+[Docs](https://github.com/DevAnimecx/jiro/blob/main/docs/README.md) · [Blog](https://github.com/DevAnimecx/jiro/tree/main/blog) · [Changelog](https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md)
 
 </div>
 
@@ -52,9 +52,9 @@ and that is the only place it runs.
 
 ---
 
-## Sourced answers (0.4.0)
+## Sourced answers
 
-Most search APIs return a list of links and stop. JIRO 0.4.0 runs a **query graph**: it plans the
+Most search APIs return a list of links and stop. Jiro runs a **query graph**: it plans the
 research shape, executes nodes in parallel, and returns an **evidence packet** where every claim
 carries the `source_ids` it rests on.
 
@@ -159,7 +159,7 @@ Reddit · Twitter/X · YouTube · LinkedIn · TikTok · Instagram · Facebook ·
 
 ## Official SDKs
 
-All three expose the 0.4.0 query graph and are versioned in lockstep with the server.
+All three expose the query graph and share the server's version.
 
 ### Python
 
@@ -176,7 +176,7 @@ client = JiroClient(api_key="your-key")
 results = client.search("python web scraping")
 content = client.scrape("https://example.com")
 
-# Query graph (0.4.0)
+# Query graph
 plan = client.plan_search("compare vector databases")          # dry run, no network
 run  = client.search_graph("compare vector databases", fetch_top=3)
 for claim in run["packet"]["claims"]:
@@ -236,7 +236,7 @@ jiro ai ask "What is Python?"
 jiro ai setup --provider openai -k sk-...
 
 # Connect an agent (Claude Code, Cursor, OpenCode, Codex, ...)
-jiro mcp setup --client cursor
+jiro connect cursor
 
 # System
 jiro status && jiro doctor && jiro serve --port 8000
@@ -255,7 +255,7 @@ jiro connect --list     # all 16 supported ids
 ```
 
 It writes the client's own config file, backs up what was there, and records the
-change so `jiro mcp setup --uninstall --client <id>` can roll it back.
+change so `jiro setup --uninstall --client <id>` can roll it back.
 
 <details>
 <summary>Manual config, if you prefer</summary>
@@ -307,7 +307,7 @@ change so `jiro mcp setup --uninstall --client <id>` can roll it back.
 
 ## Features
 
-### Sourced answers (0.4.0)
+### Sourced answers
 - **Query graph** — plans a research shape, then executes it
 - **Evidence packets** — claims paired with resolvable source ids
 - **Cost estimation** — dry-run a graph before paying for it
@@ -323,9 +323,9 @@ change so `jiro mcp setup --uninstall --client <id>` can roll it back.
 - **Substitution reporting** — tells you when a fallback engine answered
 
 ### Web scraping
-- **Stealth engine** — TLS/JA3 fingerprint rotation
-- **Anti-bot bypass** — Cloudflare, DataDome, PerimeterX
-- **JS rendering** — full browser automation
+- **Stealth client** — TLS/JA3 fingerprint rotation and browser headers
+- **Anti-bot friction** — improves access; it does not solve JS challenges
+- **JS rendering** — optional Playwright browser mode
 - **Structured extraction** — JSON-schema-driven
 - **Social scraping** — 12 platforms, normalized output
 
@@ -343,7 +343,7 @@ change so `jiro mcp setup --uninstall --client <id>` can roll it back.
 
 ```bash
 docker-compose up -d                       # Docker
-helm install jiro ./helm/jiro              # Kubernetes
+helm install jiro ./helm              # Kubernetes
 pip install jirosearch && jiro serve       # Local
 ```
 
@@ -379,7 +379,7 @@ pip install jirosearch && jiro serve       # Local
 | Self-hosted | ✅ | ❌ |
 | Query graph + citations | ✅ | ❌ |
 | MCP integration | ✅ | ❌ |
-| Entry price | ₹999/mo | $500+/mo |
+| Entry price | $0 | $500+/mo |
 
 ---
 
@@ -388,7 +388,7 @@ pip install jirosearch && jiro serve       # Local
 ```
 jiro/
 ├── server/routers/      FastAPI endpoints (80+ routes)
-├── graph/               Query graph (0.4.0)
+├── graph/               Query graph
 │   ├── planner.py       Turns a query into a validated graph
 │   ├── executor.py      Ready-driven DAG execution
 │   ├── operators.py     SEARCH / FETCH / VERIFY / SYNTHESIZE nodes
@@ -423,7 +423,7 @@ For scripting and CI, the CLI distinguishes outcomes rather than collapsing them
 
 | | Jiro |
 |---|:---:|
-| Price | ₹0 / $0 |
+| Price | $0 |
 | Search engines | All 9 |
 | Social platforms | All 12 |
 | Query graph and citations | ✓ |
@@ -445,7 +445,7 @@ No. All 9 engines are scraped directly. No Google, Bing or SerpAPI keys required
 The server runs locally, but it reaches out to the engines you query. Point it at an internal
 mirror or disable engines you don't want in the config.
 
-**What makes the 0.4.0 answers checkable?**
+**What makes the answers checkable?**
 Every claim in the evidence packet carries `source_ids` that resolve against `packet.sources[]`.
 A claim whose sources can't be resolved is flagged, not silently dropped.
 
@@ -465,10 +465,10 @@ and remaining budget, ready for the next agent to pick up.
 
 ## Community
 
-- [Website](https://searchjiro.vercel.app) — home
+- [Website](https://github.com/DevAnimecx/jiro) — home
 - [GitHub](https://github.com/DevAnimecx/jiro) — source
-- [Docs](https://searchjiro.vercel.app/docs) — guides
-- [Blog](https://searchjiro.vercel.app/blog) — articles
+- [Docs](https://github.com/DevAnimecx/jiro/blob/main/docs/README.md) — guides
+- [Blog](https://github.com/DevAnimecx/jiro/tree/main/blog) — articles
 - [Discord](https://discord.gg/jiro) — chat
 - [Twitter](https://twitter.com/jirosearch) — updates
 
@@ -482,6 +482,6 @@ MIT — use it freely, commercially or privately.
 
 **Built by [Blackvault Technology](https://github.com/DevAnimecx)**
 
-[Docs](https://searchjiro.vercel.app/docs) · [GitHub](https://github.com/DevAnimecx/jiro)
+[Docs](https://github.com/DevAnimecx/jiro/blob/main/docs/README.md) · [GitHub](https://github.com/DevAnimecx/jiro)
 
 </div>

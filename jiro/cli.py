@@ -84,7 +84,8 @@ keys_app = typer.Typer(help="Manage API keys.", no_args_is_help=True)
 config_app = typer.Typer(help="Configuration management.", no_args_is_help=True)
 dev_app = typer.Typer(help="Developer commands (install from GitHub).", no_args_is_help=True)
 social_app = typer.Typer(help="Social media scraping from the CLI.", no_args_is_help=True)
-mcp_app = typer.Typer(help="MCP server and client setup.", no_args_is_help=True)
+mcp_app = typer.Typer(help="MCP server and client setup.", no_args_is_help=False,
+                      invoke_without_command=True)
 ai_app = typer.Typer(help="AI features: ask questions, setup providers, check status.", no_args_is_help=True)
 graph_app = typer.Typer(help="Budgeted query graphs and evidence packets.", no_args_is_help=True)
 
@@ -791,14 +792,8 @@ def ai_test(
 # --------------------------------------------------------------------------
 # mcp
 # --------------------------------------------------------------------------
-@mcp_app.command(help="Start the MCP server for AI agents.")
-def mcp(
-    transport: str = typer.Option("stdio", "--transport", "-t",
-                                  help="stdio | http (Streamable HTTP + SSE)"),
-    host: str = typer.Option(None, "--host", help="HTTP bind host"),
-    port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
-    config: str = typer.Option(None, "--config", "-c"),
-) -> None:
+def _run_mcp_server(transport: str, host: str | None, port: int | None,
+                    config: str | None) -> None:
     from jiro.cli_ui import console as _c, accent
     settings = Settings.load(config)
     if transport == "http":
@@ -813,6 +808,31 @@ def mcp(
         return
     from jiro.mcp import run_mcp_stdio
     run_mcp_stdio(settings)
+
+
+@mcp_app.callback()
+def mcp_default(
+    ctx: typer.Context,
+    transport: str = typer.Option("stdio", "--transport", "-t",
+                                  help="stdio | http (Streamable HTTP + SSE)"),
+    host: str = typer.Option(None, "--host", help="HTTP bind host"),
+    port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
+    config: str = typer.Option(None, "--config", "-c"),
+) -> None:
+    """Run the MCP server when no subcommand is given."""
+    if ctx.invoked_subcommand is None:
+        _run_mcp_server(transport, host, port, config)
+
+
+@mcp_app.command("mcp", help="Start the MCP server for AI agents.")
+def mcp(
+    transport: str = typer.Option("stdio", "--transport", "-t",
+                                  help="stdio | http (Streamable HTTP + SSE)"),
+    host: str = typer.Option(None, "--host", help="HTTP bind host"),
+    port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
+    config: str = typer.Option(None, "--config", "-c"),
+) -> None:
+    _run_mcp_server(transport, host, port, config)
 
 
 # --------------------------------------------------------------------------

@@ -1,9 +1,9 @@
-# Jiro Search API — Helm values
+# Jiro Search API - Helm values
 replicaCount: 1
 
 image:
-  repository: jiro-search
-  tag: "0.1.0"
+  repository: ghcr.io/devanimecx/jiro
+  tag: "0.5.0"
   pullPolicy: IfNotPresent
 
 service:
@@ -34,13 +34,13 @@ config:
     JIRO_CACHE__TYPE: "sqlite"
     # Auth (recommended for team deployments):
     JIRO_AUTH__ENABLED: "false"
-  # Secrets — set via values --set or a pre-existing Secret:
+  # Secrets - set via values --set or a pre-existing Secret:
   #   envFromSecret: "jiro-secrets"
   envFromSecret: ""
 
-# Optional Redis for a shared cache (JIRO_CACHE__TYPE=redis, JIRO_CACHE__URL=redis://...)
-redis:
-  enabled: false
+# A shared Redis cache is supported through config.env:
+#   JIRO_CACHE__TYPE: redis
+#   JIRO_CACHE__URL: redis://host:6379/0
 
 ingress:
   enabled: false
@@ -50,12 +50,7 @@ ingress:
     enabled: false
     secretName: ""
 
-autoscaling:
-  enabled: false
-  minReplicas: 1
-  maxReplicas: 5
-  targetCPUUtilizationPercentage: 80
-
+# SQLite is the only database backend: run exactly one replica.
 nodeSelector: {}
 tolerations: []
 affinity: {}

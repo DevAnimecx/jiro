@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/jiro-sdk.svg)](https://pypi.org/project/jiro-sdk/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
 
-Official Python SDK for [Jiro Search API](https://searchjiro.vercel.app) — web scraping across 9 search engines and 12 social platforms.
+Official Python SDK for [Jiro Search API](https://github.com/DevAnimecx/jiro) — web scraping across 9 search engines and 12 social platforms.
 
 ## Installation
 
