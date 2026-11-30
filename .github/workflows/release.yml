@@ -16,6 +16,8 @@ jobs:
   build:
     name: Build distributions
     runs-on: ubuntu-latest
+    env:
+      PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,8 +53,6 @@ jobs:
           gh release upload "$tag" dist/* --clobber
 
       - name: Publish to PyPI (optional)
-        env:
-          PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
         if: env.PYPI_TOKEN != ''
         run: python -m twine upload dist/* -u __token__ -p "$PYPI_TOKEN"
 

@@ -1,0 +1,88 @@
+slug: "serpapi-vs-jiro-comparison"
+title: "SerpAPI vs Jiro: Self-Hosted or Hosted Search API in 2026?"
+description: "A factual comparison of SerpAPI and Jiro: licensing, engine coverage, MCP support, citation model, and who owns the data. Updated for Jiro 0.5.1."
+author: "Blackvault Technology"
+date: "2026-09-05"
+tags:
+  - Comparison
+  - SerpAPI Alternative
+  - Search API
+  - Self-Hosted
+readingTime: 8
+featured: false
+seo:
+  title: "SerpAPI vs Jiro: Self-Hosted Search API Comparison (2026)"
+  description: "Compare SerpAPI and Jiro on licensing, engines, MCP tools, citations and data ownership. Jiro is MIT licensed and self-hosted; SerpAPI is a hosted service."
+  keywords:
+    - "serpapi vs jiro"
+    - "serpapi alternative"
+    - "self-hosted search api"
+    - "open source search api"
+    - "search api comparison"
+    - "mcp search server"
+content: |
+  SerpAPI and Jiro both return structured search results to code. They differ in
+  who runs the service, how you pay, and what you can inspect.
+
+  ## Deployment and licensing
+
+  **SerpAPI** is a hosted, proprietary service. You send requests to SerpAPI's
+  infrastructure with an API key, and usage is billed on a plan or usage basis.
+
+  **Jiro** is MIT licensed and self-hosted. You install the package and run the
+  server on your own machine or infrastructure. There is no hosted endpoint, no
+  account and no per-search fee. The source is on GitHub.
+
+  ## Engine coverage
+
+  **SerpAPI** is primarily a Google results API, with additional engines and
+  verticals available depending on the plan.
+
+  **Jiro** ships 9 engines in one package: Google, Bing, DuckDuckGo, Brave,
+  Yandex, Baidu, YouTube, Amazon and eBay. `GET /engines` returns the live
+  registry and each engine's breaker state.
+
+  ## Social platforms
+
+  **Jiro** also ships 12 social sources behind one normalized schema: Reddit,
+  X/Twitter, YouTube, LinkedIn, TikTok, Instagram, Facebook, Threads, Hacker
+  News, Bluesky, Telegram and Pinterest. SerpAPI does not provide this surface.
+
+  ## Agents and MCP
+
+  **Jiro** includes a 23-tool MCP server and `jiro connect`, which configures 16
+  MCP clients including Claude Desktop, Claude Code, Cursor, VS Code, Codex and
+  OpenCode. SerpAPI is an HTTP API; MCP integration is left to the caller.
+
+  ## Citations
+
+  **Jiro** can run a query graph that returns claims with resolvable source ids,
+  records contradictions, and reports failed branches as gaps. A single search
+  returns links; the graph returns something a human can audit.
+
+  ## Cost model
+
+  **SerpAPI** charges for the hosted service according to its current plans.
+
+  **Jiro** costs $0 for the software. You pay for the machine, bandwidth, storage
+  and any residential proxies you choose to add. There are no credits, tiers,
+  seats or feature gates.
+
+  ## Data ownership
+
+  With **SerpAPI**, queries and results pass through a third party.
+
+  With **Jiro**, queries, caches, task records and audit logs stay in your SQLite
+  database on your infrastructure. Nothing is sent to the maintainers by default.
+
+  ## When SerpAPI is the better fit
+
+  Choose a hosted API when you cannot run a service, need a vendor SLA, or want
+  someone else to own engine reliability. Self-hosting shifts that operational
+  work to you.
+
+  ## When Jiro is the better fit
+
+  Choose Jiro when you want MIT licensing, data residency, no per-search meter,
+  social sources, or claim-level evidence packets. Start with
+  `pip install jirosearch` and `jiro serve`.

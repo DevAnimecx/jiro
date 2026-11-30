@@ -1,0 +1,11 @@
+id: cited-context
+title: "Cited Context"
+description: "POST /context searches, optionally reads pages, and returns one block of source text that fits a token budget. Every source keeps its URL."
+icon: "check"
+category: "AI Integration"
+highlights:
+  - "Token budget"
+  - "Domain filters"
+  - "Freshness window"
+  - "Source list retained"
+order: 4

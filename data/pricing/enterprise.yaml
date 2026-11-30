@@ -1,19 +1,17 @@
-id: enterprise
-name: "Enterprise"
-price: 499
-period: "month"
-badge: "ENTERPRISE"
+id: commercial
+name: "Commercial Use"
+price: 0
+period: "forever"
+badge: "MIT"
 badgeColor: "orange"
-description: "Everything in Free, plus unlimited power."
+description: "The MIT license already permits commercial and embedded use. There is no separate commercial license to buy."
 features:
-  - "1,000 requests/minute"
-  - "1,000,000 requests/day"
-  - "AI-powered agentic research"
-  - "Custom LLM models"
-  - "White-label + commercial license"
-  - "SOC2 + premium support"
-  - "Priority engineering support"
-  - "Custom integrations"
-cta: "Contact Sales"
-ctaLink: "mailto:sales@jiro.ai"
+  - "Commercial use permitted"
+  - "Private and embedded use"
+  - "No per-seat licensing"
+  - "No license server"
+  - "No sales contact required"
+  - "Point legal at the LICENSE file"
+cta: "Read the license"
+ctaLink: "https://github.com/DevAnimecx/jiro/blob/main/LICENSE"
 highlight: false

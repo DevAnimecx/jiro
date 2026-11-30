@@ -1,0 +1,30 @@
+version: "0.4.0"
+date: "2026-10-22"
+title: "Cited Answers"
+subtitle: "A query graph that plans research, executes it, and returns every claim with the source behind it — plus agent-to-agent handoff"
+tags:
+  - Latest
+  - Graph
+  - Evidence
+  - MCP
+changes:
+  - type: feature
+    text: "Query graph: a planner turns one query into a validated graph, executes the nodes, and returns an evidence packet where each claim carries the source ids it rests on"
+  - type: feature
+    text: "Dry-run planning via /v1/graph/plan: validate the graph and get a cost estimate without touching the network, so a run can be sized before it is paid for"
+  - type: feature
+    text: "Explicit gap reporting: a branch that timed out or ran dry records the node, the query and the reason instead of silently returning less evidence"
+  - type: feature
+    text: "session_handoff MCP tool: packages a finished run into a brief another agent can act on — resolvable evidence ids, open questions, contradictions, remaining budget, and the next suggested node"
+  - type: feature
+    text: "Unknown values are never invented: a budget remainder the engine cannot derive is null rather than a plausible-looking number"
+  - type: feature
+    text: "Python, JavaScript and Go SDKs expose the graph as plan_search/search_graph, planSearch/searchGraph, and PlanSearch/GraphSearch"
+  - type: fix
+    text: "selectolax 1.0 removed the modest backend, which made `import jiro` fail on any fresh install; all parsers now use lexbor"
+  - type: fix
+    text: "The POST retry path computed a retry deadline from its configured budget and never checked it, leaving the retry sequence unbounded"
+  - type: perf
+    text: "Pagination now walks successive result pages on Google, Bing and Baidu until num is met or the page budget is spent, instead of silently returning one page"
+install: "pip install jirosearch==0.4.0"
+github: "https://github.com/DevAnimecx/jiro/releases/tag/v0.4.0"
