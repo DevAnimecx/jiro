@@ -22,7 +22,8 @@ critical issues, and coordinate a public disclosure after a patch is released.
 
 ## Scope
 
-This policy covers the Jiro Search API and CLI (`jirosearch` on PyPI, `jiro` on Docker Hub). There is no hosted service to report against.
+This policy covers the Jiro Search API and CLI (`jirosearch` on PyPI, the
+`ghcr.io/devanimecx/jiro` container). There is no hosted service to report against.
 
 ## Security Features
 
