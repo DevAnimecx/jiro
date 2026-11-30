@@ -9,6 +9,9 @@ services:
     environment:
       - JIRO_DB__PATH=/data/jiro.db
       - JIRO_CACHE__TYPE=sqlite
+      # Single-user local container: auth off is explicit, not accidental.
+      - JIRO_AUTH__ENABLED=false
+      - JIRO_SERVER__INSECURE=true
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health')"]

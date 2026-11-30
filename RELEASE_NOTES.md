@@ -1,4 +1,4 @@
-# Jiro 0.5.0 — Self-Hosted Only
+# Jiro 0.5.1 — Self-Hosted Only
 
 **Released: November 30, 2026**
 
@@ -9,11 +9,18 @@ What remains is one MIT-licensed package you run yourself.
 ## Install
 
 ```bash
-pip install jirosearch==0.5.0
+pip install jirosearch==0.5.1
 jiro serve
 ```
 
 ## Highlights
+
+- **Fresh installs start.** Auth is off by default on loopback, so `jiro serve`
+  works with no config. Enable auth and set a >=32-byte secret before exposing
+  the API.
+- **Auth has a first key.** Set `JIRO_ADMIN_KEY` and the server seeds an admin
+  key whenever none exists, so turning auth on no longer locks you out of
+  `/api-keys`.
 
 - **One license: MIT.** No tiers, no feature gates, no "contact sales".
 - **Engine health you can see.** `/health`, `/health/engines`, `/engines` and

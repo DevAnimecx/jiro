@@ -182,11 +182,21 @@ class TestCancelEndpoint:
 
     def test_repeated_cancel_is_safe(self, client):
         created = client.post("/tasks", json={"type": ECHO_TYPE, "payload": {"value": "x"}}).json()
-        first = client.post(f"/tasks/{created['id']}/cancel")
-        second = client.post(f"/tasks/{created['id']}/cancel")
-        third = client.post(f"/tasks/{created['id']}/cancel")
-        assert first.status_code == second.status_code == third.status_code == 200
-        assert first.json()["state"] == second.json()["state"] == third.json()["state"]
+        responses = [
+            client.post(f"/tasks/{created['id']}/cancel")
+            for _ in range(3)
+        ]
+        assert all(r.status_code == 200 for r in responses)
+        # A queued task may start and finish between calls, so the state can move
+        # forward. It must never move backwards out of a terminal state.
+        terminal = None
+        for response in responses:
+            state = response.json()["state"]
+            assert state in ("queued", "running", "cancelled", "succeeded", "failed")
+            if terminal is not None:
+                assert state == terminal
+            if state in ("cancelled", "succeeded", "failed"):
+                terminal = state
 
     def test_cancel_unknown_task_is_404(self, client):
         assert client.post("/tasks/task_nope/cancel").status_code == 404

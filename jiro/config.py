@@ -245,7 +245,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "max_tokens": 1024,
     },
     "auth": {
-        "enabled": True,            # SECURITY: Enabled by default for safety
+        "enabled": False,           # Loopback dev default; enable + set jwt_secret before exposing
         "jwt_secret": "",           # SECURITY: Must be set when auth enabled
         "jwt_ttl_minutes": 720,
         "rate_limit_rpm": 60,

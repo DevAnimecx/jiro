@@ -20,6 +20,10 @@ RUN mkdir -p /data
 ENV JIRO_DB__PATH=/data/jiro.db
 ENV JIRO_SERVER__HOST=0.0.0.0
 ENV JIRO_SERVER__PORT=8000
+# Single-user container default: auth is off, so the non-loopback startup guard
+# needs an explicit opt-in. Enable auth and set JIRO_AUTH__JWT_SECRET before
+# sharing the container.
+ENV JIRO_SERVER__INSECURE=true
 
 EXPOSE 8000
 

@@ -26,7 +26,7 @@ npm install -g jiro-cli
 ```
 
 The CLI uses the Python package. If `jirosearch` is missing, the first command
-that needs it runs `pip install "jirosearch>=0.5.0"`.
+that needs it runs `pip install "jirosearch>=0.5.1"`.
 
 ## Quick Start
 

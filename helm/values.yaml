@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/devanimecx/jiro
-  tag: "0.5.0"
+  tag: "0.5.1"
   pullPolicy: IfNotPresent
 
 service:
@@ -32,8 +32,11 @@ config:
     JIRO_DB__PATH: "/data/jiro/jiro.db"
     JIRO_CACHE__PATH: "/data/jiro/cache.db"
     JIRO_CACHE__TYPE: "sqlite"
-    # Auth (recommended for team deployments):
+    # Auth off is explicit for a single-replica install. Enable it, set
+    # auth.jwt_secret, and set JIRO_ADMIN_KEY to seed an admin key when none
+    # exists before exposing the API beyond your cluster.
     JIRO_AUTH__ENABLED: "false"
+    JIRO_SERVER__INSECURE: "true"
   # Secrets - set via values --set or a pre-existing Secret:
   #   envFromSecret: "jiro-secrets"
   envFromSecret: ""

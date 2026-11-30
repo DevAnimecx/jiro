@@ -1,6 +1,6 @@
 {
   "name": "jiro-cli",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Jiro Search CLI - self-hosted web search, scraping and MCP for AI agents",
   "bin": {
     "jiro": "bin/jiro.js"

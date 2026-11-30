@@ -210,6 +210,13 @@ def serve(
     if insecure:
         # Propagate to the app via env so create_app() sees server.insecure.
         os.environ["JIRO_SERVER__INSECURE"] = "true"
+    # uvicorn builds the app through the factory, which reloads Settings with no
+    # arguments. Propagate the CLI overrides so the running app and its startup
+    # log match what the user asked for.
+    os.environ["JIRO_SERVER__HOST"] = _host
+    os.environ["JIRO_SERVER__PORT"] = str(_port)
+    if config:
+        os.environ["JIRO_CONFIG"] = config
     from jiro.cli_ui import console as ui_console, success, rule, dim, make_mini_logo
     from rich.align import Align
     ui_console.print()

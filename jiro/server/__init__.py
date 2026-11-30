@@ -90,6 +90,17 @@ def create_app(settings: Optional[Settings] = None,
         except Exception as exc:  # ConfigError → hard fail before serving
             log.error("security configuration invalid", extra={"error": str(exc)})
             raise
+        bootstrapped = await auth.ensure_bootstrap_admin()
+        if bootstrapped:
+            log.info("bootstrap admin key created from JIRO_ADMIN_KEY",
+                     extra={"key_id": bootstrapped["id"]})
+        elif settings.auth_enabled:
+            keys = await db.key_list(include_revoked=False)
+            if not any(key.get("role") == "admin" for key in keys):
+                log.warning(
+                    "auth is enabled but no admin key exists; set JIRO_ADMIN_KEY "
+                    "to bootstrap one (e.g. `jsk_` + 32 hex)"
+                )
         from jiro.semantic import SemanticCache
 
         semantic = SemanticCache(settings, db, cache=cache)

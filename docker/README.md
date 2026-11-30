@@ -22,8 +22,8 @@ nothing outside it, and has no account, credit or license server.
 
 ```bash
 docker run -p 8000:8000 -v jiro-data:/data \
-  -e JIRO_DB_PATH=/data/jiro.db \
-  ghcr.io/devanimecx/jiro:0.5.0
+  -e JIRO_DB__PATH=/data/jiro.db \
+  ghcr.io/devanimecx/jiro:0.5.1
 ```
 
 ### Docker Compose
@@ -31,14 +31,13 @@ docker run -p 8000:8000 -v jiro-data:/data \
 ```yaml
 services:
   jiro:
-    image: ghcr.io/devanimecx/jiro:0.5.0
+    image: ghcr.io/devanimecx/jiro:0.5.1
     ports:
       - "8000:8000"
     volumes:
       - jiro-data:/data
     environment:
-      - JIRO_DB_PATH=/data/jiro.db
-      - JIRO_SECRET_KEY=change-me
+      - JIRO_DB__PATH=/data/jiro.db
 volumes:
   jiro-data:
 ```
@@ -105,8 +104,9 @@ Environment variables use nested names (`JIRO_SECTION__KEY`). Flat names like
 | `JIRO_DB__PATH` | `~/.jiro/jiro.db` | SQLite database path |
 | `JIRO_CACHE__TYPE` | `sqlite` | Cache type (sqlite/memory/redis) |
 | `JIRO_CACHE__TTL_SECONDS` | `3600` | Cache TTL in seconds |
-| `JIRO_AUTH__ENABLED` | `true` | Enable authentication |
+| `JIRO_AUTH__ENABLED` | `false` | Enable authentication |
 | `JIRO_AUTH__JWT_SECRET` | | JWT signing secret (required when auth is on) |
+| `JIRO_ADMIN_KEY` | | Seeds an admin API key when no admin key exists |
 
 ### Config File
 

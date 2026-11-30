@@ -5,6 +5,28 @@ All notable changes to Jiro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-11-30
+
+### Fixed
+- **Fresh installs could not start.** Auth was enabled by default with an empty
+  `auth.jwt_secret`, so `jiro serve` refused to start on a clean config. Auth
+  now defaults to off on loopback, matching `SECURITY.md` and
+  `config.example.yaml`. Set `JIRO_AUTH__ENABLED=true` and a >=32-byte secret
+  before exposing the API.
+- **`jiro mcp` printed help instead of starting the server.** The server lived
+  under `jiro mcp mcp`, while every client config and every doc used `jiro mcp`.
+  The no-subcommand form now starts stdio; `jiro mcp setup` and `jiro mcp
+  status` still work.
+- Docker and Helm set `JIRO_SERVER__INSECURE=true` explicitly for their
+  single-user defaults, so the non-loopback guard no longer blocks startup.
+- **`jiro serve --config` reached only the CLI, not the app.** The uvicorn
+  factory reloaded default settings, so a passed config path and the
+  `--host`/`--port` overrides did not apply to the running server. They are now
+  propagated to the app.
+- **Enabling auth on a fresh database locked out every admin endpoint.**
+  `JIRO_ADMIN_KEY` now seeds an admin key whenever no admin key exists, so a
+  fresh install is never locked out. It never adds extra admins on restart.
+
 ## [0.5.0] - 2026-11-30
 
 Self-hosted only. The cloud product is gone, and so is every code path that

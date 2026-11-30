@@ -47,6 +47,20 @@ curl -X POST http://localhost:8000/search \
 
 Running: 9 engines, hybrid ranking, caching and structured extraction, all local.
 
+Binds to `127.0.0.1` with auth off by default. Set `JIRO_AUTH__ENABLED=true`
+and a >=32-byte `JIRO_AUTH__JWT_SECRET` before exposing it to a network.
+
+On a fresh database there are no API keys yet, so set `JIRO_ADMIN_KEY` once to
+seed the first admin key:
+
+```bash
+export JIRO_ADMIN_KEY="jsk_$(openssl rand -hex 32)"
+jiro keys create --name ci
+```
+
+`jiro serve` seeds that key when no admin key exists; it never stacks up
+extra admins on restart. Remove it from the environment after the first run.
+
 There is no cloud tier and no hosted endpoint. Jiro runs on your machine or your server,
 and that is the only place it runs.
 
@@ -106,7 +120,7 @@ next node to run. Roles: `planner`, `retriever`, `verifier`, `writer`, `observer
 
 ---
 
-## Shaped context (0.5.0)
+## Shaped context (since 0.5.0)
 
 `POST /context` is one call for the thing agents actually need: **web text that fits a token
 budget**, with numbered sources. It searches, optionally reads the top pages, filters by domain and
