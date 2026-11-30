@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use Jiro in research or a product, cite it with this metadata."
+title: "Jiro: self-hosted agentic search and scraping API"
+abstract: >-
+  Jiro is an MIT-licensed, self-hosted search API for AI agents. It aggregates
+  nine search engines and twelve social platforms, reads pages, and returns
+  structured results or cited evidence packets. It includes an MCP server,
+  durable task runtime, and a query graph engine.
+authors:
+  - name: "Blackvault Technology"
+repository-code: "https://github.com/DevAnimecx/jiro"
+url: "https://github.com/DevAnimecx/jiro"
+license: MIT
+version: 0.5.1
+date-released: "2026-11-30"
+keywords:
+  - search-api
+  - web-scraping
+  - mcp
+  - ai-agents
+  - self-hosted
+  - answer-engine-optimization
+  - generative-engine-optimization

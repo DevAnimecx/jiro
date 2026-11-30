@@ -1,0 +1,23 @@
+version: "0.5.0"
+date: "2026-11-24"
+title: "Self-Hosted Only"
+subtitle: "The cloud edition is gone. One MIT-licensed package with every engine, every scraper, all 23 MCP tools and no credits, tiers or license tokens."
+tags:
+  - Self-Hosted
+  - MIT
+  - MCP
+changes:
+  - type: feature
+    text: "Removed the hosted edition: hosted endpoints, accounts, credits, plan tiers, license tokens and the code paths that supported them"
+  - type: feature
+    text: "Per-engine success rates, a demoting circuit breaker and a scheduled canary, exposed through GET /health/engines"
+  - type: feature
+    text: "jiro connect detects installed MCP clients and writes their config for 16 clients, with a backup and an uninstall path"
+  - type: feature
+    text: "POST /context searches, optionally reads the top pages, filters by domain and freshness, and returns one cited block inside a token budget"
+  - type: fix
+    text: "Auth now refuses a non-loopback bind unless auth is enabled or JIRO_SERVER__INSECURE=true is set explicitly"
+  - type: security
+    text: "API keys are stored as hashes only; the raw key is shown once at creation and can be revoked without a restart"
+install: "pip install jirosearch==0.5.0"
+github: "https://github.com/DevAnimecx/jiro/releases/tag/v0.5.0"

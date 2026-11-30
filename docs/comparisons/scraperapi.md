@@ -15,11 +15,11 @@ Comparing two approaches to **web data extraction**.
 | Legal compliance layer | ✅ | ❌ |
 | Self-hosted | ✅ | ❌ (cloud only) |
 | Open source | ✅ MIT | ❌ |
-| Starting price | **$0** | $299+/mo |
+| Starting price | **$0, MIT** | Usage-based |
 
 ## Pricing
 
-- **ScraperAPI**: from $299/month for ~100k requests; $1,999+/mo at 1M.
+- **ScraperAPI**: usage-based; check their current plans before budgeting.
 - **Jiro**: free (MIT); bring your own proxies or run without them.
 
 ## When to choose Jiro

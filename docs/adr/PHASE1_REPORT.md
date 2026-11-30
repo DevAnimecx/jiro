@@ -3,8 +3,8 @@
 **Date:** 2026-10-12
 **Scope:** Durable execution runtime, persistent task lifecycle, recovery, bounded execution
 **Repository:** `jiro-search` (`github.com/DevAnimecx/jiro`), branch `main`, HEAD `e60207a`
-**Runtime documentation:** [docs/runtime.md](runtime.md)
-**Decisions:** [docs/adr/](adr/)
+**Runtime documentation:** [docs/runtime.md](../runtime.md)
+**Decisions:** [docs/adr/](./)
 
 ---
 

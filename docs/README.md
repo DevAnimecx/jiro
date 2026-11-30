@@ -1,39 +1,52 @@
-# Jiro Search — Documentation Hub
+# Jiro Documentation
 
-Welcome to the **Jiro Search** documentation. Jiro is a **local-first, AI-native
-search API & web scraping platform** — a **self-hosted SerpAPI alternative** with
-**9 search engines, 12 social platforms**, an **MCP server**, agentic research,
-and a built-in legal compliance layer.
+Jiro is a **self-hosted, MIT-licensed search API and web scraping platform** for
+AI agents. It aggregates **9 search engines** and **12 social platforms** behind
+one HTTP API, adds a **query graph engine** that returns claims with resolvable
+source ids, and ships a **23-tool MCP server**.
 
-## Quick Navigation
+There is no hosted service, no credit system and no account. Everything runs on
+your machine or your server.
+
+## Start here
 
 | Guide | What it covers |
 |-------|----------------|
-| [MCP Integration](mcp.md) | Connect Jiro to Claude Desktop, Cursor, Continue.dev, Zed, Cline |
+| [Install and quick start](../README.md#quick-start) | `pip install jirosearch`, `jiro serve`, first request |
+| [MCP Integration](mcp.md) | Connect Claude Desktop, Claude Code, Cursor, OpenCode, Codex, Zed, Cline and more |
 | [Shaped Context](context.md) | `POST /context`: search, read and fit a token budget |
-| [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker, and the canary |
+| [Answer Engine Visibility](answer-engine-visibility.md) | AEO, GEO and AIO: measure brand mentions and citations across engines |
+| [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker and the canary |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |
 | [Roadmap](ROADMAP.md) | What ships next, and what is deliberately not planned |
-| [v0.4.0 Master Plan](v0.4.0/MASTER_PLAN.md) | Information layer: query graph, parameter layer, 15+ agent fabric |
-| [v0.4.0 Claims](v0.4.0/CLAIMS.md) | Exact definitions and benchmarks for 2x / 3x claims |
-| [vs SerpAPI](comparisons/serpapi.md) | Feature & pricing comparison |
-| [vs ScraperAPI](comparisons/scraperapi.md) | Feature & pricing comparison |
-| [vs Bright Data](comparisons/bright-data.md) | Feature & pricing comparison |
+| [vs SerpAPI](comparisons/serpapi.md) | Feature and pricing comparison |
+| [vs ScraperAPI](comparisons/scraperapi.md) | Feature and pricing comparison |
+| [vs Bright Data](comparisons/bright-data.md) | Feature and pricing comparison |
 | [Deep Research Agent Tutorial](tutorials/deep-research-agent.md) | Build an agent with Jiro + Claude (MCP) |
+| [v0.4.0 Master Plan](v0.4.0/MASTER_PLAN.md) | Historical design record for the information layer |
+| [v0.4.0 Claims](v0.4.0/CLAIMS.md) | Historical benchmark definitions |
 
 ## What is Jiro?
 
-Jiro scrapes Google, Bing, DuckDuckGo, Brave, YouTube, Amazon, eBay, Yandex and
-Baidu directly, caches results locally in SQLite (sub-50 ms cached responses),
-and exposes them via a **SerpAPI-compatible REST API** plus an **MCP server** for
-AI agents. It is **MIT-licensed** and designed to be self-hosted.
+Jiro scrapes Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Yandex and
+Baidu directly, caches results locally in SQLite, and exposes them through an
+HTTP API plus an MCP server. It is **MIT-licensed** and designed to be
+self-hosted.
+
+- `POST /search` and `GET /search`: structured results from 9 engines.
+- `POST /context`: cited web text that fits a token budget.
+- `POST /v1/graph/search`: claim-level evidence packets.
+- `POST /scrape`: markdown, text, HTML or schema-guided JSON.
+- `/social/*`: normalized social search and scraping.
+- `/tasks`: durable background work with cancellation and recovery.
 
 ## Why self-host a search API?
 
-- **No per-query billing** — SerpAPI charges $200+/month for 100k requests.
-- **Data sovereignty** — your queries never leave your infrastructure.
-- **AI-agent native** — first-class MCP, function calling and LangChain support.
-- **Compliance-ready** — robots.txt, ToS acknowledgments and audit logging.
+- **No per-query vendor bill** - you pay for the machine, not each request.
+- **Data sovereignty** - queries and results stay on your infrastructure.
+- **Agent-native** - MCP, function calling, SDKs and cited context.
+- **Compliance-ready** - robots.txt handling, ToS acknowledgments and audit logs.
+- **No feature gates** - every engine, every scraper, MIT.
 
 ## Next steps
 
@@ -42,4 +55,8 @@ pip install jirosearch
 jiro serve
 ```
 
-Then open `http://localhost:8000/docs` for the interactive API reference.
+Open `http://localhost:8000/docs` for the interactive API reference. For agent
+setup, run `jiro connect`.
+
+Machine-readable summaries live in [`llms.txt`](../llms.txt) and
+[`llms-full.txt`](../llms-full.txt).

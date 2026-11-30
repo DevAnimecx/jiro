@@ -1,11 +1,11 @@
-id: enterprise-ready
-title: "Enterprise Ready"
-description: "Multi-tenant isolation, SOC2 compliance, SLA monitoring, HMAC license tokens, webhooks, batch jobs."
-icon: "building"
-category: "Enterprise"
+id: self-hosted
+title: "Self-Hosted by Default"
+description: "No license tokens and no vendor account. Run the same MIT-licensed package on a laptop, a VPS, Docker or Kubernetes, with your data staying on your infrastructure."
+icon: "box"
+category: "Developer Experience"
 highlights:
-  - "Rate limiting & quotas"
-  - "Plugin system"
-  - "Advanced caching"
-  - "Monitoring & observability"
+  - "MIT licensed"
+  - "Docker and Helm"
+  - "SQLite storage you own"
+  - "No license server"
 order: 6

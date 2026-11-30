@@ -16,12 +16,12 @@ A practical comparison for developers choosing a **search API**.
 | Self-hosted / air-gapped | ✅ | ❌ |
 | Data leaves your network | ❌ (stays local) | ✅ (cloud) |
 | Open source | ✅ MIT | ❌ |
-| Starting price | **$0** | $200+/mo (100k req) |
+| Starting price | **$0, MIT** | Usage-based |
 
 ## Pricing
 
-- **SerpAPI**: ~$200/month for 100k searches; scales to $1,500+/mo at 1M.
-- **Jiro**: free (MIT). You pay only for your own infrastructure/proxies.
+- **SerpAPI**: usage-based; check their current plans before budgeting.
+- **Jiro**: free (MIT). You pay only for your own infrastructure and proxies.
 
 ## When to choose Jiro
 
