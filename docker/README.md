@@ -182,7 +182,7 @@ endpoint. Run it yourself.
 - **PyPI**: https://pypi.org/project/jirosearch/
 - **npm CLI**: https://www.npmjs.com/package/jiro-cli
 - **npm SDK**: https://www.npmjs.com/package/jiro-sdk
-- **Docker Hub**: https://hub.docker.com/r/devanimecx/jiro
+- **Container**: https://github.com/DevAnimecx/jiro/pkgs/container/jiro
 
 ## License
 

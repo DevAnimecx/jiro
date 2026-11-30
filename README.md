@@ -10,7 +10,7 @@
 [![npm version](https://img.shields.io/npm/v/jiro-sdk.svg)](https://www.npmjs.com/package/jiro-sdk)
 [![Python](https://img.shields.io/pypi/pyversions/jirosearch.svg)](https://pypi.org/project/jirosearch/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Docker](https://img.shields.io/docker/pulls/devanimecx/jiro.svg)](https://hub.docker.com/r/devanimecx/jiro)
+[![Container](https://img.shields.io/badge/ghcr.io-jiro-blue)](https://github.com/DevAnimecx/jiro/pkgs/container/jiro)
 [![Downloads](https://img.shields.io/pypi/dm/jirosearch.svg)](https://pypi.org/project/jirosearch/)
 
 [Docs](https://github.com/DevAnimecx/jiro/blob/main/docs/README.md) · [Blog](https://github.com/DevAnimecx/jiro/tree/main/blog) · [Changelog](https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md)
