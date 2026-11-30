@@ -5,6 +5,124 @@ All notable changes to Jiro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-11-30
+
+### Fixed
+- **Fresh installs could not start.** Auth was enabled by default with an empty
+  `auth.jwt_secret`, so `jiro serve` refused to start on a clean config. Auth
+  now defaults to off on loopback, matching `SECURITY.md` and
+  `config.example.yaml`. Set `JIRO_AUTH__ENABLED=true` and a >=32-byte secret
+  before exposing the API.
+- **`jiro mcp` printed help instead of starting the server.** The server lived
+  under `jiro mcp mcp`, while every client config and every doc used `jiro mcp`.
+  The no-subcommand form now starts stdio; `jiro mcp setup` and `jiro mcp
+  status` still work.
+- Docker and Helm set `JIRO_SERVER__INSECURE=true` explicitly for their
+  single-user defaults, so the non-loopback guard no longer blocks startup.
+- **`jiro serve --config` reached only the CLI, not the app.** The uvicorn
+  factory reloaded default settings, so a passed config path and the
+  `--host`/`--port` overrides did not apply to the running server. They are now
+  propagated to the app.
+- **Enabling auth on a fresh database locked out every admin endpoint.**
+  `JIRO_ADMIN_KEY` now seeds an admin key whenever no admin key exists, so a
+  fresh install is never locked out. It never adds extra admins on restart.
+
+## [0.5.0] - 2026-11-30
+
+Self-hosted only. The cloud product is gone, and so is every code path that
+existed to support it: accounts, credits, plan tiers, license tokens and the
+hosted proxy endpoint.
+
+### Removed
+- **Cloud surface**: `jiro auth login|logout|whoami|status`, device-code flow,
+  cloud credential storage, `--cloud` flags on `search` and `scrape`, and the
+  `/api/proxy` remote execution path.
+- **Billing surface**: `jiro license activate|info|deactivate|validate`, plan
+  tiers, per-tier feature gates, `PLAN_LIMITS`, the `/enterprise/*` router and
+  `credits_charged` fields on social and smart-search responses.
+- **Hosted infrastructure**: PostgreSQL tenancy layer, tenant manager, cloud
+  webhook/batch manager and the `jiro://plans` MCP resource.
+- **Paid-tier copy** across the README, OpenAPI description and roadmap.
+- **Duplicate `/health` route.** `system.py` and `ops.py` both registered
+  `/health`; the first won, so the richer handler was dead code. There is now
+  one document, and it reports the database, cache, engines and canary.
+- **`/health/engines` reachability probe.** It issued a bare GET per engine and
+  counted HTTP 200 as healthy — which is exactly what a CAPTCHA wall returns.
+  It now reports observed outcomes, with `?probe=true` for a real search probe.
+
+### Added
+- **Per-engine success tracking** (`jiro/scraping/health.py`). Every search
+  attempt, race racer and probe records an outcome in a rolling 50-sample
+  window: success rate, consecutive failures, last error, cooldown.
+- **Fallback breaker.** Five consecutive failures demote an engine to the back
+  of the fallback order for 300s. It is never removed: if every engine is
+  tripped they are all still attempted, and an explicitly requested engine
+  keeps its place at the head. One success closes the breaker immediately.
+- **Engine canary** (`jiro/scraping/canary.py`). One real query per configured
+  engine every 15 minutes, in-process, started and stopped with the server. It
+  logs breaker transitions, so a break at 03:00 is visible at 03:15 instead of
+  when the first user hits it. Configurable under `health.canary`, disable with
+  `JIRO_HEALTH__CANARY__ENABLED=false`.
+- `/health`, `/health/engines`, `/engines` and the MCP `list_engines` tool all
+  report the same per-engine health block.
+- `docs/engine-health.md`.
+- **`jiro connect [client]`** — one command configures any of 16 MCP clients,
+  with backup and rollback. `jiro connect` with no argument detects every
+  installed client.
+- `jiro connect --list` and `jiro connect --json`.
+- Client ids accept `claude-code`, `Claude Code`, `vs-code` and similar aliases.
+- **`POST /context`** (`jiro/context.py`) — search, optionally read the top
+  pages, filter by domain/date, and return one cited block under a token
+  budget. `fetch_pages=false` uses snippets only. The response reports
+  `budget.used`, per-source token counts, and the effective filters.
+- **MCP `get_context`** — the same behaviour for agents, returning the block
+  as text so it is not duplicated as JSON.
+- `docs/context.md`.
+
+### Changed
+- `require_feature()` is now an identity dependency. Endpoints no longer check a
+  license tier; routers keep the call shape so authorization rules still have a
+  single home.
+- LLM configuration can no longer be overridden by `X-Trusted-Proxy` /
+  `X-LLM-*` headers. One process, one operator configuration.
+- `jiro mcp setup --remote` is replaced by `--server URL [--api-key KEY]`, which
+  points a client at any Jiro instance you run. There is no vendor endpoint.
+- Version bumped to 0.5.0 across the Python package, npm CLI and Python SDK.
+
+### Fixed
+- **Startup blocked on a network download.** `jiro/parametric/compress.py`
+  called `tiktoken.get_encoding()` at import time, which fetches a BPE file.
+  On a slow or filtered connection this added ~138s to every CLI command that
+  built the app (`jiro usage`, `jiro search`, `jiro scrape`, tests). The
+  tokenizer now loads lazily with a 2s budget and falls back to a chars/4
+  estimator for the rest of the process. `create_app` went from 138s to 1.8s.
+- `X-Trusted-Proxy: jiro-cloud` could substitute the LLM provider and key on a
+  live request. Removed with the rest of the cloud path.
+- **OpenCode was configured with a schema it ignores.** Setup wrote
+  `mcp.servers.jiro` with a string `command`; current OpenCode reads
+  `mcp.jiro` with `type: local` and an argv array. Setup reported success and
+  the tools never appeared. Now writes the current shape, supports remote as
+  `type: remote`, and refuses to create `opencode.json` next to an existing
+  `opencode.jsonc` (which it would shadow).
+- **`jiro mcp setup --auto` required `--client`.** The argument was mandatory,
+  so the documented auto-detect path exited with a usage error.
+- Clients launched with a bare `sys.executable` when `jiro` was not on PATH,
+  which started a Python REPL instead of the server. The fallback is now
+  `python -m jiro mcp`.
+- **`/search` ignored its filter parameters.** `include_domains`,
+  `exclude_domains`, `start_date`, `end_date`, `category` and `time_range` were
+  accepted and dropped. They are now applied to the response, included in the
+  cache key, and reported as `search_metadata.filtered_out`.
+- **`search_parallel` crashed when two engines succeeded.** It called
+  `dict.get` on `OrganicResult` models while merging. Fixed, and the merged
+  result now passes through the same filters.
+
+### Breaking
+- `jiro auth` and `jiro license` no longer exist.
+- `/v1/pro/*` and `/enterprise/*` are not mounted.
+- Social and smart responses no longer include `credits_charged`.
+- `POST /mcp` remote setup uses `--server`, not cloud credentials.
+
 ## [0.4.0] - 2026-10-22
 
 Query graph, evidence packets, and a durable runtime, plus the performance work

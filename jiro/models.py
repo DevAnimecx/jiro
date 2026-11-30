@@ -348,7 +348,6 @@ class SocialScrapeResponse(BaseModel):
     url: str
     data: Dict[str, Any]
     scraped_at: str
-    credits_charged: int
     latency_ms: Optional[float] = None
 
 

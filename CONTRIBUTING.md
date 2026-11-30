@@ -193,7 +193,7 @@ Include:
 
 ### Security Issues
 
-Report privately via GitHub Security Advisories or email security@jiro-search.dev
+Report privately via GitHub Security Advisories or email security@blackvault.dev
 
 ## Community
 

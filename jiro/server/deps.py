@@ -12,9 +12,7 @@ from jiro.audit import ComplianceLogger
 from jiro.cache import CacheManager
 from jiro.config import Settings
 from jiro.db import Database
-from jiro.errors import ForbiddenError, LicenseError
-from jiro.licensing import FEATURE_DEFINITIONS
-from jiro.pro import PLAN_LIMITS, PlanTier
+from jiro.errors import ForbiddenError
 from jiro.scraping.client import ScrapingClient
 from jiro.scraping.engines import SearchOrchestrator
 
@@ -44,46 +42,12 @@ def get_auth_manager(request: Request) -> AuthManager:
 
 
 def get_llm(request: Request) -> Any:
-    """Return LLM instance, with per-request overrides from headers if present.
+    """Return the configured LLM instance.
 
-    jiro-cloud passes LLM config via X-LLM-* headers so the admin panel
-    can manage API keys centrally without touching jiro-search config.
+    There is exactly one LLM configuration: the operator's. Headers cannot
+    substitute a provider, model, or key.
     """
-    base_llm = request.app.state.llm
-    headers = request.headers
-
-    trusted = headers.get("x-trusted-proxy", "").lower() == "jiro-cloud"
-    if not trusted:
-        return base_llm
-
-    api_key = headers.get("x-llm-api-key")
-    provider = headers.get("x-llm-provider")
-    model = headers.get("x-llm-model")
-    base_url = headers.get("x-llm-base-url")
-
-    if not any([api_key, provider, model, base_url]):
-        return base_llm
-
-    from jiro.ai.llm import LLM
-
-    settings = request.app.state.settings
-    overridden_config = dict(settings.llm)
-    if api_key:
-        overridden_config["api_key"] = api_key
-    if provider:
-        overridden_config["provider"] = provider
-    if model:
-        overridden_config["model"] = model
-    if base_url:
-        overridden_config["base_url"] = base_url
-
-    class _OverrideSettings:
-        def __init__(self, llm_cfg: dict):
-            self.llm = llm_cfg
-            self.scraping = settings.scraping
-            self.cache = settings.cache
-
-    return LLM(_OverrideSettings(overridden_config))
+    return request.app.state.llm
 
 
 def get_agent(request: Request) -> Any:
@@ -152,132 +116,24 @@ async def record_usage(request: Request, *, endpoint: str, status: int = 200,
 
 
 # ---------------------------------------------------------------------------
-# License / feature enforcement
+# Endpoint auth
 # ---------------------------------------------------------------------------
 
 def require_feature(feature: str):
-    """Dependency that gates an endpoint on a licensed feature.
+    """Resolve the caller's identity for an endpoint.
 
-    Usage::
+    Every feature is available to every caller. This factory is kept so the
+    routers stay readable (``Depends(require_feature("basic_search"))``) and
+    so adding a real authorization rule later has one place to live.
 
-        @router.post("/social/search")
-        async def social_search(
-            ...,
-            ctx: AuthContext = Depends(require_feature("social_search")),
-            ...
-        ):
-            ...
+    The ``feature`` argument is intentionally unused: there are no tiers.
     """
     async def _dep(
         ctx: AuthContext = Depends(get_auth_context),
     ) -> AuthContext:
-        # Anonymous users: generous free features (no auth required)
-        if ctx.record is None:
-            anon_free = {
-                "basic_search", "basic_scrape", "open_scrapers",
-                "social_advanced", "social_search", "social_timeline",
-                "smart_search", "structured_extraction", "webhook_alerts",
-                "social_batch", "self_learning", "ai_search",
-            }
-            if feature not in anon_free:
-                raise LicenseError(
-                    f"'{feature}' requires authentication. "
-                    f"Get your free API key at https://jiro.ai/dashboard",
-                    details={
-                        "feature": feature,
-                        "required_tiers": FEATURE_DEFINITIONS.get(feature, {}).get("tiers", []),
-                        "login_url": "https://jiro.ai/dashboard",
-                    },
-                )
-            return ctx
-
-        tier = PlanTier(ctx.record.get("tier", "free"))
-        limits = PLAN_LIMITS[tier]
-        feature_flag = getattr(limits, f"feature_{feature}", False)
-        if not feature_flag:
-            raise LicenseError(
-                f"'{feature}' requires an Enterprise plan. "
-                f"Current tier: {tier.value}. "
-                f"Upgrade at https://jiro.ai/pricing",
-                details={
-                    "feature": feature,
-                    "current_tier": tier.value,
-                    "required_tiers": FEATURE_DEFINITIONS.get(feature, {}).get("tiers", []),
-                    "upgrade_url": "https://jiro.ai/pricing",
-                },
-            )
         return ctx
 
     return _dep
-
-
-def require_tier(minimum_tier: str):
-    """Dependency that gates an endpoint on a minimum plan tier.
-
-    For enterprise endpoints, this also validates the HMAC license token
-    from the ``Authorization: License <token>`` header when present.
-
-    Usage::
-
-        @router.post("/enterprise/tenants")
-        async def create_tenant(
-            ...,
-            ctx: AuthContext = Depends(require_tier("enterprise")),
-            ...
-        ):
-            ...
-    """
-    async def _dep(
-        request: Request,
-        ctx: AuthContext = Depends(get_auth_context),
-    ) -> AuthContext:
-        # Check if a license token is provided (deep lock for enterprise)
-        license_token = None
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.lower().startswith("license "):
-            license_token = auth_header[8:].strip()
-
-        if ctx.record is None:
-            # Allow license-token-only auth for enterprise endpoints
-            if license_token and minimum_tier == "enterprise":
-                from jiro.licensing import get_license_manager
-                manager = get_license_manager()
-                info = manager.validate_token(license_token)
-                if info.valid and info.tier == "enterprise":
-                    # Create a synthetic auth context from the license
-                    ctx = AuthContext(
-                        bucket=f"license:{info.customer_id}",
-                        key_id=f"lic:{info.license_id[:16]}",
-                        role="admin" if "admin" in info.features else "user",
-                    )
-                    return ctx
-            raise LicenseError(
-                f"'{minimum_tier}' tier or higher required. "
-                f"Get your free API key at https://jiro.ai/dashboard",
-                details={"required_tier": minimum_tier},
-            )
-
-        current_tier = ctx.record.get("tier", "free")
-        if get_tier_level(current_tier) < get_tier_level(minimum_tier):
-            raise LicenseError(
-                f"'{minimum_tier}' tier or higher required. "
-                f"Current tier: {current_tier}. "
-                f"Upgrade at https://jiro.ai/pricing",
-                details={
-                    "current_tier": current_tier,
-                    "required_tier": minimum_tier,
-                    "upgrade_url": "https://jiro.ai/pricing",
-                },
-            )
-        return ctx
-
-    return _dep
-
-
-def get_tier_level(tier: str) -> int:
-    """Get numeric level for a tier name."""
-    from jiro.licensing import _TIER_LEVELS
-    return _TIER_LEVELS.get(tier.lower(), 0)
 
 
 def require_admin_dep(

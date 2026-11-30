@@ -1,20 +1,23 @@
 # jiro-cli — Search API & Web Scraping CLI
 
-> Jiro Search CLI — 9 search engines, 12 social platforms, AI-native web scraping
+> 9 search engines, 12 social platforms, 23 MCP tools, one self-hosted API.
 
 [![npm](https://img.shields.io/npm/v/jiro-cli.svg)](https://www.npmjs.com/package/jiro-cli)
 [![License](https://img.shields.io/npm/l/jiro-cli.svg)](https://opensource.org/licenses/MIT)
 
-A Node.js CLI wrapper for [Jiro Search](https://searchjiro.vercel.app) — a drop-in, self-hosted SerpAPI alternative with web scraping, MCP server, agentic research, and built-in legal compliance.
+A Node.js CLI wrapper for [Jiro Search](https://github.com/DevAnimecx/jiro) —
+a self-hosted search and scraping API with web scraping, an MCP server,
+agentic research and a compliance layer. There is no cloud tier and no account.
 
 ## Features
 
-- **9 Search Engines**: Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Yandex, Baidu
-- **12 Social Platforms**: Reddit, HN, YouTube, Bluesky, Twitter, Threads, Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
-- **Hybrid Search**: Keyword + semantic + freshness signals
-- **Smart Search**: Intent-aware auto-routing
-- **MCP Server**: 12 tools for AI agents (Claude Desktop, Cursor, Continue.dev)
-- **Pro Tier**: Free, Starter ($29), Pro ($99), Enterprise ($499)
+- **9 search engines**: Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay,
+  Yandex, Baidu
+- **12 social platforms**: Reddit, HN, YouTube, Bluesky, Twitter, Threads,
+  Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
+- **Shaped context**: `POST /context` fits web text to a token budget
+- **MCP server**: 23 tools, configured with one command (`jiro connect`)
+- **MIT**: every feature, no paid tier
 
 ## Installation
 
@@ -22,38 +25,46 @@ A Node.js CLI wrapper for [Jiro Search](https://searchjiro.vercel.app) — a dro
 npm install -g jiro-cli
 ```
 
-This will automatically install Python and the `jirosearch` package if not already present.
+The CLI uses the Python package. If `jirosearch` is missing, the first command
+that needs it runs `pip install "jirosearch>=0.5.1"`.
 
 ## Quick Start
 
-### Start Server
+### Start server
+
 ```bash
 jiro serve
 ```
 
-### Start Dashboard
+### Configure an MCP client
+
 ```bash
-jiro dashboard
+jiro connect                 # detect installed clients
+jiro connect claude-code     # or name one
 ```
 
 ### Search
+
 ```bash
 jiro search "python web scraping"
 jiro search "AI news" --engine bing --num 20
 ```
 
 ### Scrape
+
 ```bash
 jiro scrape https://example.com
 jiro scrape https://example.com --format markdown
 ```
 
-### Check Status
+### Check status
+
 ```bash
 jiro status
 ```
 
-### MCP Server (for AI agents)
+### MCP server (for AI agents)
+
 ```bash
 jiro mcp
 ```
@@ -75,7 +86,9 @@ Add to your MCP config:
 }
 ```
 
-### Config File
+`jiro connect` writes this for you and keeps a backup of the original file.
+
+### Config file
 
 Create `~/.jiro/config.yaml`:
 
@@ -84,14 +97,15 @@ server:
   host: 0.0.0.0
   port: 8000
 
-engines:
-  - google
-  - bing
-  - brave
+scraping:
+  engines:
+    - google
+    - bing
+    - brave
 
 cache:
   type: sqlite
-  ttl: 3600
+  ttl_seconds: 3600
 
 auth:
   enabled: true
@@ -100,26 +114,38 @@ auth:
 
 ## API Usage
 
-### Start Server
+### Start server
+
 ```bash
 jiro serve --host 0.0.0.0 --port 8000
 ```
 
 ### Search API
+
 ```bash
-curl -X POST http://localhost:8000/v1/search \
+curl -X POST http://localhost:8000/search \
   -H "Content-Type: application/json" \
   -d '{"q": "python web scraping", "engine": "google"}'
 ```
 
-### Social Scraping
+### Shaped context
+
 ```bash
-curl -X POST http://localhost:8000/v1/social \
+curl -X POST http://localhost:8000/context \
+  -H "Content-Type: application/json" \
+  -d '{"query": "python web scraping", "token_budget": 2000, "fetch_pages": false}'
+```
+
+### Social scraping
+
+```bash
+curl -X POST http://localhost:8000/social \
   -H "Content-Type: application/json" \
   -d '{"url": "https://reddit.com/r/programming"}'
 ```
 
-### Smart Search
+### Smart search
+
 ```bash
 curl -X POST http://localhost:8000/v1/smart \
   -H "Content-Type: application/json" \
@@ -128,43 +154,39 @@ curl -X POST http://localhost:8000/v1/smart \
 
 ## MCP Tools
 
+23 tools, including:
+
 | Tool | Description |
 |------|-------------|
-| `search` | Search via 9 engines |
+| `search` | Search across 9 engines |
+| `get_context` | Search and fit the web to a token budget |
 | `scrape` | Extract URL content |
 | `ai_search` | Research with citations |
 | `search_hybrid` | Hybrid multi-signal search |
 | `search_structured` | Extract with JSON schema |
 | `social_scrape` | Scrape social URLs |
 | `social_search` | Search social platforms |
-| `social_batch` | Batch scrape URLs |
 | `smart_search` | Intent-aware routing |
-| `smart_classify` | Classify intent |
 | `compare_engines` | Compare engine results |
+| `search_graph` | Run a query graph with cited evidence |
 | `monitor_status` | Server health metrics |
 
 ## Pricing
 
-| Plan | Price | RPM | RPD | Features |
-|------|-------|-----|-----|----------|
-| Free | $0 | 10 | 100 | Basic search, social scraping |
-| Starter | $29/mo | 60 | 5,000 | Hybrid search, structured extraction |
-| Pro | $99/mo | 300 | 50,000 | All features, webhooks |
-| Enterprise | $499/mo | 1,000 | 500,000 | Custom models, priority support |
+**Free. All of it. MIT.** There is no paid tier and no hosted endpoint.
 
 ## Requirements
 
 - **Node.js**: >= 18.0.0
-- **Python**: >= 3.11 (auto-installed if missing)
+- **Python**: >= 3.11
 
 ## Links
 
 - **GitHub**: https://github.com/DevAnimecx/jiro
-- **Documentation**: https://searchjiro.vercel.app/docs
-- **Discord**: https://discord.gg/jiro
-- **Twitter**: @jirosearch
-- **Contact**: sales@searchjiro.vercel.app
+- **Documentation**: https://github.com/DevAnimecx/jiro/blob/main/docs/README.md
+- **PyPI**: https://pypi.org/project/jirosearch/
+- **npm SDK**: https://www.npmjs.com/package/jiro-sdk
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License - see [LICENSE](https://github.com/DevAnimecx/jiro/blob/main/LICENSE) for details.

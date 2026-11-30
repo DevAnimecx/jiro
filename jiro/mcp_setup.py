@@ -1,17 +1,14 @@
-"""MCP setup wizard for Jiro.
+"""MCP setup for Jiro.
 
-Auto-detects and configures Jiro as an MCP server for:
-Claude Desktop, Cursor, OpenCode, Codex CLI, OpenClaw, Hermes,
-Continue.dev, Zed, VS Code, and any MCP-compatible client.
+Detects and configures Jiro as an MCP server for 16 clients: Claude Desktop,
+Claude Code, Cursor, OpenCode, Codex CLI, OpenClaw, Hermes, Continue.dev, Zed,
+Windsurf, Cline, Roo Code, Kilo Code, Gemini CLI, Goose and VS Code Copilot.
 
 Usage:
-    jiro mcp setup --client claude
-    jiro mcp setup --client cursor
-    jiro mcp setup --client opencode
-    jiro mcp setup --client codex
-    jiro mcp setup --client openclaw
-    jiro mcp setup --client hermes
-    jiro mcp setup --auto   # detect and configure all found clients
+    jiro connect                # detect every installed client
+    jiro connect cursor         # one client
+    jiro connect claude --server http://box:8000   # remote instance
+    jiro connect --list         # supported ids
 """
 
 from __future__ import annotations
@@ -31,7 +28,27 @@ log = get_logger("jiro.mcp_setup")
 
 # ── Client config definitions ─────────────────────────────────────────
 
-JIRO_BIN = shutil.which("jiro") or sys.executable
+def _stdio_argv() -> List[str]:
+    """Command that starts the stdio MCP server.
+
+    A console script is preferred because it survives virtualenv changes less
+    badly, but ``python -m jiro mcp`` is the correct fallback. Writing
+    ``sys.executable`` alone (the old behaviour) told every client to launch a
+    Python REPL, which then hung waiting for stdin.
+    """
+    exe = shutil.which("jiro")
+    if exe:
+        return [exe, "mcp"]
+    return [sys.executable, "-m", "jiro", "mcp"]
+
+
+def _stdio_json() -> Dict[str, Any]:
+    argv = _stdio_argv()
+    return {"command": argv[0], "args": argv[1:], "env": {}}
+
+
+# Kept for callers that import it; always the executable half of the command.
+JIRO_BIN = _stdio_argv()[0]
 
 CLIENTS: Dict[str, Dict[str, Any]] = {
     "claude": {
@@ -46,7 +63,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         "write": True,
         "config_key": ("mcpServers", "jiro"),
         "config": lambda: {
-            "command": JIRO_BIN,
+            "command": _stdio_argv()[0],
             "args": ["mcp"],
             "env": {},
         },
@@ -62,7 +79,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         "write": True,
         "config_key": ("servers", "jiro"),
         "config": lambda: {
-            "command": JIRO_BIN,
+            "command": _stdio_argv()[0],
             "args": ["mcp"],
             "env": {},
         },
@@ -71,16 +88,31 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
     "opencode": {
         "name": "OpenCode",
         "detect": {
-            "darwin": "~/.config/opencode/config.json",
-            "win32": os.path.expandvars(r"%USERPROFILE%\.config\opencode\config.json"),
-            "linux": "~/.config/opencode/config.json",
+            # OpenCode reads ~/.config/opencode/opencode.json (or .jsonc) on
+            # every platform, including Windows. config.json is the legacy
+            # location and is only used if it already exists.
+            "darwin": ["~/.config/opencode/opencode.json",
+                       "~/.config/opencode/config.json"],
+            "win32": [os.path.expandvars(r"%USERPROFILE%\.config\opencode\opencode.json"),
+                      os.path.expandvars(r"%USERPROFILE%\.config\opencode\config.json")],
+            "linux": ["~/.config/opencode/opencode.json",
+                      "~/.config/opencode/config.json"],
         },
         "write": True,
-        "config_key": ("mcp", "servers", "jiro"),
+        "config_key": ("mcp", "jiro"),
+        # Writing opencode.json next to an existing opencode.jsonc can shadow
+        # it, and JSON cannot carry the comments back.
+        "shadowed_by": [".jsonc"],
         "config": lambda: {
-            "command": JIRO_BIN,
-            "args": ["mcp"],
-            "transport": "stdio",
+            "type": "local",
+            "command": _stdio_argv(),
+            "enabled": True,
+        },
+        "remote": lambda url, headers: {
+            "type": "remote",
+            "url": url,
+            "enabled": True,
+            **({"headers": headers} if headers else {}),
         },
         "launch_hint": "Restart OpenCode after setup.",
     },
@@ -94,7 +126,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         "write": True,
         "config_key": ("mcp", "servers", "jiro"),
         "config": lambda: {
-            "command": JIRO_BIN,
+            "command": _stdio_argv()[0],
             "args": ["mcp"],
         },
         "launch_hint": "Restart Codex CLI after setup.",
@@ -110,7 +142,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         "write": True,
         "config_key": ("mcpServers", "jiro"),
         "config": lambda: {
-            "command": JIRO_BIN,
+            "command": _stdio_argv()[0],
             "args": ["mcp"],
         },
         "launch_hint": "Restart OpenClaw after setup.",
@@ -125,7 +157,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         "write": True,
         "config_key": ("mcpServers", "jiro"),
         "config": lambda: {
-            "command": JIRO_BIN,
+            "command": _stdio_argv()[0],
             "args": ["mcp"],
         },
         "launch_hint": "Restart Hermes after setup.",
@@ -140,7 +172,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         "write": True,
         "config_key": ("mcpServers", "jiro"),
         "config": lambda: {
-            "command": JIRO_BIN,
+            "command": _stdio_argv()[0],
             "args": ["mcp"],
         },
         "launch_hint": "Restart Continue.dev after setup.",
@@ -155,7 +187,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         "write": True,
         "config_key": ("mcpServers", "jiro"),
         "config": lambda: {
-            "command": JIRO_BIN,
+            "command": _stdio_argv()[0],
             "args": ["mcp"],
         },
         "launch_hint": "Restart Zed after setup.",
@@ -178,7 +210,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         },
         "write": True,
         "config_key": ("mcpServers", "jiro"),
-        "config": lambda: {"command": JIRO_BIN, "args": ["mcp"], "env": {}},
+        "config": lambda: {"command": _stdio_argv()[0], "args": ["mcp"], "env": {}},
         "launch_hint": "Restart Windsurf after setup.",
     },
     "cline": {
@@ -190,7 +222,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         },
         "write": True,
         "config_key": ("mcpServers", "jiro"),
-        "config": lambda: {"command": JIRO_BIN, "args": ["mcp"], "disabled": False, "autoApprove": []},
+        "config": lambda: {"command": _stdio_argv()[0], "args": ["mcp"], "disabled": False, "autoApprove": []},
         "launch_hint": "Reload VS Code, then enable Jiro in Cline.",
     },
     "roo": {
@@ -202,7 +234,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         },
         "write": True,
         "config_key": ("mcpServers", "jiro"),
-        "config": lambda: {"command": JIRO_BIN, "args": ["mcp"], "disabled": False, "autoApprove": []},
+        "config": lambda: {"command": _stdio_argv()[0], "args": ["mcp"], "disabled": False, "autoApprove": []},
         "launch_hint": "Reload VS Code, then enable Jiro in Roo Code.",
     },
     "kilo": {
@@ -214,7 +246,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         },
         "write": True,
         "config_key": ("mcpServers", "jiro"),
-        "config": lambda: {"command": JIRO_BIN, "args": ["mcp"], "disabled": False, "autoApprove": []},
+        "config": lambda: {"command": _stdio_argv()[0], "args": ["mcp"], "disabled": False, "autoApprove": []},
         "launch_hint": "Reload VS Code, then enable Jiro in Kilo Code.",
     },
     "gemini": {
@@ -226,7 +258,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         },
         "write": True,
         "config_key": ("mcpServers", "jiro"),
-        "config": lambda: {"command": JIRO_BIN, "args": ["mcp"], "env": {}},
+        "config": lambda: {"command": _stdio_argv()[0], "args": ["mcp"], "env": {}},
         "launch_hint": "Restart Gemini CLI after setup.",
     },
     "goose": {
@@ -256,7 +288,7 @@ CLIENTS: Dict[str, Dict[str, Any]] = {
         },
         "write": True,
         "config_key": ("servers", "jiro"),
-        "config": lambda: {"command": JIRO_BIN, "args": ["mcp"], "type": "stdio"},
+        "config": lambda: {"command": _stdio_argv()[0], "args": ["mcp"], "type": "stdio"},
         "launch_hint": "Reload the workspace, then enable Jiro in Copilot agent mode.",
     },
 }
@@ -272,6 +304,26 @@ def _expand(path: str) -> Path:
     return Path(os.path.expanduser(os.path.expandvars(path)))
 
 
+def _candidate_paths(client: Dict[str, Any]) -> List[Path]:
+    """Config paths to try, in order. A single string is the common case."""
+    raw = client.get("detect", {}).get(_get_system())
+    if not raw:
+        return []
+    values = raw if isinstance(raw, (list, tuple)) else [raw]
+    return [_expand(v) for v in values if v]
+
+
+def _config_path_for(client: Dict[str, Any]) -> Optional[Path]:
+    """The file setup should write: the first that exists, else the first."""
+    candidates = _candidate_paths(client)
+    if not candidates:
+        return None
+    for path in candidates:
+        if path.exists():
+            return path
+    return candidates[0]
+
+
 def _detect_client(client_id: str) -> Optional[Path]:
     client = CLIENTS.get(client_id)
     if not client:
@@ -280,12 +332,10 @@ def _detect_client(client_id: str) -> Optional[Path]:
         binary = client.get("bin")
         found = shutil.which(binary) if binary else None
         return Path(found) if found else None
-    sys_name = _get_system()
-    raw = client.get("detect", {}).get(sys_name)
-    if not raw:
-        return None
-    p = _expand(raw)
-    return p if p.exists() else None
+    for path in _candidate_paths(client):
+        if path.exists():
+            return path
+    return None
 
 
 def _detect_all() -> List[str]:
@@ -394,10 +444,15 @@ def _record_manifest(entry: Dict[str, Any]) -> None:
 def setup_client(
     client_id: str,
     force: bool = False,
-    remote: bool = False,
+    server_url: str | None = None,
+    api_key: str | None = None,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
-    """Configure a client for local (stdio) or remote (HTTP) MCP."""
+    """Configure a client for local (stdio) or remote (HTTP) MCP.
+
+    ``server_url`` points at any Jiro instance you run, local or on another
+    machine. There is no vendor endpoint: remote means *your* server.
+    """
     client = CLIENTS.get(client_id)
     if not client:
         return {"ok": False, "error": f"Unknown client: {client_id}"}
@@ -414,12 +469,26 @@ def setup_client(
         }
 
     sys_name = _get_system()
-    raw_path = client.get("detect", {}).get(sys_name)
-    if not raw_path:
-        return {"ok": False, "error": f"Unsupported platform: {sys_name}"}
-
-    config_path = _expand(raw_path).resolve()
+    config_path = _config_path_for(client)
+    if config_path is None:
+        if not client.get("detect", {}).get(sys_name):
+            return {"ok": False, "error": f"Unsupported platform: {sys_name}"}
+        return {"ok": False, "error": f"No config path known for {client['name']}"}
+    config_path = config_path.resolve()
     created = not config_path.exists()
+
+    for suffix in client.get("shadowed_by", []):
+        alternative = config_path.with_suffix(suffix)
+        if created and alternative.exists():
+            return {
+                "ok": False,
+                "path": str(alternative),
+                "error": (
+                    f"{alternative} exists and would be shadowed by "
+                    f"{config_path.name}; add the mcp.jiro entry there manually "
+                    f"or merge the two files first."
+                ),
+            }
 
     if created:
         if not client.get("write"):
@@ -428,23 +497,17 @@ def setup_client(
     else:
         data = _load_config(config_path)
 
-    if remote:
-        # Load API key from cloud credentials
-        from jiro.cloud_auth import load_cloud_credentials, JIRO_CLOUD_BASE
-        creds = load_cloud_credentials()
-        if not creds or not creds.api_key:
-            return {
-                "ok": False,
-                "error": "Not signed in. Run 'jiro auth login' first to get an API key for remote MCP.",
-            }
-        api_key = creds.api_key
-        config_value = {
-            "url": f"{JIRO_CLOUD_BASE}/mcp",
-            "headers": {
-                "Authorization": f"Bearer {api_key}",
-            },
-        }
-        hint = f"Remote MCP configured. Restart {client['name']} to use cloud backend."
+    if server_url:
+        url = server_url.rstrip("/")
+        if not url.endswith("/mcp"):
+            url = f"{url}/mcp"
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else None
+        maker = client.get("remote")
+        config_value = (
+            maker(url, headers) if maker
+            else {"url": url, **({"headers": headers} if headers else {})}
+        )
+        hint = f"Remote MCP configured at {url}. Restart {client['name']}."
     else:
         config_value = client["config"]()
         hint = client.get("launch_hint", "")
@@ -461,7 +524,7 @@ def setup_client(
 
     _deep_set(data, keys, config_value)
 
-    mode = "remote (cloud)" if remote else "local (stdio)"
+    mode = f"remote ({server_url})" if server_url else "local (stdio)"
     if dry_run:
         return {
             "ok": True,
@@ -584,12 +647,36 @@ def uninstall_client(client_id: str) -> Dict[str, Any]:
 
 # ── Public API ────────────────────────────────────────────────────────
 
+ALIASES = {
+    "claude_desktop": "claude",
+    "claude-desktop": "claude",
+    "claude": "claude",
+    "codex-cli": "codex",
+    "gemini-cli": "gemini",
+    "vs": "vscode",
+    "vs-code": "vscode",
+    "roo-code": "roo",
+    "kilo-code": "kilo",
+    "continue-dev": "continue",
+}
+
+
+def resolve_client_id(value: str) -> str:
+    """Accept ``claude-code``, ``Claude Code`` or ``claude_code`` alike."""
+    cleaned = value.strip().lower().replace(" ", "-")
+    if cleaned in ALIASES:
+        return ALIASES[cleaned]
+    return cleaned.replace("-", "_")
+
+
 def list_supported_clients() -> List[Dict[str, str]]:
     return [
         {
             "id": cid,
             "name": CLIENTS[cid]["name"],
-            "tier": "B" if CLIENTS[cid].get("kind") == "cli" else "A",
+            # "config" clients are written by Jiro; "cli" clients own their
+            # config and are configured by their own command.
+            "mode": "cli" if CLIENTS[cid].get("kind") == "cli" else "config",
         }
         for cid in sorted(CLIENTS)
     ]
@@ -602,10 +689,12 @@ def detect_configured() -> List[str]:
 def run_setup(
     client_id: str,
     force: bool = False,
-    remote: bool = False,
+    server_url: str | None = None,
+    api_key: str | None = None,
     dry_run: bool = False,
 ) -> int:
-    result = setup_client(client_id, force, remote=remote, dry_run=dry_run)
+    result = setup_client(client_id, force, server_url=server_url, api_key=api_key,
+                          dry_run=dry_run)
     if result.get("ok"):
         prefix = "[DRY]" if dry_run else ("[GUIDE]" if result.get("guided") else "[OK]")
         print(f"{prefix} {result['message']}")
@@ -620,24 +709,70 @@ def run_setup(
     return 1
 
 
-def run_auto_setup(dry_run: bool = False, json_output: bool = False) -> int:
+def run_auto_setup(
+    dry_run: bool = False,
+    json_output: bool = False,
+    server_url: str | None = None,
+    api_key: str | None = None,
+    force: bool = False,
+) -> int:
     found = _detect_all()
     if json_output:
-        results = [setup_client(cid, dry_run=dry_run) for cid in found]
+        results = [
+            setup_client(cid, force=force, server_url=server_url,
+                         api_key=api_key, dry_run=dry_run)
+            for cid in found
+        ]
         print(json.dumps({"detected": found, "results": results}, indent=2))
         return 0 if all(result.get("ok") for result in results) else 1
     if not found:
         print("[INFO] No supported MCP clients detected.")
         print("       Supported: " + ", ".join(sorted(CLIENTS.keys())))
+        print("       Install one, or name it explicitly: jiro connect cursor")
         return 0
 
     print(f"[INFO] Detected {len(found)} client(s): {', '.join(found)}")
     exit_code = 0
     for cid in found:
-        rc = run_setup(cid, dry_run=dry_run)
+        rc = run_setup(cid, force=force, server_url=server_url,
+                       api_key=api_key, dry_run=dry_run)
         if rc != 0:
             exit_code = rc
     return exit_code
+
+
+def run_connect(
+    client_id: str | None = None,
+    *,
+    server_url: str | None = None,
+    api_key: str | None = None,
+    force: bool = False,
+    dry_run: bool = False,
+    json_output: bool = False,
+) -> int:
+    """``jiro connect [client]`` — the whole setup in one command."""
+    if not client_id:
+        return run_auto_setup(dry_run=dry_run, json_output=json_output,
+                              server_url=server_url, api_key=api_key, force=force)
+
+    resolved = resolve_client_id(client_id)
+    if resolved not in CLIENTS:
+        print(f"[FAIL] Unknown client: {client_id}")
+        print("       Supported: " + ", ".join(sorted(CLIENTS)))
+        return 2
+
+    if json_output:
+        result = setup_client(resolved, force=force, server_url=server_url,
+                              api_key=api_key, dry_run=dry_run)
+        print(json.dumps(result, indent=2))
+        return 0 if result.get("ok") else 1
+    rc = run_setup(resolved, force=force, server_url=server_url,
+                   api_key=api_key, dry_run=dry_run)
+    if rc == 0:
+        client = CLIENTS[resolved]
+        if client.get("kind") != "cli" and not dry_run:
+            print("[NEXT] Restart the client, then ask it: \"search the web for ...\"")
+    return rc
 
 
 def run_uninstall(client_id: str) -> int:

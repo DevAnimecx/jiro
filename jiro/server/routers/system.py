@@ -20,7 +20,8 @@ async def index(request: Request) -> Dict[str, Any]:
     return {
         "name": "Jiro Search API",
         "version": __version__,
-        "tagline": "One API. 9 search engines. 12 social platforms. AI-powered. Free forever.",
+        "tagline": "One API. 9 search engines. 12 social platforms. AI-powered. Self-hosted, MIT.",
+        "license": "MIT",
         "links": {
             "docs": "/docs",
             "redoc": "/redoc",
@@ -29,24 +30,6 @@ async def index(request: Request) -> Dict[str, Any]:
             "metrics": "/metrics",
             "github": "https://github.com/DevAnimecx/jiro",
             "pypi": "https://pypi.org/project/jirosearch/",
-            "landing": "https://jiro.ai",
-        },
-        "tiers": {
-            "free": {
-                "price": "$0/forever",
-                "rpm": 100,
-                "rpd": 10000,
-                "features": [
-                    "basic_search", "basic_scrape", "social_advanced", "social_search",
-                    "smart_search", "structured_extraction", "social_batch", "self_learning",
-                ],
-            },
-            "enterprise": {
-                "price": "$499/mo",
-                "rpm": 1000,
-                "rpd": 1000000,
-                "features": "all",
-            },
         },
         "engines": [
             "google", "bing", "brave", "duckduckgo", "youtube",
@@ -61,27 +44,64 @@ async def index(request: Request) -> Dict[str, Any]:
             "search": "GET /search?q=query&engine=google",
             "scrape": "POST /scrape",
             "social": "POST /social",
-            "ai_search": "POST /ai/search (Enterprise)",
+            "ai_search": "POST /ai/search",
             "smart": "POST /v1/smart",
             "analytics": "GET /analytics",
-            "enterprise": "GET /enterprise/* (Enterprise)",
         },
     }
 
 
 @router.get("/health", summary="Health check")
 async def health(request: Request, cache: Any = Depends(get_cache)) -> Dict[str, Any]:
-    stats = await cache.stats()
+    """One health document: dependencies, per-engine observed success and canary.
+
+    This is the route container orchestration should probe. It never issues an
+    upstream search; the canary does that on its own interval, and its last
+    result is reported here. That keeps the probe cheap and keeps the probe
+    itself from being the thing that gets rate limited.
+    """
+    settings = request.app.state.settings
     db = request.app.state.db
-    db_ok = db is not None
-    return {
+    out: Dict[str, Any] = {
         "status": "ok",
         "version": __version__,
         "uptime_seconds": round(time.time() - _STARTED_AT, 1),
-        "cache": stats,
-        "database": "ok" if db_ok else "unavailable",
-        "engines_configured": request.app.state.settings.engines,
     }
+
+    try:
+        await db.fetchone("SELECT 1")
+        out["database"] = "ok"
+    except Exception as exc:
+        out["database"] = "unavailable"
+        out["database_error"] = str(exc)[:200]
+        out["status"] = "degraded"
+
+    try:
+        out["cache"] = await cache.stats()
+    except Exception:
+        out["cache"] = "unavailable"
+        out["status"] = "degraded"
+
+    orchestrator = getattr(request.app.state, "orchestrator", None)
+    engines: Dict[str, Any] = {}
+    if orchestrator is not None:
+        names = list(settings.engines) or list(orchestrator.registry.names())
+        engines = orchestrator.health.snapshot(names)
+        # An engine with an open breaker is a fallback, not an outage: the API
+        # still answers. It only degrades overall health when there is nothing
+        # left to fall back to.
+        if engines and all(s["state"] == "open" for s in engines.values()):
+            out["status"] = "degraded"
+            out["engines_note"] = (
+                "every configured engine has an open breaker; requests are still attempted")
+    out["engines"] = engines
+    out["engines_configured"] = settings.engines
+
+    canary = getattr(request.app.state, "canary", None)
+    if canary is not None:
+        out["canary"] = canary.status()
+
+    return out
 
 
 @router.get("/engines", summary="List supported engines & types")

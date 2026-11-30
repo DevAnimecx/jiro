@@ -5,7 +5,7 @@ DuckDuckGo directly, cache results locally, and expose them to AI agents
 via REST, function-calling schemas and MCP.
 """
 
-__version__ = "0.4.0"  # Query graph, evidence packets, memory, durable runtime
+__version__ = "0.5.1"  # Self-hosted only: no cloud, no tiers, no license server
 try:  # reflect the actually installed distribution version when available
     from importlib.metadata import version as _pkg_version
 

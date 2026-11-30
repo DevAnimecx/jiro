@@ -15,11 +15,12 @@ from jiro.captcha import CaptchaSolver
 from jiro.errors import JiroPermissionError
 from jiro.server.deps import get_auth_context, record_usage
 from jiro.telemetry import get_metrics
-from jiro.tracing import get_tracer
 
 router = APIRouter(tags=["ops"])
 
-# Base URL used to probe reachability of each search engine.
+# Deprecated: kept as a fallback list of configured engine names. Reachability
+# is no longer probed with a bare GET — an HTTP 200 from google.com says nothing
+# about whether search works, and a CAPTCHA wall returns 200.
 ENGINE_BASE_URLS = {
     "google": "https://www.google.com",
     "bing": "https://www.bing.com",
@@ -33,48 +34,64 @@ ENGINE_BASE_URLS = {
 }
 
 
-@router.get("/health/engines", summary="Probe reachability of configured engines")
-async def engine_health(request: Request) -> Dict[str, Any]:
-    """Lightweight reachability probe for each configured engine.
+@router.get("/health/engines", summary="Observed health of configured engines")
+async def engine_health(request: Request, probe: bool = False) -> Dict[str, Any]:
+    """Per-engine outcomes from real traffic and the canary.
 
-    Useful to detect that, e.g., Google is serving CAPTCHAs from a datacenter
-    IP before relying on it in production. Performs a single GET per engine
-    with a short timeout; failures are reported, never raised.
+    No network call by default: the tracker already knows what happened on the
+    last 50 attempts, and the canary is what refreshes it on an idle instance.
+    A bare GET to an engine's homepage used to be the probe and it was
+    misleading — Google serves a CAPTCHA wall with HTTP 200, so the check
+    reported "reachable" for an engine that could not answer a single query.
+
+    Pass ``?probe=true`` to issue one real search per engine now. That is slow
+    (one upstream request each) and is meant for debugging, not for a k8s
+    liveness loop.
     """
     settings = request.app.state.settings
-    engines = settings.engines or list(ENGINE_BASE_URLS)
+    orchestrator = getattr(request.app.state, "orchestrator", None)
+    names = list(settings.engines) or list(ENGINE_BASE_URLS)
+
+    observed = (
+        orchestrator.health.snapshot(names) if orchestrator is not None else {}
+    )
+    probes: Dict[str, Any] = {}
+    if probe:
+        if orchestrator is None:
+            return {"error": "orchestrator unavailable", "engines": []}
+        probes = await orchestrator.health_check(live=True, timeout=15.0)
+
     results = []
-    for engine in engines:
-        url = ENGINE_BASE_URLS.get(engine)
-        if not url:
-            results.append({"engine": engine, "reachable": None,
-                            "note": "no probe URL known"})
-            continue
-        start = time.perf_counter()
-        try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(5.0),
-                                         follow_redirects=True,
-                                         trust_env=False) as c:
-                resp = await c.get(url)
-            latency_ms = round((time.perf_counter() - start) * 1000, 1)
-            results.append({
-                "engine": engine,
-                "reachable": 200 <= resp.status_code < 400,
-                "status_code": resp.status_code,
-                "latency_ms": latency_ms,
-            })
-        except Exception as exc:
-            latency_ms = round((time.perf_counter() - start) * 1000, 1)
-            results.append({
-                "engine": engine,
-                "reachable": False,
-                "error": str(exc)[:200],
-                "latency_ms": latency_ms,
-            })
-    reachable = sum(1 for r in results if r.get("reachable"))
+    for name in names:
+        item: Dict[str, Any] = {"engine": name, **observed.get(name, {})}
+        if name in probes:
+            item["probe"] = probes[name]
+            item["reachable"] = probes[name].get("reachable")
+            item["ok"] = probes[name].get("ok")
+        results.append(item)
+
+    if probe:
+        healthy = sum(1 for r in results if r.get("ok"))
+        observed_count = len(results)
+    else:
+        observed_items = [r for r in results if r.get("samples")]
+        healthy = sum(
+            1 for r in observed_items if (r.get("success_rate") or 0) >= 0.5
+        )
+        observed_count = len(observed_items)
+
     await record_usage(request, endpoint="/health/engines", status=200)
-    return {"total": len(results), "reachable": reachable,
-            "engines": results}
+    return {
+        "total": len(results),
+        "observed": observed_count,
+        "healthy": healthy,
+        "probed": probe,
+        "canary": (
+            request.app.state.canary.status()
+            if getattr(request.app.state, "canary", None) else None
+        ),
+        "engines": results,
+    }
 
 
 async def admin_or_open(request: Request,
@@ -186,52 +203,6 @@ async def prometheus_metrics(request: Request) -> PlainTextResponse:
     metrics = get_metrics()
     content = metrics.render()
     return PlainTextResponse(content=content, media_type="text/plain; version=0.0.4; charset=utf-8")
-
-
-@router.get("/health", summary="Comprehensive health check")
-async def health_check(request: Request) -> Dict[str, Any]:
-    tracer = get_tracer()
-    with tracer.span("health_check"):
-        settings = request.app.state.settings
-        db = request.app.state.db
-        checks = {"status": "healthy", "checks": {}}
-
-        # Database check
-        try:
-            start = time.perf_counter()
-            await db.fetchone("SELECT 1")
-            db_ms = round((time.perf_counter() - start) * 1000, 2)
-            checks["checks"]["database"] = {"status": "healthy", "latency_ms": db_ms}
-        except Exception as exc:
-            checks["checks"]["database"] = {"status": "unhealthy", "error": str(exc)[:200]}
-            checks["status"] = "degraded"
-
-        # Cache check
-        cache = getattr(request.app.state, "cache", None)
-        if cache:
-            try:
-                start = time.perf_counter()
-                await cache.set("_health", "ok", ttl=10)
-                cache_ms = round((time.perf_counter() - start) * 1000, 2)
-                checks["checks"]["cache"] = {"status": "healthy", "latency_ms": cache_ms}
-            except Exception as exc:
-                checks["checks"]["cache"] = {"status": "unhealthy", "error": str(exc)[:200]}
-                checks["status"] = "degraded"
-        else:
-            checks["checks"]["cache"] = {"status": "not_configured"}
-
-        # Auth check
-        auth = getattr(request.app.state, "auth", None)
-        if auth:
-            checks["checks"]["auth"] = {"status": "healthy", "enabled": settings.auth_enabled}
-        else:
-            checks["checks"]["auth"] = {"status": "not_configured"}
-
-        # Uptime
-        checks["uptime_seconds"] = round(time.time() - _server_start_time, 2)
-        checks["version"] = settings.get("version", "0.2.8")
-
-    return checks
 
 
 _server_start_time = time.time()

@@ -91,38 +91,6 @@ def _make_response(engine: str = "mock", query: str = "test", count: int = 2):
 
 
 # --------------------------------------------------------------------------
-# 1. ai_search — ImportError: cannot import name 'has_feature'
-# --------------------------------------------------------------------------
-@pytest.mark.asyncio
-async def test_ai_search_license_gate_returns_invalid_params(settings):
-    """ai_search must fail with a clear licence message, not -32603."""
-    server = JiroMCPServer(settings)
-    await server.start()
-    try:
-        resp = await _call(server, "ai_search", {"query": "what is rust"})
-        assert "error" in resp
-        assert resp["error"]["code"] == INVALID_PARAMS
-        assert "ai_search" in resp["error"]["message"]
-        assert "ImportError" not in resp["error"]["message"]
-    finally:
-        await server.stop()
-
-
-@pytest.mark.asyncio
-async def test_ai_search_gate_reports_licence_not_internal_error(settings):
-    """The licence gate is checked first and reports itself clearly."""
-    server = JiroMCPServer(settings)
-    await server.start()
-    try:
-        resp = await _call(server, "ai_search", {})
-        assert resp["error"]["code"] == INVALID_PARAMS
-        assert "ai_search" in resp["error"]["message"]
-        assert "license" in resp["error"]["message"].lower()
-    finally:
-        await server.stop()
-
-
-# --------------------------------------------------------------------------
 # 2/3/4. social_* — SocialRouter.get_scraper() takes 2 args but 3 given
 # --------------------------------------------------------------------------
 @pytest.mark.asyncio

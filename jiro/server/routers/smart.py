@@ -46,7 +46,6 @@ class SmartResponse(BaseModel):
     action: Optional[str] = None
     data: Dict[str, Any] = Field(default_factory=dict)
     latency_ms: float
-    credits_charged: int = 0
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -92,7 +91,6 @@ async def _execute_scrape(intent: IntentResult, client: ScrapingClient, settings
                 "url": result.url,
                 "data": result.data,
                 "scraped_at": result.scraped_at,
-                "credits_charged": result.credits_charged,
             }
         elif action == "timeline" and username:
             results = await scraper.scrape_timeline(username)
@@ -264,12 +262,10 @@ async def smart(
     
     # Execute based on intent
     data = {}
-    credits = 0
     
     try:
         if intent.intent == IntentType.SCRAPE:
             data = await _execute_scrape(intent, client, settings)
-            credits = 2
         elif intent.intent in (
             IntentType.SOCIAL_PROFILE, IntentType.SOCIAL_TWITTER, IntentType.SOCIAL_REDDIT,
             IntentType.SOCIAL_INSTAGRAM, IntentType.SOCIAL_TIKTOK, IntentType.SOCIAL_YOUTUBE,
@@ -278,16 +274,13 @@ async def smart(
             IntentType.SOCIAL_HACKERNEWS
         ):
             data = await _execute_scrape(intent, client, settings)
-            credits = 2
         elif intent.intent in (IntentType.RESEARCH_ANSWER, IntentType.NEWS_SEARCH, IntentType.TRENDING, IntentType.SEARCH):
             data = await _execute_search(
                 intent, body.query, body.max_results, body.depth, body.include_social,
                 orchestrator, client, settings
             )
-            credits = 1 if intent.intent == IntentType.SEARCH else 3
         elif intent.intent == IntentType.MONITOR_SETUP:
             data = await _execute_monitor_setup(intent, body.query)
-            credits = 0
         else:
             # Default to search
             data = await _execute_search(
@@ -295,7 +288,6 @@ async def smart(
                 body.query, body.max_results, body.depth, body.include_social,
                 orchestrator, client, settings
             )
-            credits = 1
     except Exception as e:
         log.exception("Smart router execution failed", extra={"intent": intent.intent.value})
         data = {"error": f"Execution failed: {str(e)}"}
@@ -310,7 +302,6 @@ async def smart(
         action=intent.action,
         data=data,
         latency_ms=round(latency_ms, 1),
-        credits_charged=credits,
     )
 
 

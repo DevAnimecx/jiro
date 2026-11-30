@@ -367,3 +367,36 @@ async def test_racing_skipped_for_single_engine(orchestrator, monkeypatch):
     orchestrator.settings.raw.setdefault("search", {})["race_engines"] = True
     assert orchestrator._should_race(
         SearchRequest(q="x", engine="auto"), ["only"]) is False
+
+# --------------------------------------------------------------------------
+# request filters are applied, not silently ignored
+# --------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_exclude_domains_is_applied_to_search_results(orchestrator):
+    req = SearchRequest(q="python test", engine="stub", num=3,
+                        exclude_domains=["e.com"])
+    result = await orchestrator.search(req)
+    assert result.organic_results == []
+    assert result.search_metadata["filtered_out"] == 3
+    assert result.search_information["organic_results_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_include_domains_keeps_matching_results(orchestrator):
+    req = SearchRequest(q="python test", engine="stub", num=3,
+                        include_domains=["e.com"])
+    result = await orchestrator.search(req)
+    assert len(result.organic_results) == 3
+    assert "filtered_out" not in result.search_metadata
+
+
+@pytest.mark.asyncio
+async def test_filter_sets_have_distinct_cache_entries(orchestrator):
+    plain = await orchestrator.search(
+        SearchRequest(q="python test", engine="stub", num=3))
+    filtered = await orchestrator.search(
+        SearchRequest(q="python test", engine="stub", num=3,
+                      exclude_domains=["e.com"]))
+    assert len(plain.organic_results) == 3
+    assert filtered.organic_results == []
+

@@ -1,5 +1,9 @@
 # Jiro v0.3.1 Launch Checklist
 
+> **Historical.** This checklist describes the 0.3.1 launch. The tier system,
+> quotas and paid plans were removed in 0.5.0; Jiro is MIT and self-hosted only.
+> See [docs/ROADMAP.md](docs/ROADMAP.md) for the current plan.
+
 ## Pre-Launch Tasks
 
 ### Phase 4: Pro Tier
@@ -45,7 +49,7 @@ docker build -t jiro:0.3.1 .
 docker run -p 8000:8000 jiro:0.3.1
 
 # Verify Helm chart
-helm install jiro ./helm/jiro
+helm install jiro ./helm
 ```
 
 ### 2. Deploy Production
@@ -55,7 +59,7 @@ docker tag jiro:0.3.1 registry.jiro.dev/jiro:0.3.1
 docker push registry.jiro.dev/jiro:0.3.1
 
 # Deploy to Kubernetes
-helm upgrade --install jiro ./helm/jiro -f helm/jiro/values-prod.yaml
+helm upgrade --install jiro ./helm -f helm/jiro/values-prod.yaml
 ```
 
 ### 3. Post-Deploy Verification

@@ -44,6 +44,32 @@ def _run(args, timeout=HANG_BUDGET_S):
 
 
 # --------------------------------------------------------------------------
+# jiro connect
+# --------------------------------------------------------------------------
+def test_connect_list_is_fast_and_covers_every_client():
+    rc, out, err, elapsed = _run(["connect", "--list"])
+    assert rc == EXIT_OK, err
+    for client in ("opencode", "claude_code", "cursor", "vscode"):
+        assert client in out
+    assert elapsed < 10, f"connect --list took {elapsed:.1f}s"
+
+
+def test_connect_unknown_client_is_a_usage_error():
+    rc, out, err, elapsed = _run(["connect", "not-a-client"])
+    assert rc == EXIT_USAGE, (out, err)
+    assert "Unknown client" in out
+    assert elapsed < 10
+
+
+def test_connect_alias_resolves_without_writing():
+    """A dry run must report the canonical id and touch no config."""
+    rc, out, err, elapsed = _run(["connect", "Claude Code", "--dry-run"])
+    assert rc == EXIT_OK, (out, err)
+    assert "Claude Code" in out
+    assert elapsed < 10
+
+
+# --------------------------------------------------------------------------
 # Critical: commands that used to block forever with no admin key
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize("args", [["keys", "list"], ["usage", "--days", "90"]])

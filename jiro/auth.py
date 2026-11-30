@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import secrets
 import time
 import uuid
@@ -109,6 +110,39 @@ class AuthManager:
             rate_limit_rpm=rate_limit_rpm,
         )
         return {"id": key_id, "api_key": api_key, "name": name, "role": role}
+
+    async def ensure_bootstrap_admin(self) -> Optional[Dict[str, Any]]:
+        """Seed an admin key from ``JIRO_ADMIN_KEY`` when no admin key exists.
+
+        Enabling auth on a fresh install otherwise locks every admin endpoint
+        behind a key that cannot exist yet. The seed only happens while the
+        database has no active admin key, so the variable cannot stack up extra
+        admins on every restart.
+        """
+        if not self.settings.auth_enabled:
+            return None
+        raw = os.environ.get("JIRO_ADMIN_KEY", "")
+        if not raw:
+            return None
+        keys = await self.db.key_list(include_revoked=False)
+        if any(key.get("role") == "admin" for key in keys):
+            return None
+        if len(raw) < 16:
+            raise ConfigError(
+                "JIRO_ADMIN_KEY is too short",
+                details={"hint": "use at least 16 characters, e.g. `jsk_` + 32 hex"},
+            )
+        key_id = generate_key_id()
+        await self.db.key_create(
+            key_id=key_id,
+            name="bootstrap",
+            key_hash=hash_key(raw),
+            prefix=key_prefix_of(raw),
+            role="admin",
+            scopes=["search", "scrape", "ai", "admin"],
+            rate_limit_rpm=0,
+        )
+        return {"id": key_id, "name": "bootstrap", "role": "admin"}
 
     async def authenticate(self, api_key: str) -> Dict[str, Any]:
         """Resolve an API key to its record; raises AuthError if invalid."""

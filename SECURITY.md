@@ -4,9 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 0.2.x   | ✅ |
-| 0.1.x   | ✅ |
-| < 0.1   | ❌ |
+| 0.5.x   | ✅ |
+| < 0.5   | ❌ |
 
 ## Reporting a Vulnerability
 
@@ -23,16 +22,17 @@ critical issues, and coordinate a public disclosure after a patch is released.
 
 ## Scope
 
-This policy covers the Jiro Search API (`jirosearch` PyPI package). For vulnerabilities in the landing page (jiro.dev), see the [landing page repository](https://github.com/DevAnimecx/jirosearch/security).
+This policy covers the Jiro Search API and CLI (`jirosearch` on PyPI, `jiro` on Docker Hub). There is no hosted service to report against.
 
 ## Security Features
 
-- **HMAC License Tokens** — Enterprise tier authentication via `Authorization: License <token>` header
-- **Rate Limiting** — Per-tier RPM/RPD enforcement
-- **SSRF Protection** — Internal network access blocked
-- **RBAC** — Role-based access control for multi-tenant deployments
-- **Audit Logging** — Full request/response audit chain (Enterprise)
-- **Encryption** — Field-level encryption for sensitive data (Enterprise)
+- **Authentication** — API keys, JWT, and OIDC; disabled by default for
+  localhost development.
+- **Rate Limiting** — per-identity RPM, backed by Redis when configured.
+- **SSRF Protection** — internal network access blocked on scrape.
+- **RBAC** — role-based access control for shared deployments.
+- **Audit Logging** — tamper-evident request/response audit chain.
+- **Encryption** — field-level and secrets-at-rest encryption.
 
 ## Responsible Use Note
 
@@ -45,5 +45,5 @@ the operator's responsibility.
 ## Supply Chain
 
 - Dependencies are pinned in `pyproject.toml`.
-- Docker images are built from `python:3.12-slim` with reproducible layers.
-- SBOM and image signing are on the roadmap for the Enterprise edition.
+- Docker images are built from `python:3.11-slim` with reproducible layers.
+- SBOM generation and image signing are not implemented yet.

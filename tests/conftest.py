@@ -42,6 +42,16 @@ async def db(settings) -> Any:
     await database.close()
 
 
+@pytest.fixture(autouse=True)
+def _reset_engine_health():
+    """Keep the process-wide engine tracker from leaking between tests."""
+    from jiro.scraping.health import default_health
+
+    default_health().reset()
+    yield
+    default_health().reset()
+
+
 @pytest.fixture
 def bing_html() -> str:
     return (FIXTURES / "bing_serp.html").read_text(encoding="utf-8", errors="ignore")

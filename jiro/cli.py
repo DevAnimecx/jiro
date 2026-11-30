@@ -8,7 +8,6 @@ import os
 import socket
 import subprocess
 import sys
-import time
 import warnings
 from pathlib import Path
 from typing import List, Optional
@@ -78,7 +77,6 @@ def _quiet_settings(settings: Settings) -> Settings:
     settings.raw["auth"]["enabled"] = False
     return settings
 
-auth_app = typer.Typer(help="Cloud authentication.", no_args_is_help=True)
 search_app = typer.Typer(help="Search the web from the CLI.", no_args_is_help=True)
 
 
@@ -86,10 +84,10 @@ keys_app = typer.Typer(help="Manage API keys.", no_args_is_help=True)
 config_app = typer.Typer(help="Configuration management.", no_args_is_help=True)
 dev_app = typer.Typer(help="Developer commands (install from GitHub).", no_args_is_help=True)
 social_app = typer.Typer(help="Social media scraping from the CLI.", no_args_is_help=True)
-mcp_app = typer.Typer(help="MCP server and client setup.", no_args_is_help=True)
+mcp_app = typer.Typer(help="MCP server and client setup.", no_args_is_help=False,
+                      invoke_without_command=True)
 ai_app = typer.Typer(help="AI features: ask questions, setup providers, check status.", no_args_is_help=True)
 graph_app = typer.Typer(help="Budgeted query graphs and evidence packets.", no_args_is_help=True)
-license_app = typer.Typer(help="License management for self-hosted.", no_args_is_help=True)
 
 # Durable task runtime commands (defined in a separate module to keep this
 # file focused; see jiro/cli_tasks.py).
@@ -154,7 +152,6 @@ HELP_EPILOG = (
     '  jiro scrape "free SaaS directories"    Search + scrape top result\n'
     '  jiro ai ask "compare React vs Vue"     AI research with citations\n'
     "  jiro ai setup --provider openai -k sk-...  Configure AI provider\n"
-    "  jiro login                              Sign in for cloud access\n"
     "  jiro doctor                             Diagnose issues"
 )
 
@@ -173,8 +170,6 @@ app.add_typer(plugin_app, name="plugins")
 app.add_typer(mcp_app, name="mcp")
 app.add_typer(social_app, name="social")
 app.add_typer(ai_app, name="ai")
-app.add_typer(auth_app, name="auth")
-app.add_typer(license_app, name="license")
 app.add_typer(tasks_app, name="tasks")
 app.add_typer(graph_app, name="graph")
 
@@ -185,13 +180,6 @@ def main(
     version: bool = typer.Option(False, "--version", callback=version_callback,
                                   is_eager=True, help="Show version."),
 ) -> None:
-    # Auto-refresh account info in background (non-blocking, every 5 min)
-    try:
-        from jiro.cloud_auth import auto_refresh_account
-        auto_refresh_account(silent=True)
-    except Exception:
-        pass
-
     if ctx.invoked_subcommand is None and not version:
         from jiro.cli_ui import console as ui_console, make_logo
         ui_console.print(make_logo())
@@ -222,6 +210,13 @@ def serve(
     if insecure:
         # Propagate to the app via env so create_app() sees server.insecure.
         os.environ["JIRO_SERVER__INSECURE"] = "true"
+    # uvicorn builds the app through the factory, which reloads Settings with no
+    # arguments. Propagate the CLI overrides so the running app and its startup
+    # log match what the user asked for.
+    os.environ["JIRO_SERVER__HOST"] = _host
+    os.environ["JIRO_SERVER__PORT"] = str(_port)
+    if config:
+        os.environ["JIRO_CONFIG"] = config
     from jiro.cli_ui import console as ui_console, success, rule, dim, make_mini_logo
     from rich.align import Align
     ui_console.print()
@@ -245,442 +240,6 @@ def serve(
 
 
 # --------------------------------------------------------------------------
-# auth login - RFC 8628 Device Code Flow
-# --------------------------------------------------------------------------
-@auth_app.command("login", help="Sign in to Jiro Cloud (device code flow).")
-def auth_login(
-    server: str = typer.Option(None, "--server", help="Jiro web server URL"),
-    dev: bool = typer.Option(False, "--dev", help="Use development server"),
-) -> None:
-    """Sign in using OAuth 2.0 Device Authorization Grant (RFC 8628)."""
-    import webbrowser
-    from jiro.cloud_auth import (
-        save_cloud_credentials, load_cloud_credentials,
-        CloudCredentials, JIRO_WEB_BASE,
-    )
-    from jiro.device_auth import DeviceAuthManager, DeviceAuthError
-    from jiro.cli_ui import (
-        console, success, error, step, rule, device_auth_panel,
-        account_card, dim, make_mini_logo, Align,
-    )
-
-    web_base = "http://localhost:3000" if dev else (server or JIRO_WEB_BASE)
-
-    # Check if already logged in
-    existing = load_cloud_credentials()
-    if existing:
-        console.print()
-        console.print(success(f"Already signed in as [bold white]{existing.email}[/]"))
-        if not typer.confirm("\n  Sign in with a different account?"):
-            return
-
-    # --- Header -----------------------------------------------------------
-    console.print()
-    console.print(Align.center(make_mini_logo()), style="bold")
-    console.print()
-    console.print(rule("Cloud Login"))
-    console.print()
-
-    # --- Step 1: Request device code ---------------------------------------
-    console.print(step(1, 3, "Requesting device code"))
-    console.print()
-    auth = DeviceAuthManager(web_base)
-
-    with console.status("[bold orange1]  Connecting to server...", spinner="dots"):
-        try:
-            code_data = auth.request_code()
-        except DeviceAuthError as e:
-            console.print()
-            console.print(error(f"Failed to request device code: [white]{e}[/]"))
-            raise typer.Exit(1)
-
-    user_code = code_data["user_code"]
-    verify_url = code_data["verification_uri_complete"]
-    expires_in = code_data.get("expires_in", 900)
-
-    console.print()
-    console.print(success("Device code received"))
-    console.print()
-
-    # --- Step 2: Display code + open browser -------------------------------
-    console.print(step(2, 3, "Authorize in browser"))
-    console.print()
-
-    code_panel = device_auth_panel(user_code, verify_url, expires_in)
-    console.print(code_panel)
-
-    try:
-        webbrowser.open(verify_url)
-        console.print()
-        console.print(dim("  Browser opened automatically"))
-    except Exception:
-        console.print()
-        console.print(dim(f"  Open this URL: {verify_url}"))
-
-    console.print()
-    console.print(dim("  No account? Sign up at https://searchjiro.vercel.app/register"))
-
-    # --- Step 3: Poll for authorization -------------------------------------
-    console.print()
-    console.print(step(3, 3, "Waiting for authorization"))
-    console.print()
-
-    poll_count = 0
-    def on_poll(remaining: int):
-        nonlocal poll_count
-        poll_count += 1
-        mins, secs = divmod(remaining, 60)
-        elapsed = "\u258c" * min(poll_count, 20)
-        waiting = "\u2591" * max(0, 20 - poll_count)
-        console.print(f"  [{elapsed}{waiting}]  {mins}m {secs}s remaining  ", end="\r")
-
-    try:
-        result = auth.wait_for_authorization(on_poll=on_poll)
-    except DeviceAuthError as e:
-        console.print()
-        console.print(error(str(e)))
-        raise typer.Exit(1)
-
-    console.print()
-    console.print()
-
-    # --- Success! ----------------------------------------------------------
-    credits = result.get("credits", {})
-    user = result.get("user", {})
-
-    creds = CloudCredentials(
-        api_key=result["api_key"],
-        user_id=user.get("id", "unknown"),
-        email=user.get("email", "unknown"),
-        name=user.get("name", "User"),
-        plan=result.get("plan", "FREE"),
-        role=user.get("role", "USER"),
-        credits_used=credits.get("used", 0),
-        credits_included=credits.get("included", 1000),
-        credits_remaining=credits.get("remaining", 1000),
-        rate_limit_rpm=5,
-    )
-    if creds.plan == "PRO":
-        creds.rate_limit_rpm = 120
-    elif creds.plan == "ENTERPRISE":
-        creds.rate_limit_rpm = 1000
-
-    save_cloud_credentials(creds)
-
-    console.print(rule("Authenticated"))
-    console.print()
-    console.print(success(f"Welcome back, [bold white]{creds.name}[/]!"))
-    console.print()
-
-    card = account_card(
-        creds.email, creds.name, creds.plan,
-        creds.credits_used, creds.credits_included,
-        creds.rate_limit_rpm, creds.api_key,
-    )
-    console.print(card)
-    console.print()
-    console.print(dim("  Run 'jiro auth logout' to sign out"))
-    console.print()
-
-
-def _display_account_info(creds) -> None:
-    """Display account info in a formatted table."""
-    table = Table(title="Cloud Account")
-    table.add_column("Field", style="cyan")
-    table.add_column("Value", style="green")
-    table.add_row("Email", creds.email)
-    table.add_row("Name", creds.name)
-    table.add_row("Plan", f"[bold]{creds.plan}[/]")
-    table.add_row(
-        "Credits",
-        f"{creds.credits_remaining:,} / {creds.credits_included:,} remaining"
-        if creds.credits_included > 0 else "Unlimited"
-    )
-    table.add_row("Rate Limit", f"{creds.rate_limit_rpm} RPM")
-    table.add_row("API Key", f"***{creds.api_key[-4:]}" if len(creds.api_key) > 4 else creds.api_key)
-    console.print(table)
-
-
-@auth_app.command("logout", help="Sign out of Jiro Cloud.")
-def auth_logout() -> None:
-    """Remove stored cloud credentials (encrypted)."""
-    from jiro.cloud_auth import clear_cloud_credentials, is_cloud_configured
-    from jiro.cli_ui import (
-        console, success, warning, dim,
-    )
-
-    if not is_cloud_configured():
-        console.print()
-        console.print(warning("Not signed in"))
-        console.print()
-        return
-
-    console.print()
-    if typer.confirm("  Sign out of Jiro Cloud?"):
-        clear_cloud_credentials()
-        console.print()
-        console.print(success("Signed out successfully"))
-        console.print()
-    else:
-        console.print(dim("  Cancelled"))
-        console.print()
-
-
-@auth_app.command("whoami", help="Show current cloud account info.")
-def auth_whoami(
-    refresh: bool = typer.Option(False, "--refresh", "-r", help="Force refresh credits from server"),
-) -> None:
-    """Display current cloud authentication status and credit balance."""
-    from jiro.cloud_auth import load_cloud_credentials, refresh_credits, auto_refresh_account
-    from jiro.cli_ui import (
-        console, account_card, rule, warning, dim,
-    )
-
-    creds = load_cloud_credentials()
-    if not creds:
-        console.print()
-        console.print(warning("Not signed in"))
-        console.print(dim("  Run 'jiro auth login' to sign in"))
-        console.print()
-        raise typer.Exit(0)
-
-    if refresh:
-        console.print()
-        with console.status("[bold orange1]  Refreshing from server...", spinner="dots"):
-            creds = refresh_credits(creds)
-    else:
-        # Block on auto-refresh if stale
-        auto_refresh_account(silent=False)
-        creds = load_cloud_credentials() or creds
-
-    console.print()
-    console.print(rule("Account Info"))
-    console.print()
-    card = account_card(
-        creds.email, creds.name, creds.plan,
-        creds.credits_used, creds.credits_included,
-        creds.rate_limit_rpm, creds.api_key,
-    )
-    console.print(card)
-    console.print()
-
-
-@auth_app.command("status", help="Check auth status and test API key.")
-def auth_status() -> None:
-    """Verify API key is valid and show credit balance."""
-    from jiro.cloud_auth import load_cloud_credentials, fetch_credits_from_server
-    from jiro.cli_ui import (
-        console, account_card, rule, success, error, warning, dim,
-    )
-
-    creds = load_cloud_credentials()
-    if not creds:
-        console.print()
-        console.print(warning("Not signed in"))
-        console.print(dim("  Run 'jiro auth login' to sign in"))
-        console.print()
-        raise typer.Exit(0)
-
-    console.print()
-    with console.status("[bold orange1]  Testing API key...", spinner="dots"):
-        data = fetch_credits_from_server(creds.api_key)
-
-    if data:
-        console.print()
-        console.print(success("API key is valid"))
-        credits = data.get("credits", {})
-        rate = data.get("rateLimit", {})
-        creds.credits_used = credits.get("used", creds.credits_used)
-        creds.credits_included = credits.get("included", creds.credits_included)
-        creds.credits_remaining = credits.get("remaining", creds.credits_remaining)
-        creds.rate_limit_rpm = rate.get("rpm", creds.rate_limit_rpm)
-        from jiro.cloud_auth import save_cloud_credentials
-        save_cloud_credentials(creds)
-
-        console.print()
-        console.print(rule("Account Status"))
-        console.print()
-        card = account_card(
-            creds.email, creds.name, creds.plan,
-            creds.credits_used, creds.credits_included,
-            creds.rate_limit_rpm, creds.api_key,
-        )
-        console.print(card)
-        console.print()
-    else:
-        console.print()
-        console.print(error("API key is invalid or server is unreachable"))
-        console.print(dim("  Try 'jiro auth login' to re-authenticate"))
-        console.print()
-        raise typer.Exit(1)
-
-
-# --------------------------------------------------------------------------
-# license - Self-hosted license management
-# --------------------------------------------------------------------------
-@license_app.command("activate", help="Activate a license key for self-hosted.")
-def license_activate(
-    key: str = typer.Argument(..., help="License key (e.g., JIRO-PRO-A1B2-C3D4-E5F6)"),
-) -> None:
-    """Activate a license key for premium self-hosted features.
-
-    The license is validated offline (HMAC-SHA256) and bound to this machine.
-    """
-    from jiro.licensing import get_license_manager
-
-    manager = get_license_manager()
-
-    # Check if already licensed
-    existing = manager.get_license()
-    from jiro.cli_ui import console as _c, success, error, dim
-    if existing.valid and not existing.is_expired:
-        _c.print(success(f"Already licensed: [bold]{existing.tier}[/] tier"))
-        if not typer.confirm("Replace with new license?"):
-            return
-
-    _c.print(dim("Validating license key..."))
-
-    info = manager.validate_token(key.strip())
-
-    if not info.valid:
-        _c.print(error(f"Invalid license: {info.error}"))
-        raise typer.Exit(1)
-
-    # Save the license
-    manager.save_license(key.strip())
-
-    _c.print()
-    _c.print(success("License activated!"))
-    _c.print(f"  Tier:      [bold]{info.tier.upper()}[/]")
-    _c.print(f"  Customer:  [cyan]{info.customer_id}[/]")
-    _c.print(f"  Expires:   {dim(time.strftime('%Y-%m-%d', time.localtime(info.expires_at)))}")
-    _c.print(f"  Features:  {dim(f'{len(info.features)} enabled')}")
-    _c.print(f"  Hardware:  {dim('bound to this machine')}")
-
-
-@license_app.command("info", help="Show current license details.")
-def license_info(
-    json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
-) -> None:
-    """Display current license information and status."""
-    from jiro.licensing import get_license_manager, FEATURE_DEFINITIONS
-    from jiro.cli_ui import console as _c, warning, dim
-
-    manager = get_license_manager()
-    info = manager.get_license()
-
-    if json_output:
-        print(json.dumps({
-            "valid": info.valid,
-            "tier": info.tier,
-            "customer_id": info.customer_id,
-            "license_id": info.license_id,
-            "issued_at": info.issued_at,
-            "expires_at": info.expires_at,
-            "max_devices": info.max_devices,
-            "features": list(info.features),
-            "is_expired": info.is_expired,
-            "in_grace_period": info.in_grace_period,
-            "grace_mode": info.grace_mode,
-        }, indent=2, default=str))
-        return
-
-    if not info.valid and not info.in_grace_period:
-        _c.print(warning("No active license."))
-        _c.print(dim("Running in Free tier."))
-        _c.print(dim("Run 'jiro license activate <KEY>' to upgrade."))
-        raise typer.Exit(0)
-
-    # Status
-    if info.grace_mode:
-        status = f"[yellow]GRACE PERIOD[/] ({int(info.remaining_grace // 3600)}h remaining)"
-    elif info.is_expired:
-        status = "[red]EXPIRED[/]"
-    else:
-        status = "[green]ACTIVE[/]"
-
-    # Table
-    table = Table(title="License Info")
-    table.add_column("Field", style="cyan")
-    table.add_column("Value", style="green")
-    table.add_row("Status", status)
-    table.add_row("Tier", f"[bold]{info.tier.upper()}[/]")
-    table.add_row("Customer", info.customer_id)
-    table.add_row("License ID", info.license_id[:16] + "...")
-    table.add_row("Issued", time.strftime("%Y-%m-%d", time.localtime(info.issued_at)))
-    table.add_row("Expires", time.strftime("%Y-%m-%d", time.localtime(info.expires_at)))
-    table.add_row("Max Devices", str(info.max_devices))
-    table.add_row("Features", str(len(info.features)))
-
-    # Days until expiration
-    days_left = (info.expires_at - time.time()) / 86400
-    if days_left > 0:
-        table.add_row("Expires in", f"{int(days_left)} days")
-    else:
-        table.add_row("Expired", f"{int(abs(days_left))} days ago")
-
-    # Grace period
-    if info.in_grace_period:
-        grace_hours = int(info.remaining_grace // 3600)
-        table.add_row("Grace Period", f"{grace_hours}h remaining")
-
-    _c.print(table)
-
-    # Features
-    if info.features:
-        features_table = Table(title="Enabled Features")
-        features_table.add_column("Feature", style="cyan")
-        features_table.add_column("Description", style="white")
-        for feat in sorted(info.features):
-            desc = FEATURE_DEFINITIONS.get(feat, {}).get("description", feat)
-            features_table.add_row(feat, desc)
-        _c.print(features_table)
-
-
-@license_app.command("deactivate", help="Remove the current license.")
-def license_deactivate() -> None:
-    """Remove the stored license key (reverts to Free tier)."""
-    from jiro.licensing import get_license_manager
-    from jiro.cli_ui import console as _c, success, warning, dim
-
-    manager = get_license_manager()
-    info = manager.get_license()
-
-    if not info.valid and not info.in_grace_period:
-        _c.print(warning("No active license to remove."))
-        return
-
-    _c.print(f"Current tier: [bold]{info.tier.upper()}[/]")
-    if typer.confirm("Remove this license?"):
-        manager.clear_license()
-        _c.print(success("License removed. Reverted to Free tier."))
-    else:
-        _c.print(dim("Cancelled."))
-
-
-@license_app.command("validate", help="Validate a license key without activating.")
-def license_validate(
-    key: str = typer.Argument(..., help="License key to validate"),
-) -> None:
-    """Check if a license key is valid without saving it."""
-    from jiro.licensing import get_license_manager
-    from jiro.cli_ui import console as _c, success, error
-
-    manager = get_license_manager()
-    info = manager.validate_token(key.strip())
-
-    if info.valid:
-        _c.print(success("Valid license"))
-        _c.print(f"  Tier:     {info.tier.upper()}")
-        _c.print(f"  Customer: {info.customer_id}")
-        _c.print(f"  Expires:  {time.strftime('%Y-%m-%d', time.localtime(info.expires_at))}")
-        _c.print(f"  Features: {len(info.features)}")
-    else:
-        _c.print(error(f"Invalid license: {info.error}"))
-        raise typer.Exit(1)
-
-
-# --------------------------------------------------------------------------
 # search
 # --------------------------------------------------------------------------
 @search_app.command("web", help="Web search (JSON output).")
@@ -695,26 +254,22 @@ def search_web(
     num_engines: int = typer.Option(3, "--num-engines", help="Number of engines for parallel search (max 5)"),
     interactive: bool = typer.Option(False, "--interactive", "-i", help="Interactive search mode"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
-    cloud: bool = typer.Option(False, "--cloud", help="Use Jiro Cloud backend (requires login)"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
     # Reject an unknown engine up front. Previously it fell through to an empty
     # result set that exited 0, so a typo looked like a successful search that
     # happened to find nothing.
-    if not cloud:
-        from jiro.scraping.engines import _build_registry
-        registry = _build_registry()
-        known = registry.names()
-        if engine not in known:
-            from jiro.cli_ui import error as _err
-            console.print(_err(
-                f"Unknown engine '{engine}'. Available: {', '.join(known)}"
-            ))
-            raise typer.Exit(EXIT_USAGE)
+    from jiro.scraping.engines import _build_registry
+    registry = _build_registry()
+    known = registry.names()
+    if engine not in known:
+        from jiro.cli_ui import error as _err
+        console.print(_err(
+            f"Unknown engine '{engine}'. Available: {', '.join(known)}"
+        ))
+        raise typer.Exit(EXIT_USAGE)
 
-    if cloud:
-        asyncio.run(_cloud_search(q, engine, type, num, location, language, json_output))
-    elif interactive or q is None:
+    if interactive or q is None:
         _interactive_search(engine, type, num, location, language, parallel, num_engines, json_output, config)
     else:
         asyncio.run(_cli_search(q, engine, type, num, location, language,
@@ -801,62 +356,6 @@ async def _cli_search(q, engine, type, num, location, language, parallel, num_en
         return
 
 
-async def _cloud_search(q, engine, type, num, location, language, json_output):
-    """Search via Jiro Cloud API."""
-    from jiro.cloud_auth import load_cloud_credentials, JIRO_CLOUD_BASE, refresh_credits
-    from jiro.cli_ui import console as _c, error, warning, dim
-
-    creds = load_cloud_credentials()
-    if not creds:
-        _c.print(error("Not signed in. Run 'jiro auth login' first."))
-        raise typer.Exit(1)
-
-    # Check credits before making call
-    creds = refresh_credits(creds)
-    if creds.credits_remaining <= 0:
-        _c.print(error("No credits remaining."))
-        _c.print(dim("Upgrade at searchjiro.vercel.app/dashboard/billing"))
-        raise typer.Exit(1)
-
-    if creds.credits_remaining < 10:
-        _c.print(warning(f"Only {creds.credits_remaining} credits remaining"))
-
-    import urllib.request
-    import urllib.error
-
-    params = f"q={q}&engine={engine}&type={type}&num={num}&location={location}&language={language}"
-    url = f"{JIRO_CLOUD_BASE}/v1/search?{params}"
-
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {creds.api_key}"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read())
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="replace")
-        _c.print(error(f"Cloud API error ({e.code}): {body}"))
-        raise typer.Exit(1)
-    except Exception as e:
-        _c.print(error(f"Request failed: {e}"))
-        raise typer.Exit(1)
-
-    if json_output:
-        _c.print(json.dumps(data, indent=2, default=str))
-        return
-
-    from jiro.cli_ui import search_result_card
-    meta = data.get("search_metadata", {})
-    results = data.get("organic_results", [])
-    card = search_result_card(
-        q, results,
-        engine=f"{meta.get('engine', '?')} (cloud)",
-        cached=meta.get("cached", False),
-        time_taken=meta.get("total_time_taken", 0),
-    )
-    _c.print()
-    _c.print(card)
-    _c.print()
-
-
 def _safe_print(text: str) -> str:
     """Sanitize text for Windows console output (cp1252)."""
     if not isinstance(text, str):
@@ -885,7 +384,6 @@ def scrape(
     format: str = typer.Option("markdown", "--format", "-f",
                                help="Output format: markdown, text, html, json"),
     full: bool = typer.Option(False, "--full", help="Show full content (no truncation)"),
-    cloud: bool = typer.Option(False, "--cloud", help="Use Jiro Cloud backend (requires login)"),
     config: str = typer.Option(None, "--config", "-c"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
 ) -> None:
@@ -901,10 +399,6 @@ def scrape(
     """
     from jiro.server import create_app
     from starlette.testclient import TestClient
-
-    if cloud:
-        asyncio.run(_cloud_scrape(url, format, full))
-        return
 
     # An empty input is a mistake, not a search for nothing: without this guard
     # it silently becomes a search query (and then a confusing error downstream).
@@ -993,61 +487,6 @@ async def _scrape_search_query(query: str, format: str, config: str, full: bool 
         console.print()
         console.print(card)
         console.print()
-
-
-async def _cloud_scrape(url, format, full=False):
-    """Scrape via Jiro Cloud API."""
-    from jiro.cloud_auth import load_cloud_credentials, JIRO_CLOUD_BASE, refresh_credits
-    from jiro.cli_ui import console as _c, error, warning, dim
-
-    creds = load_cloud_credentials()
-    if not creds:
-        _c.print(error("Not signed in. Run 'jiro auth login' first."))
-        raise typer.Exit(1)
-
-    # Check credits before making call
-    creds = refresh_credits(creds)
-    if creds.credits_remaining <= 0:
-        _c.print(error("No credits remaining."))
-        _c.print(dim("Upgrade at searchjiro.vercel.app/dashboard/billing"))
-        raise typer.Exit(1)
-
-    if creds.credits_remaining < 10:
-        _c.print(warning(f"Only {creds.credits_remaining} credits remaining"))
-
-    import urllib.request
-    import urllib.error
-
-    body = json.dumps({"url": url, "format": format}).encode("utf-8")
-    req = urllib.request.Request(
-        f"{JIRO_CLOUD_BASE}/v1/scrape",
-        data=body,
-        headers={
-            "Authorization": f"Bearer {creds.api_key}",
-            "Content-Type": "application/json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read())
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        _c.print(error(f"Cloud API error ({e.code}): {err_body}"))
-        raise typer.Exit(1)
-    except Exception as e:
-        _c.print(error(f"Request failed: {e}"))
-        raise typer.Exit(1)
-
-    _c.print()
-    from jiro.cli_ui import scrape_result_card
-    card = scrape_result_card(
-        _safe_print(data.get("title", "")),
-        data.get("url", ""),
-        _safe_print(data.get("content", "")),
-        max_chars=999999 if full else 3000,
-    )
-    _c.print(card)
-    _c.print()
 
 
 # --------------------------------------------------------------------------
@@ -1360,14 +799,8 @@ def ai_test(
 # --------------------------------------------------------------------------
 # mcp
 # --------------------------------------------------------------------------
-@mcp_app.command(help="Start the MCP server for AI agents.")
-def mcp(
-    transport: str = typer.Option("stdio", "--transport", "-t",
-                                  help="stdio | http (Streamable HTTP + SSE)"),
-    host: str = typer.Option(None, "--host", help="HTTP bind host"),
-    port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
-    config: str = typer.Option(None, "--config", "-c"),
-) -> None:
+def _run_mcp_server(transport: str, host: str | None, port: int | None,
+                    config: str | None) -> None:
     from jiro.cli_ui import console as _c, accent
     settings = Settings.load(config)
     if transport == "http":
@@ -1384,34 +817,103 @@ def mcp(
     run_mcp_stdio(settings)
 
 
+@mcp_app.callback()
+def mcp_default(
+    ctx: typer.Context,
+    transport: str = typer.Option("stdio", "--transport", "-t",
+                                  help="stdio | http (Streamable HTTP + SSE)"),
+    host: str = typer.Option(None, "--host", help="HTTP bind host"),
+    port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
+    config: str = typer.Option(None, "--config", "-c"),
+) -> None:
+    """Run the MCP server when no subcommand is given."""
+    if ctx.invoked_subcommand is None:
+        _run_mcp_server(transport, host, port, config)
+
+
+@mcp_app.command("mcp", help="Start the MCP server for AI agents.")
+def mcp(
+    transport: str = typer.Option("stdio", "--transport", "-t",
+                                  help="stdio | http (Streamable HTTP + SSE)"),
+    host: str = typer.Option(None, "--host", help="HTTP bind host"),
+    port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
+    config: str = typer.Option(None, "--config", "-c"),
+) -> None:
+    _run_mcp_server(transport, host, port, config)
+
+
 # --------------------------------------------------------------------------
 # mcp setup
 # --------------------------------------------------------------------------
 @mcp_app.command("setup", help="Auto-configure Jiro MCP for a client IDE/agent.")
 def mcp_setup(
-    client: str = typer.Option(
-        ..., "--client", "-c", help="claude | cursor | opencode | codex | openclaw | hermes | continue | zed"
+    client: Optional[str] = typer.Option(
+        None, "--client", "-c",
+        help="Client id (see: jiro connect --list); omit to auto-detect",
     ),
     auto: bool = typer.Option(False, "--auto", help="Detect and configure all found clients"),
     force: bool = typer.Option(False, "--force", "-f", help="Overwrite existing config"),
-    remote: bool = typer.Option(False, "--remote", "-r", help="Configure for remote cloud access (requires login)"),
+    server: Optional[str] = typer.Option(
+        None, "--server", "-s", help="Use a remote Jiro server, e.g. http://box:8000"
+    ),
+    api_key: Optional[str] = typer.Option(
+        None, "--api-key", help="Bearer key for a remote server with auth enabled"
+    ),
 ) -> None:
     from jiro.mcp_setup import run_auto_setup, run_setup, list_supported_clients
     from jiro.cli_ui import error
-    if auto:
-        raise typer.Exit(run_auto_setup())
+    if auto or not client:
+        raise typer.Exit(run_auto_setup(server_url=server, api_key=api_key))
     valid = [c["id"] for c in list_supported_clients()]
     if client not in valid:
         console.print(error(f"Unknown client: {client}"))
         console.print(f"Supported: {', '.join(valid)}")
         raise typer.Exit(1)
-    raise typer.Exit(run_setup(client, force=force, remote=remote))
+    raise typer.Exit(run_setup(client, force=force, server_url=server, api_key=api_key))
 
 
 @mcp_app.command("status", help="Detect configured MCP clients.")
 def mcp_status() -> None:
     from jiro.mcp_setup import _print_status
     raise typer.Exit(_print_status())
+
+
+@app.command("connect", help="Connect Jiro to an AI agent in one command.")
+def connect(
+    client: Optional[str] = typer.Argument(
+        None, help="claude | cursor | opencode | codex | vscode | ... (omit to auto-detect)"
+    ),
+    server: Optional[str] = typer.Option(
+        None, "--server", "-s", help="Point the client at a remote Jiro, e.g. http://box:8000"
+    ),
+    api_key: Optional[str] = typer.Option(
+        None, "--api-key", help="Bearer key for a remote server with auth enabled"
+    ),
+    force: bool = typer.Option(False, "--force", "-f", help="Overwrite an existing entry"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would change"),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Print JSON"),
+    list_clients: bool = typer.Option(False, "--list", help="List supported clients"),
+) -> None:
+    """Configure a client's MCP config so it can use Jiro.
+
+    Writes the client's own config file, backs up what was there, and records
+    the change so ``jiro mcp setup --uninstall`` can roll it back. No JSON
+    editing, no account, no hosted endpoint.
+    """
+    from jiro.mcp_setup import list_supported_clients, run_connect
+
+    if list_clients:
+        for item in list_supported_clients():
+            console.print(f"  [bold]{item['id']:<12}[/] {item['name']} ({item['mode']})")
+        return
+    raise typer.Exit(run_connect(
+        client,
+        server_url=server,
+        api_key=api_key,
+        force=force,
+        dry_run=dry_run,
+        json_output=json_output,
+    ))
 
 
 # --------------------------------------------------------------------------
@@ -2181,20 +1683,7 @@ async def _run_doctor(json_output: bool = False, do_fix: bool = False) -> None:
             except Exception as e2:
                 _check("Config", "fail", f"Auto-init failed: {e2}")
 
-    # 4. License
-    try:
-        from jiro.licensing import get_active_license
-        lic = get_active_license()
-        if lic.valid:
-            _check("License", "pass", f"{lic.tier} tier")
-        elif lic.in_grace_period:
-            _check("License", "warn", "Expired (grace period active)")
-        else:
-            _check("License", "warn", f"No valid license: {lic.error}")
-    except Exception:
-        _check("License", "warn", "No license system configured")
-
-    # 5. Database
+    # 4. Database
     try:
         db_path = Path("~/.jiro/jiro.db").expanduser()
         if db_path.exists():
@@ -2205,7 +1694,7 @@ async def _run_doctor(json_output: bool = False, do_fix: bool = False) -> None:
     except Exception as e:
         _check("Database", "fail", str(e))
 
-    # 6. Network
+    # 5. Network
     # Probe several independent endpoints. A single-endpoint check reports "no
     # internet" on any network that happens to block that one host:port (some
     # ISPs and corporate firewalls blackhole 8.8.8.8:80 while the rest of the
@@ -2237,65 +1726,7 @@ async def _run_doctor(json_output: bool = False, do_fix: bool = False) -> None:
                f"No route to any probe ({', '.join(f'{h}:{p}' for h, p in _probes)})",
                "Check firewall/proxy; searchers may still fail")
 
-    # 7. Cloud credentials
-    try:
-        from jiro.cloud_auth import is_cloud_configured, load_cloud_credentials
-        if is_cloud_configured():
-            creds = load_cloud_credentials()
-            if creds and creds.api_key:
-                _check("Cloud Auth", "pass", f"Logged in as {creds.email}")
-            else:
-                _check("Cloud Auth", "warn", "Credentials exist but no API key")
-        else:
-            _check("Cloud Auth", "warn", "Not signed in", "Run: jiro auth login")
-    except Exception:
-        _check("Cloud Auth", "warn", "Cloud auth module unavailable")
-
-    # 8. API key validation
-    try:
-        from jiro.cloud_auth import load_cloud_credentials, fetch_credits_from_server
-        creds = load_cloud_credentials()
-        if creds and creds.api_key:
-            data = fetch_credits_from_server(creds.api_key)
-            if data:
-                plan = data.get("plan", "FREE")
-                credits = data.get("credits", {})
-                remaining = credits.get("remaining", 0)
-                _check("API Key", "pass", f"Valid — {plan} plan, {remaining:,} credits remaining")
-            else:
-                _check("API Key", "fail", "Server returned error", "Run: jiro auth login")
-        else:
-            _check("API Key", "warn", "No API key to validate")
-    except Exception as e:
-        _check("API Key", "fail", str(e))
-
-    # 9. Session secret
-    session_secret = os.environ.get("SESSION_SECRET", "")
-    if session_secret and len(session_secret) >= 32:
-        _check("Session Secret", "pass", f"{len(session_secret)} chars")
-    elif session_secret:
-        _check("Session Secret", "warn", f"Only {len(session_secret)} chars (need 32+)")
-    else:
-        _check("Session Secret", "warn", "Not set (dev fallback active)", "Set SESSION_SECRET env var")
-
-    # 10. Firebase config
-    has_firebase = bool(os.environ.get("FIREBASE_PROJECT_ID"))
-    if has_firebase:
-        _check("Firebase", "pass", "Configured")
-    else:
-        _check("Firebase", "warn", "Not configured (server mode only)")
-
-    # 11. Server reachability
-    try:
-        from jiro.cloud_auth import JIRO_WEB_BASE
-        import urllib.request
-        req = urllib.request.Request(JIRO_WEB_BASE, method="HEAD")
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            _check("Server", "pass", f"{JIRO_WEB_BASE} (HTTP {resp.status})")
-    except Exception as e:
-        _check("Server", "warn", f"Server not reachable: {e}")
-
-    # 12. Encoding (Windows)
+    # 6. Encoding (Windows)
     if sys.platform == "win32":
         # Test what stdout can actually encode rather than trusting the env var,
         # which says nothing about the already-built stdio streams or the console
@@ -2314,7 +1745,7 @@ async def _run_doctor(json_output: bool = False, do_fix: bool = False) -> None:
                 _check("Encoding", "pass",
                        f"Fixed (stdout -> {getattr(sys.stdout, 'encoding', '?')})")
 
-    # 13. Disk space
+    # 7. Disk space
     try:
         import shutil
         usage = shutil.disk_usage("/")
@@ -2326,36 +1757,19 @@ async def _run_doctor(json_output: bool = False, do_fix: bool = False) -> None:
     except Exception:
         pass
 
-    # 14. Memory
+    # 8. Memory
     try:
         # Simple check — just report available
         _check("Memory", "pass", "Available")
     except Exception:
         pass
 
-    # 15. Version check
+    # 9. Version check
     try:
         from jiro import __version__
         _check("Version", "pass", f"v{__version__}")
     except Exception:
         _check("Version", "warn", "Could not determine version")
-
-    # 16. Credentials file permissions
-    try:
-        cred_path = Path("~/.jiro/credentials.enc").expanduser()
-        if cred_path.exists():
-            mode = oct(cred_path.stat().st_mode)[-3:]
-            if mode in ("600", "644"):
-                _check("Credentials", "pass", f"File permissions: {mode}")
-            else:
-                _check("Credentials", "warn", f"File permissions: {mode} (should be 600)")
-                if do_fix:
-                    cred_path.chmod(0o600)
-                    _check("Credentials", "pass", "Fixed permissions to 600")
-        else:
-            _check("Credentials", "warn", "No credentials file (not logged in)")
-    except Exception:
-        pass
 
     # Summary
     console.print()
@@ -2413,13 +1827,6 @@ def social_scrape(
     format: str = typer.Option("json", "--format", "-f", help="Output format: json, markdown, text"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.feature_flags import require as require_feature
-    from jiro.cli_ui import error
-    try:
-        require_feature("social_advanced")
-    except Exception as e:
-        console.print(error(str(e)))
-        raise typer.Exit(1)
     asyncio.run(_cli_social_scrape(url, format, config))
 
 
@@ -2457,13 +1864,6 @@ def social_search(
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.feature_flags import require as require_feature
-    from jiro.cli_ui import error
-    try:
-        require_feature("social_search")
-    except Exception as e:
-        console.print(error(str(e)))
-        raise typer.Exit(1)
     asyncio.run(_cli_social_search(query, platform, limit, json_output, config))
 
 
@@ -2510,13 +1910,6 @@ def social_batch(
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.feature_flags import require as require_feature
-    from jiro.cli_ui import error
-    try:
-        require_feature("social_batch")
-    except Exception as e:
-        console.print(error(str(e)))
-        raise typer.Exit(1)
     asyncio.run(_cli_social_batch(urls, parallel, json_output, config))
 
 
@@ -2561,13 +1954,6 @@ def social_profile(
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.feature_flags import require as require_feature
-    from jiro.cli_ui import error
-    try:
-        require_feature("social_search")
-    except Exception as e:
-        console.print(error(str(e)))
-        raise typer.Exit(1)
     asyncio.run(_cli_social_profile(username, platform, json_output, config))
 
 
@@ -2616,13 +2002,6 @@ def social_timeline(
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.feature_flags import require as require_feature
-    from jiro.cli_ui import error
-    try:
-        require_feature("social_timeline")
-    except Exception as e:
-        console.print(error(str(e)))
-        raise typer.Exit(1)
     asyncio.run(_cli_social_timeline(username, platform, limit, json_output, config))
 
 
@@ -2832,8 +2211,11 @@ def setup_command(
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show changes only"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print JSON"),
-    remote: bool = typer.Option(
-        False, "--remote", help="Configure the remote cloud MCP endpoint"
+    server: Optional[str] = typer.Option(
+        None, "--server", "-s", help="Use a remote Jiro server, e.g. http://box:8000"
+    ),
+    api_key: Optional[str] = typer.Option(
+        None, "--api-key", help="Bearer key for a remote server with auth enabled"
     ),
 ) -> None:
     from jiro.mcp_setup import run_auto_setup, run_setup, run_uninstall, setup_client
@@ -2846,10 +2228,10 @@ def setup_command(
 
     if client:
         if json_output:
-            result = setup_client(client, remote=remote, dry_run=dry_run)
+            result = setup_client(client, server_url=server, api_key=api_key, dry_run=dry_run)
             print(json.dumps(result, indent=2))
             raise typer.Exit(0 if result.get("ok") else 1)
-        raise typer.Exit(run_setup(client, remote=remote, dry_run=dry_run))
+        raise typer.Exit(run_setup(client, server_url=server, api_key=api_key, dry_run=dry_run))
 
     _ = (all_clients, yes)
     raise typer.Exit(run_auto_setup(dry_run=dry_run, json_output=json_output))

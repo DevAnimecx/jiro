@@ -511,14 +511,15 @@ class JiroMCPServer:
                 "- Compare results across multiple engines\n"
                 "- Server health monitoring\n"
                 "- Budgeted query graphs with cited evidence packets\n"
+                "- Budgeted context blocks for prompts (get_context)\n"
                 "- Cache management and statistics\n\n"
-                "22 TOOLS: search, scrape, ai_search, search_hybrid, search_structured, "
+                "23 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
                 "social_scrape, social_search, social_batch, smart_search, smart_classify, "
                 "compare_engines, monitor_status, health_check, cache_stats, task_submit, "
                 "task_status, task_cancel, list_engines, list_social_platforms, "
                 "search_graph, plan_search, session_handoff\n\n"
                 "Long calls emit progress notifications when you pass _meta.progressToken.\n"
-                "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plans, jiro://plugins"
+                "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins"
             ),
         }
 
@@ -765,6 +766,8 @@ class JiroMCPServer:
 
         if name == "search":
             return await self._tool_search(args, progress)
+        elif name == "get_context":
+            return await self._tool_get_context(args, progress)
         elif name == "search_graph":
             return await self._tool_search_graph(args, progress)
         elif name == "plan_search":
@@ -774,17 +777,6 @@ class JiroMCPServer:
         elif name == "scrape":
             return await self._tool_scrape(args, progress)
         elif name == "ai_search":
-            # Feature gate (see jiro.feature_flags / jiro.pro). Parity with
-            # the REST layer, which gates /ai/search on the same flag.
-            from jiro.feature_flags import is_enabled as _feature_enabled
-            if not _feature_enabled("ai_search"):
-                raise MCPError(
-                    INVALID_PARAMS,
-                    "ai_search requires a Pro/Enterprise license. "
-                    "Upgrade at https://jiro.ai/pricing",
-                    data={"feature": "ai_search",
-                          "required_tiers": ["pro", "enterprise"]},
-                )
             return await self._tool_ai_search(args, progress)
         elif name == "search_hybrid":
             return await self._tool_search_hybrid(args, progress)
@@ -823,6 +815,7 @@ class JiroMCPServer:
                            data={
                                "available_tools": [
                                    {"name": "search", "description": "Search 9 engines (Google, Bing, Brave, etc.)"},
+                                   {"name": "get_context", "description": "Budgeted, cited context block for a prompt"},
                                    {"name": "search_graph", "description": "Budgeted query graph with cited packet"},
                                    {"name": "plan_search", "description": "Dry-run graph plan and cost estimate"},
                                    {"name": "scrape", "description": "Scrape URL to markdown/text/html/json"},
@@ -886,6 +879,91 @@ class JiroMCPServer:
             payload,
             summary=self._search_summary(payload, engine),
         )
+
+    async def _tool_get_context(self, args: Dict[str, Any],
+                                progress: ProgressReporter) -> Dict[str, Any]:
+        """Search, read and return one budgeted context block."""
+        from datetime import datetime
+
+        from jiro.context import build_context
+
+        query = self._require_query(args, "q", "query")
+        engine = self._validate_engine(args.get("engine"))
+        search_type = self._validate_type(args.get("type"), engine)
+        budget = self._validate_int(args, "token_budget", 4000, 200, 100_000)
+        max_sources = self._validate_int(args, "max_sources", 8, 1, 20)
+        max_fetch = self._validate_int(args, "max_fetch", 5, 0, 10)
+
+        fetch_pages = args.get("fetch_pages", True)
+        if not isinstance(fetch_pages, bool):
+            raise MCPError(INVALID_PARAMS, "'fetch_pages' must be a boolean",
+                           data={"field": "fetch_pages"})
+
+        fresh_days = None
+        if args.get("fresh_days") is not None:
+            fresh_days = self._validate_int(args, "fresh_days", 1, 1, 3650)
+
+        include = self._validate_str_list(
+            args, "include_domains", required=False, max_items=20)
+        exclude = self._validate_str_list(
+            args, "exclude_domains", required=False, max_items=20)
+
+        def _date(name: str) -> Optional[str]:
+            value = args.get(name)
+            if value in (None, ""):
+                return None
+            if not isinstance(value, str):
+                raise MCPError(INVALID_PARAMS, f"'{name}' must be a string",
+                               data={"field": name})
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError:
+                raise MCPError(INVALID_PARAMS,
+                               f"'{name}' must use YYYY-MM-DD",
+                               data={"field": name, "value": value}) from None
+            return value
+
+        start_date, end_date = _date("start_date"), _date("end_date")
+        if start_date and end_date and start_date > end_date:
+            raise MCPError(INVALID_PARAMS,
+                           "'start_date' must not be after 'end_date'",
+                           data={"field": "start_date"})
+
+        orchestrator = await self._require_orchestrator()
+        if progress.enabled:
+            progress.report(0.1, total=1.0, message="searching and reading")
+        payload = await build_context(
+            query,
+            orchestrator=orchestrator,
+            client=self.client,
+            token_budget=budget,
+            max_sources=max_sources,
+            engine=engine,
+            search_type=search_type,
+            fetch_pages=fetch_pages,
+            max_fetch=max_fetch,
+            fresh_days=fresh_days,
+            include_domains=include or None,
+            exclude_domains=exclude or None,
+            start_date=start_date,
+            end_date=end_date,
+        )
+        if progress.enabled:
+            progress.report(1.0, total=1.0, message="done")
+
+        used = payload["budget"]["used"]
+        text = payload.get("context") or "(no context assembled)"
+        lines = [
+            f"Context for: {query}",
+            f"Budget: {used}/{payload['budget']['requested']} tokens, "
+            f"{len(payload['sources'])} source(s)",
+            "",
+            text,
+        ]
+        warnings = payload.get("warnings") or []
+        if warnings:
+            lines.extend(["", "Notes:", *[f"- {w}" for w in warnings]])
+        return {"content": [{"type": "text", "text": "\n".join(lines)}]}
 
     async def _tool_search_graph(self, args: Dict[str, Any],
                                  progress: ProgressReporter) -> Dict[str, Any]:
@@ -1272,7 +1350,6 @@ class JiroMCPServer:
                 "url": getattr(result, "url", ""),
                 "data": getattr(result, "data", {}),
                 "scraped_at": getattr(result, "scraped_at", None),
-                "credits_charged": getattr(result, "credits_charged", None),
             }
         return result
 
@@ -1911,12 +1988,6 @@ class JiroMCPServer:
                 "mimeType": "application/json",
             },
             {
-                "uri": "jiro://plans",
-                "name": "Pricing plans",
-                "description": "Available pricing tiers and feature comparison",
-                "mimeType": "application/json",
-            },
-            {
                 "uri": "jiro://plugins",
                 "name": "Plugins",
                 "description": "Installed search, engine, and datasource plugins",
@@ -1953,18 +2024,6 @@ class JiroMCPServer:
             ]
             return {"contents": [{"uri": uri, "mimeType": "application/json",
                                   "text": json.dumps({"platforms": platforms}, indent=2)}]}
-        if uri == "jiro://plans":
-            from jiro.pro import PLAN_LIMITS
-            plans = []
-            for tier, limits in PLAN_LIMITS.items():
-                plans.append({
-                    "name": tier.value,
-                    "requests_per_minute": limits.rpm,
-                    "requests_per_day": limits.rpd,
-                    "max_results": limits.max_results,
-                })
-            return {"contents": [{"uri": uri, "mimeType": "application/json",
-                                  "text": json.dumps({"plans": plans}, indent=2)}]}
         if uri == "jiro://plugins":
             from jiro.plugins import engine_registry, search_plugin_registry, datasource_registry
             plugins = {

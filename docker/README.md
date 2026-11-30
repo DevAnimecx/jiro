@@ -1,79 +1,87 @@
 # Jiro Search — Search API & Web Scraping
 
-> 9 search engines, 12 social platforms, AI-native web scraping
+> 9 search engines, 12 social platforms, 23 MCP tools, one self-hosted image.
 
 ## What is Jiro?
 
-Jiro is a self-hosted, drop-in alternative to SerpAPI that provides:
+Jiro is a self-hosted search and scraping API. It runs in your network, stores
+nothing outside it, and has no account, credit or license server.
 
-- **9 Search Engines**: Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Yandex, Baidu
-- **12 Social Platforms**: Reddit, HN, YouTube, Bluesky, Twitter, Threads, Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
-- **Hybrid Search**: Keyword + semantic + freshness signals
-- **Smart Search**: Intent-aware auto-routing
-- **MCP Server**: 12 tools for AI agents
-- **Pro Tier**: Free, Starter ($29), Pro ($99), Enterprise ($499)
+- **9 search engines**: Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay,
+  Yandex, Baidu
+- **12 social platforms**: Reddit, Hacker News, YouTube, Bluesky, Twitter,
+  Threads, Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
+- **Shaped context**: `POST /context` returns web text sized to a token budget
+- **MCP server**: 23 tools for AI agents, plus `jiro connect` for setup
+- **Query graph**: plans a research shape and returns cited evidence packets
+- **MIT**: every feature, no tiers
 
 ## Quick Start
 
 ### Docker
 
 ```bash
-docker run -p 8000:8000 jiro/jiro:0.2.1
+docker run -p 8000:8000 -v jiro-data:/data \
+  -e JIRO_DB__PATH=/data/jiro.db \
+  ghcr.io/devanimecx/jiro:0.5.1
 ```
 
 ### Docker Compose
 
 ```yaml
-version: '3.8'
 services:
   jiro:
-    image: jiro/jiro:0.2.1
+    image: ghcr.io/devanimecx/jiro:0.5.1
     ports:
       - "8000:8000"
     volumes:
       - jiro-data:/data
     environment:
-      - JIRO_DB_PATH=/data/jiro.db
-      - JIRO_SECRET_KEY=your-secret-key
+      - JIRO_DB__PATH=/data/jiro.db
 volumes:
   jiro-data:
 ```
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Kubernetes (Helm)
 
 ```bash
-helm repo add jiro https://charts.searchjiro.vercel.app
-helm install jiro jiro/jiro --version 0.3.3
+helm install jiro ./helm
 ```
+
+The chart is in this repository; there is no hosted chart repository.
 
 ## API Usage
 
 ### Search
+
 ```bash
-curl -X POST http://localhost:8000/v1/search \
+curl -X POST http://localhost:8000/search \
   -H "Content-Type: application/json" \
   -d '{"q": "python web scraping", "engine": "google"}'
 ```
 
-### Hybrid Search
+### Context for a prompt
+
 ```bash
-curl -X POST http://localhost:8000/v1/search \
+curl -X POST http://localhost:8000/context \
   -H "Content-Type: application/json" \
-  -d '{"q": "latest AI research", "hybrid": true, "answer": true}'
+  -d '{"query": "python web scraping", "token_budget": 2000, "fetch_pages": false}'
 ```
 
-### Social Scraping
+### Social scraping
+
 ```bash
-curl -X POST http://localhost:8000/v1/social \
+curl -X POST http://localhost:8000/social \
   -H "Content-Type: application/json" \
   -d '{"url": "https://reddit.com/r/programming"}'
 ```
 
-### Smart Search
+### Smart search
+
 ```bash
 curl -X POST http://localhost:8000/v1/smart \
   -H "Content-Type: application/json" \
@@ -86,15 +94,19 @@ curl -X POST http://localhost:8000/v1/smart \
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `JIRO_HOST` | `127.0.0.1` | Server host |
-| `JIRO_PORT` | `8000` | Server port |
-| `JIRO_DB_PATH` | `~/.jiro/jiro.db` | SQLite database path |
-| `JIRO_DB_POSTGRES` | | PostgreSQL connection string |
-| `JIRO_CACHE_TYPE` | `sqlite` | Cache type (sqlite/memory/redis) |
-| `JIRO_CACHE_TTL` | `3600` | Cache TTL in seconds |
-| `JIRO_AUTH_ENABLED` | `true` | Enable authentication |
-| `JIRO_JWT_SECRET` | | JWT secret key |
-| `JIRO_SECRET_KEY` | | Server secret key |
+Environment variables use nested names (`JIRO_SECTION__KEY`). Flat names like
+`JIRO_DB_PATH` are ignored.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `JIRO_SERVER__HOST` | `127.0.0.1` | Server host |
+| `JIRO_SERVER__PORT` | `8000` | Server port |
+| `JIRO_DB__PATH` | `~/.jiro/jiro.db` | SQLite database path |
+| `JIRO_CACHE__TYPE` | `sqlite` | Cache type (sqlite/memory/redis) |
+| `JIRO_CACHE__TTL_SECONDS` | `3600` | Cache TTL in seconds |
+| `JIRO_AUTH__ENABLED` | `false` | Enable authentication |
+| `JIRO_AUTH__JWT_SECRET` | | JWT signing secret (required when auth is on) |
+| `JIRO_ADMIN_KEY` | | Seeds an admin API key when no admin key exists |
 
 ### Config File
 
@@ -105,90 +117,73 @@ server:
   host: 0.0.0.0
   port: 8000
 
-engines:
-  - google
-  - bing
-  - brave
-  - duckduckgo
+scraping:
+  engines:
+    - google
+    - bing
+    - brave
+    - duckduckgo
 
 cache:
   type: sqlite
-  ttl: 3600
+  ttl_seconds: 3600
 
 auth:
   enabled: true
-  jwt_secret: ${JIRO_JWT_SECRET}
+  jwt_secret: ${JIRO_JWT_SECRET}   # set it, or auth will refuse to start
 ```
 
 ## MCP Integration
 
-### Claude Desktop
-
-Add to `~/.claude/claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "jiro": {
-      "command": "docker",
-      "args": ["exec", "-i", "jiro", "python", "-m", "jiro.mcp"]
-    }
-  }
-}
-```
-
-### Cursor
-
-Add to `.cursor/mcp.json`:
+Run `jiro connect` on the host to configure a client, or point a client at the
+container:
 
 ```json
 {
   "mcpServers": {
     "jiro": {
       "command": "docker",
-      "args": ["exec", "-i", "jiro", "python", "-m", "jiro.mcp"]
+      "args": ["exec", "-i", "jiro", "python", "-m", "jiro", "mcp"]
     }
   }
 }
 ```
+
+For Streamable HTTP, expose `/mcp` and use `jiro connect --server http://host:8000`.
 
 ## MCP Tools
 
+23 tools, including:
+
 | Tool | Description |
 |------|-------------|
-| `search` | Search via 9 engines |
+| `search` | Search across 9 engines |
+| `get_context` | Search and fit the web to a token budget |
 | `scrape` | Extract URL content |
 | `ai_search` | Research with citations |
 | `search_hybrid` | Hybrid multi-signal search |
 | `search_structured` | Extract with JSON schema |
 | `social_scrape` | Scrape social URLs |
 | `social_search` | Search social platforms |
-| `social_batch` | Batch scrape URLs |
 | `smart_search` | Intent-aware routing |
-| `smart_classify` | Classify intent |
 | `compare_engines` | Compare engine results |
+| `search_graph` | Run a query graph with cited evidence |
 | `monitor_status` | Server health metrics |
 
 ## Pricing
 
-| Plan | Price | RPM | RPD | Features |
-|------|-------|-----|-----|----------|
-| Free | $0 | 10 | 100 | Basic search, social scraping |
-| Starter | $29/mo | 60 | 5,000 | Hybrid search, structured extraction |
-| Pro | $99/mo | 300 | 50,000 | All features, webhooks |
-| Enterprise | $499/mo | 1,000 | 500,000 | Custom models, priority support |
+**Free. All of it. MIT.** There is no paid tier, no credit system and no hosted
+endpoint. Run it yourself.
 
 ## Links
 
 - **GitHub**: https://github.com/DevAnimecx/jiro
-- **Documentation**: https://searchjiro.vercel.app/docs
+- **Documentation**: https://github.com/DevAnimecx/jiro/blob/main/docs/README.md
 - **PyPI**: https://pypi.org/project/jirosearch/
-- **npm**: https://www.npmjs.com/package/jiro-cli
-- **Docker Hub**: https://hub.docker.com/r/jiro/jiro
-- **Discord**: https://discord.gg/jiro
-- **Twitter**: @jirosearch
-- **Contact**: sales@searchjiro.vercel.app
+- **npm CLI**: https://www.npmjs.com/package/jiro-cli
+- **npm SDK**: https://www.npmjs.com/package/jiro-sdk
+- **Container**: https://github.com/DevAnimecx/jiro/pkgs/container/jiro
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License - see [LICENSE](../LICENSE) for details.

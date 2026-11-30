@@ -4,16 +4,16 @@
 
 # JIRO — Search API, Web Scraping & Query Graph Engine
 
-**9 search engines. 12 social platforms. 22 MCP tools. One self-hosted API.**
+**9 search engines. 12 social platforms. 23 MCP tools. One self-hosted API.**
 
 [![PyPI version](https://img.shields.io/pypi/v/jirosearch.svg)](https://pypi.org/project/jirosearch/)
 [![npm version](https://img.shields.io/npm/v/jiro-sdk.svg)](https://www.npmjs.com/package/jiro-sdk)
 [![Python](https://img.shields.io/pypi/pyversions/jirosearch.svg)](https://pypi.org/project/jirosearch/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Docker](https://img.shields.io/docker/pulls/devanimecx/jiro.svg)](https://hub.docker.com/r/devanimecx/jiro)
+[![Container](https://img.shields.io/badge/ghcr.io-jiro-blue)](https://github.com/DevAnimecx/jiro/pkgs/container/jiro)
 [![Downloads](https://img.shields.io/pypi/dm/jirosearch.svg)](https://pypi.org/project/jirosearch/)
 
-[Website](https://searchjiro.vercel.app) · [Docs](https://searchjiro.vercel.app/docs) · [Pricing](https://searchjiro.vercel.app/pricing) · [Blog](https://searchjiro.vercel.app/blog) · [Changelog](https://searchjiro.vercel.app/changelog)
+[Docs](https://github.com/DevAnimecx/jiro/blob/main/docs/README.md) · [Blog](https://github.com/DevAnimecx/jiro/tree/main/blog) · [Changelog](https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md)
 
 </div>
 
@@ -47,24 +47,28 @@ curl -X POST http://localhost:8000/search \
 
 Running: 9 engines, hybrid ranking, caching and structured extraction, all local.
 
-**No server? Use the cloud API:**
+Binds to `127.0.0.1` with auth off by default. Set `JIRO_AUTH__ENABLED=true`
+and a >=32-byte `JIRO_AUTH__JWT_SECRET` before exposing it to a network.
+
+On a fresh database there are no API keys yet, so set `JIRO_ADMIN_KEY` once to
+seed the first admin key:
 
 ```bash
-jiro auth login   # device code flow, opens your browser
+export JIRO_ADMIN_KEY="jsk_$(openssl rand -hex 32)"
+jiro keys create --name ci
 ```
 
-```bash
-curl -X POST https://searchjiro.vercel.app/api/proxy/search \
-  -H "Authorization: Bearer jsk_live_your_api_key" \
-  -H "Content-Type: application/json" \
-  -d '{"q": "latest AI research", "engine": "google"}'
-```
+`jiro serve` seeds that key when no admin key exists; it never stacks up
+extra admins on restart. Remove it from the environment after the first run.
+
+There is no cloud tier and no hosted endpoint. Jiro runs on your machine or your server,
+and that is the only place it runs.
 
 ---
 
-## Sourced answers (0.4.0)
+## Sourced answers
 
-Most search APIs return a list of links and stop. JIRO 0.4.0 runs a **query graph**: it plans the
+Most search APIs return a list of links and stop. Jiro runs a **query graph**: it plans the
 research shape, executes nodes in parallel, and returns an **evidence packet** where every claim
 carries the `source_ids` it rests on.
 
@@ -116,6 +120,37 @@ next node to run. Roles: `planner`, `retriever`, `verifier`, `writer`, `observer
 
 ---
 
+## Shaped context (since 0.5.0)
+
+`POST /context` is one call for the thing agents actually need: **web text that fits a token
+budget**, with numbered sources. It searches, optionally reads the top pages, filters by domain and
+date, then assembles the excerpts until the budget is full.
+
+```bash
+curl -X POST http://localhost:8000/context \
+  -H "Content-Type: application/json" \
+  -d '{"query": "EU AI Act obligations for deployers",
+       "token_budget": 2500, "fresh_days": 90,
+       "include_domains": ["europa.eu"]}'
+```
+
+```json
+{
+  "context": "[1] AI Act ...\nhttps://...\n\nDeployers must ...\n\n---\n\n[2] ...",
+  "sources": [{"title": "AI Act", "url": "https://...", "tokens": 412, "fetched": true}],
+  "budget": {"requested": 2500, "used": 2331, "remaining": 169, "tokenizer": "tiktoken:o200k_base"},
+  "warnings": []
+}
+```
+
+- `fetch_pages: false` uses snippets only and makes no request to the result pages.
+- `fresh_days` sets the engine's coarse time filter and then applies the exact day window.
+- Results with no parseable date are kept and counted in `search.undated`; a window never
+  silently drops a page because an engine omitted its date.
+- The MCP tool `get_context` takes the same arguments and returns the block as text.
+
+---
+
 ## Search engines
 
 | Engine | Type | Notes |
@@ -138,7 +173,7 @@ Reddit · Twitter/X · YouTube · LinkedIn · TikTok · Instagram · Facebook ·
 
 ## Official SDKs
 
-All three expose the 0.4.0 query graph and are versioned in lockstep with the server.
+All three expose the query graph and share the server's version.
 
 ### Python
 
@@ -155,7 +190,7 @@ client = JiroClient(api_key="your-key")
 results = client.search("python web scraping")
 content = client.scrape("https://example.com")
 
-# Query graph (0.4.0)
+# Query graph
 plan = client.plan_search("compare vector databases")          # dry run, no network
 run  = client.search_graph("compare vector databases", fetch_top=3)
 for claim in run["packet"]["claims"]:
@@ -214,11 +249,8 @@ jiro scrape "free SaaS directories"     # search + scrape top result
 jiro ai ask "What is Python?"
 jiro ai setup --provider openai -k sk-...
 
-# Auth (cloud)
-jiro auth login && jiro auth whoami
-
-# License (self-hosted)
-jiro license activate JIRO-PRO-A1B2-C3D4-E5F6
+# Connect an agent (Claude Code, Cursor, OpenCode, Codex, ...)
+jiro connect cursor
 
 # System
 jiro status && jiro doctor && jiro serve --port 8000
@@ -228,7 +260,19 @@ jiro status && jiro doctor && jiro serve --port 8000
 
 ## MCP integration
 
-Works with any MCP-compatible client — Claude Desktop, Cursor, Windsurf, and others.
+Works with any MCP-compatible client — Claude Desktop, Claude Code, Cursor, OpenCode, Codex, VS Code and more.
+
+```bash
+jiro connect            # detect every installed client
+jiro connect cursor     # or name one
+jiro connect --list     # all 16 supported ids
+```
+
+It writes the client's own config file, backs up what was there, and records the
+change so `jiro setup --uninstall --client <id>` can roll it back.
+
+<details>
+<summary>Manual config, if you prefer</summary>
 
 ```json
 {
@@ -238,35 +282,38 @@ Works with any MCP-compatible client — Claude Desktop, Cursor, Windsurf, and o
 }
 ```
 
-### 22 MCP tools
+</details>
+
+### 23 MCP tools
 
 <details>
 <summary><strong>Expand the full tool list</strong></summary>
 
-| Tool | Tier | What it does |
-|------|:----:|--------------|
-| `search` | Free | Search across 9 engines |
-| `scrape` | Free | Scrape a URL to markdown |
-| `smart_classify` | Free | Classify search intent |
-| `compare_engines` | Free | Compare results across engines |
-| `list_engines` | Free | List available engines |
-| `list_social_platforms` | Free | List social platforms |
-| `monitor_status` | Free | Health and metrics |
-| `health_check` | Free | Live engine probes |
-| `cache_stats` | Free | Cache statistics |
-| `task_submit` | Free | Submit a background task |
-| `task_status` | Free | Poll a task |
-| `task_cancel` | Free | Cancel a task |
-| `plan_search` | Free | **0.4.0** — plan a query graph, dry run |
-| `ai_search` | Pro | AI research with citations |
-| `search_hybrid` | Pro | Hybrid multi-signal search |
-| `search_structured` | Pro | Structured data extraction |
-| `social_scrape` | Pro | Scrape a social profile or post |
-| `social_search` | Pro | Search social platforms |
-| `social_batch` | Pro | Batch scrape URLs |
-| `smart_search` | Pro | Intent-aware routing |
-| `search_graph` | Pro | **0.4.0** — execute a query graph, return the evidence packet |
-| `session_handoff` | Pro | **0.4.0** — package a run as a brief for another agent |
+| Tool | What it does |
+|------|--------------|
+| `search` | Search across 9 engines |
+| `get_context` | Search and shape the web to a token budget |
+| `scrape` | Scrape a URL to markdown |
+| `smart_classify` | Classify search intent |
+| `compare_engines` | Compare results across engines |
+| `list_engines` | List available engines |
+| `list_social_platforms` | List social platforms |
+| `monitor_status` | Health and metrics |
+| `health_check` | Live engine probes |
+| `cache_stats` | Cache statistics |
+| `task_submit` | Submit a background task |
+| `task_status` | Poll a task |
+| `task_cancel` | Cancel a task |
+| `plan_search` | Plan a query graph, dry run |
+| `ai_search` | AI research with citations |
+| `search_hybrid` | Hybrid multi-signal search |
+| `search_structured` | Structured data extraction |
+| `social_scrape` | Scrape a social profile or post |
+| `social_search` | Search social platforms |
+| `social_batch` | Batch scrape URLs |
+| `smart_search` | Intent-aware routing |
+| `search_graph` | Execute a query graph, return the evidence packet |
+| `session_handoff` | Package a run as a brief for another agent |
 
 </details>
 
@@ -274,7 +321,7 @@ Works with any MCP-compatible client — Claude Desktop, Cursor, Windsurf, and o
 
 ## Features
 
-### Sourced answers (0.4.0)
+### Sourced answers
 - **Query graph** — plans a research shape, then executes it
 - **Evidence packets** — claims paired with resolvable source ids
 - **Cost estimation** — dry-run a graph before paying for it
@@ -290,14 +337,14 @@ Works with any MCP-compatible client — Claude Desktop, Cursor, Windsurf, and o
 - **Substitution reporting** — tells you when a fallback engine answered
 
 ### Web scraping
-- **Stealth engine** — TLS/JA3 fingerprint rotation
-- **Anti-bot bypass** — Cloudflare, DataDome, PerimeterX
-- **JS rendering** — full browser automation
+- **Stealth client** — TLS/JA3 fingerprint rotation and browser headers
+- **Anti-bot friction** — improves access; it does not solve JS challenges
+- **JS rendering** — optional Playwright browser mode
 - **Structured extraction** — JSON-schema-driven
 - **Social scraping** — 12 platforms, normalized output
 
-### Enterprise-ready
-- **Rate limiting** — sliding window, per-tier quotas
+### Operations
+- **Rate limiting** — sliding window, configurable limits
 - **Plugin system** — custom engines and scrapers
 - **Advanced caching** — LRU/LFU with analytics
 - **Batch operations** — concurrent search and scrape
@@ -310,7 +357,7 @@ Works with any MCP-compatible client — Claude Desktop, Cursor, Windsurf, and o
 
 ```bash
 docker-compose up -d                       # Docker
-helm install jiro ./helm/jiro              # Kubernetes
+helm install jiro ./helm              # Kubernetes
 pip install jirosearch && jiro serve       # Local
 ```
 
@@ -323,7 +370,7 @@ pip install jirosearch && jiro serve       # Local
 | | JIRO | SerpAPI |
 |---|:----:|:-------:|
 | Self-hosted | ✅ | ❌ |
-| Free tier | 10K RPD | 100/mo |
+| Cost | $0 | $50+/mo |
 | Search engines | 9 | 1 (Google) |
 | Social scraping | 12 platforms | ❌ |
 | Sourced answers with source ids | ✅ | ❌ |
@@ -346,7 +393,7 @@ pip install jirosearch && jiro serve       # Local
 | Self-hosted | ✅ | ❌ |
 | Query graph + citations | ✅ | ❌ |
 | MCP integration | ✅ | ❌ |
-| Entry price | ₹999/mo | $500+/mo |
+| Entry price | $0 | $500+/mo |
 
 ---
 
@@ -354,8 +401,8 @@ pip install jirosearch && jiro serve       # Local
 
 ```
 jiro/
-├── server/routers/      FastAPI endpoints (75+ routes)
-├── graph/               Query graph (0.4.0)
+├── server/routers/      FastAPI endpoints (80+ routes)
+├── graph/               Query graph
 │   ├── planner.py       Turns a query into a validated graph
 │   ├── executor.py      Ready-driven DAG execution
 │   ├── operators.py     SEARCH / FETCH / VERIFY / SYNTHESIZE nodes
@@ -365,8 +412,8 @@ jiro/
 ├── scraping/            9 engines, stealth client, 12 social platforms
 ├── ai/                  LLM integration + MCP tool schemas
 ├── runtime/             Durable execution, leases, config
-├── mcp.py               MCP server (22 tools)
-├── ratelimit.py         Rate limiting & quotas
+├── context.py           Budgeted context assembly (POST /context)
+├── mcp.py               MCP server (23 tools)
 ├── cache_advanced.py    Cache with analytics
 └── dashboard.py         Web UI
 ```
@@ -386,31 +433,20 @@ For scripting and CI, the CLI distinguishes outcomes rather than collapsing them
 
 ## Pricing
 
-### Cloud (managed)
+**Free. All of it. MIT.**
 
-| | Free | Pro | Enterprise |
-|---|:---:|:---:|:---:|
-| **Price** | ₹0/mo | ₹999/mo | Custom |
-| **Credits** | 1,000 | 25,000 | Unlimited |
-| **Rate limit** | 5 RPM | 120 RPM | 1,000 RPM |
-| **Search engines** | 3 | All 9 | All + custom |
-| **Query graph** | — | ✓ | ✓ |
-| **MCP & webhooks** | — | ✓ | ✓ |
+| | Jiro |
+|---|:---:|
+| Price | $0 |
+| Search engines | All 9 |
+| Social platforms | All 12 |
+| Query graph and citations | ✓ |
+| MCP server | ✓ |
+| Requests | Unlimited (your hardware, your rules) |
+| Commercial use | ✓ (MIT) |
+| Cloud account required | No |
 
-[Start free →](https://searchjiro.vercel.app/auth) · [Pricing →](https://searchjiro.vercel.app/pricing)
-
-### Self-hosted (one-time)
-
-| | Free | Pro | Enterprise |
-|---|:---:|:---:|:---:|
-| **Price** | ₹0 | ₹4,999 | ₹14,999 |
-| **RPM** | 100 | 500 | 1,000 |
-| **RPD** | 10K | 100K | 1M |
-| **Query graph** | — | ✓ | ✓ |
-| **Commercial use** | — | ✓ | ✓ |
-| **White label** | — | — | ✓ |
-
-[Install from GitHub →](https://github.com/DevAnimecx/jiro)
+No credits, no tiers, no "contact sales." `pip install jirosearch && jiro serve`.
 
 ---
 
@@ -423,7 +459,7 @@ No. All 9 engines are scraped directly. No Google, Bing or SerpAPI keys required
 The server runs locally, but it reaches out to the engines you query. Point it at an internal
 mirror or disable engines you don't want in the config.
 
-**What makes the 0.4.0 answers checkable?**
+**What makes the answers checkable?**
 Every claim in the evidence packet carries `source_ids` that resolve against `packet.sources[]`.
 A claim whose sources can't be resolved is flagged, not silently dropped.
 
@@ -432,8 +468,8 @@ SerpAPI returns links from one engine. JIRO searches 9, fetches and extracts the
 claims with citations — plus it's self-hosted, so there's no per-query bill.
 
 **Is it really free?**
-The MIT-licensed core is free forever, self-hosted and unlimited. Paid tiers add AI features,
-higher rate limits and commercial licensing.
+Yes. MIT, every feature, no account, no request quota from us. Your only costs are the machine
+you run it on and whatever proxies you choose to add.
 
 **Can I pass research between AI agents?**
 Yes — the `session_handoff` MCP tool packages a run into a brief with evidence ids, open questions
@@ -443,10 +479,10 @@ and remaining budget, ready for the next agent to pick up.
 
 ## Community
 
-- [Website](https://searchjiro.vercel.app) — home
+- [Website](https://github.com/DevAnimecx/jiro) — home
 - [GitHub](https://github.com/DevAnimecx/jiro) — source
-- [Docs](https://searchjiro.vercel.app/docs) — guides
-- [Blog](https://searchjiro.vercel.app/blog) — articles
+- [Docs](https://github.com/DevAnimecx/jiro/blob/main/docs/README.md) — guides
+- [Blog](https://github.com/DevAnimecx/jiro/tree/main/blog) — articles
 - [Discord](https://discord.gg/jiro) — chat
 - [Twitter](https://twitter.com/jirosearch) — updates
 
@@ -460,6 +496,6 @@ MIT — use it freely, commercially or privately.
 
 **Built by [Blackvault Technology](https://github.com/DevAnimecx)**
 
-[Get started free](https://searchjiro.vercel.app/auth) · [Pricing](https://searchjiro.vercel.app/pricing) · [Docs](https://searchjiro.vercel.app/docs)
+[Docs](https://github.com/DevAnimecx/jiro/blob/main/docs/README.md) · [GitHub](https://github.com/DevAnimecx/jiro)
 
 </div>

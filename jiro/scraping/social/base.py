@@ -67,7 +67,6 @@ class SocialPost:
     url: str
     data: Dict[str, Any] = field(default_factory=dict)
     scraped_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
-    credits_charged: int = 2
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary."""
@@ -77,7 +76,6 @@ class SocialPost:
             "url": self.url,
             "data": self.data,
             "scraped_at": self.scraped_at,
-            "credits_charged": self.credits_charged,
         }
 
 
@@ -89,7 +87,6 @@ class SocialProfile:
     url: str
     data: Dict[str, Any] = field(default_factory=dict)
     scraped_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
-    credits_charged: int = 3
 
 
 class SocialScrapeError(Exception):

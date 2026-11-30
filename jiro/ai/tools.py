@@ -218,6 +218,36 @@ def mcp_tools() -> List[Dict[str, Any]]:
                         "Use for general web research, news, images, videos, shopping, or places. "
                         "Example: engine=google, type=web, num=10.",
          "inputSchema": JIRO_SEARCH_SCHEMA},
+        {"name": "get_context",
+         "description": "Search the web and return one ready-to-use context block sized to a token budget, "
+                        "with numbered sources and URLs. Reads the top pages when fetch_pages is true. "
+                        "Use this instead of search + scrape when you want text to paste into a prompt, "
+                        "or when you need to bound how many tokens the web costs. "
+                        "Example: query='EU AI Act obligations for deployers', token_budget=3000, fresh_days=90.",
+         "inputSchema": {"type": "object", "properties": {
+             "query": {"type": "string", "description": "Search query or question",
+                       "minLength": 1, "maxLength": 500},
+             "token_budget": {"type": "integer", "minimum": 200, "maximum": 100000,
+                              "default": 4000,
+                              "description": "Maximum tokens for the assembled context"},
+             "max_sources": {"type": "integer", "minimum": 1, "maximum": 20, "default": 8},
+             "engine": {"type": "string", "default": "auto",
+                        "description": "auto, google, bing, brave, duckduckgo, ..."},
+             "type": {"type": "string",
+                      "enum": ["web", "news", "images", "videos", "shopping", "places"],
+                      "default": "web"},
+             "fetch_pages": {"type": "boolean", "default": True,
+                             "description": "Read result pages; false uses snippets only"},
+             "max_fetch": {"type": "integer", "minimum": 0, "maximum": 10, "default": 5},
+             "fresh_days": {"type": "integer", "minimum": 1, "maximum": 3650,
+                            "description": "Keep only results dated within this window"},
+             "include_domains": {"type": "array", "items": {"type": "string"},
+                                 "description": "Only keep results from these domains"},
+             "exclude_domains": {"type": "array", "items": {"type": "string"},
+                                 "description": "Drop results from these domains"},
+             "start_date": {"type": "string", "description": "YYYY-MM-DD"},
+             "end_date": {"type": "string", "description": "YYYY-MM-DD"},
+         }, "required": ["query"]}},
         {"name": "scrape",
          "description": "Scrape any URL and extract readable content as markdown, text, HTML, or JSON. "
                         "Returns page title, main content, metadata, links, and images. "

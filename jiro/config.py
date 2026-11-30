@@ -100,11 +100,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "keyword_weight": 0.6,
         },
         "depths": {
-            "instant": {"engines": 1, "scrape": False, "rerank": False, "credits": 1},
-            "fast": {"engines": 1, "scrape": False, "rerank": False, "credits": 1},
-            "basic": {"engines": 1, "scrape": "snippet", "rerank": False, "credits": 1},
-            "advanced": {"engines": 3, "scrape": 5, "rerank": True, "credits": 2},
-            "deep": {"engines": 5, "scrape": 10, "rerank": True, "semantic": True, "credits": 5},
+            "instant": {"engines": 1, "scrape": False, "rerank": False},
+            "fast": {"engines": 1, "scrape": False, "rerank": False},
+            "basic": {"engines": 1, "scrape": "snippet", "rerank": False},
+            "advanced": {"engines": 3, "scrape": 5, "rerank": True},
+            "deep": {"engines": 5, "scrape": 10, "rerank": True, "semantic": True},
         },
         "filters": {
             "default_time_range": None,
@@ -245,7 +245,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "max_tokens": 1024,
     },
     "auth": {
-        "enabled": True,            # SECURITY: Enabled by default for safety
+        "enabled": False,           # Loopback dev default; enable + set jwt_secret before exposing
         "jwt_secret": "",           # SECURITY: Must be set when auth enabled
         "jwt_ttl_minutes": 720,
         "rate_limit_rpm": 60,
@@ -295,6 +295,20 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "api_keys": ["key_hash"],
             "usage": ["query"],
             "oidc_identities": ["email"],
+        },
+    },
+    "health": {
+        "canary": {
+            "enabled": True,
+            "interval_seconds": 900,      # probe every engine every 15 minutes
+            "timeout_seconds": 15,
+            "initial_delay_seconds": 60,  # let the server settle before probing
+            "query": "jiro",
+        },
+        "circuit_breaker": {
+            "failure_threshold": 5,       # consecutive failures before tripping
+            "cooldown_seconds": 300,      # demoted for this long, then retried
+            "window": 50,                 # rolling outcomes kept per engine
         },
     },
     "compliance": {

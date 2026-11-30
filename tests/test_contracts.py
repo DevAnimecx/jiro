@@ -110,7 +110,7 @@ class TestOpenAPISchemaContract:
         _collect(app.routes)
 
         expected = [
-            "/search", "/search.json",
+            "/search", "/search.json", "/context",
             "/scrape", "/scrape/batch",
             "/ai/search", "/ai/agent", "/ai/extract",
             "/jobs", "/jobs/{job_id}",

@@ -12,6 +12,8 @@ from rich.table import Table
 from rich.text import Text
 from rich import box
 
+from jiro import __version__
+
 # ``legacy_windows=False`` keeps Rich on its Unicode renderer instead of the
 # Win32 console API, which writes through the ANSI code page (cp1252 in most
 # locales) and cannot represent non-Latin text. Together with the UTF-8 stdio
@@ -53,7 +55,7 @@ def make_logo() -> Panel:
     subtitle = Text()
     subtitle.append("  AI-native web search & scraping", style=f"dim {DIM}")
     subtitle.append("\n  v", style=f"dim {DIM}")
-    subtitle.append("0.4.0", style=f"bold {ORANGE}")
+    subtitle.append(__version__, style=f"bold {ORANGE}")
 
     group = Group(logo, subtitle)
     return Panel(group, border_style=ORANGE, box=box.DOUBLE_EDGE, padding=(0, 1))
@@ -164,74 +166,6 @@ def badge(text: str, color: str = ORANGE) -> Text:
     t = Text()
     t.append(f" {text} ", style=f"bold white on {color}")
     return t
-
-
-# Credit Display
-
-def credits_display(used: int, included: int) -> Panel:
-    remaining = max(0, included - used)
-    pct = int(used / included * 100) if included > 0 else 0
-
-    bar_width = 30
-    filled = int(bar_width * pct / 100)
-    "#" * filled + "-" * (bar_width - filled)
-
-    color = GREEN if pct < 60 else YELLOW if pct < 85 else RED
-
-    lines = Text()
-    lines.append("  > ", style=f"bold {ORANGE}")
-    lines.append(f"{remaining:,}", style=f"bold {color}")
-    lines.append(f" / {included:,} credits remaining", style=f"dim {DIM}")
-    lines.append("\n\n  ")
-
-    bar_text = Text()
-    bar_text.append("[", style=f"dim {DIM}")
-    bar_text.append("#" * filled, style=f"bold {color}")
-    bar_text.append("-" * (bar_width - filled), style=f"dim {DIM}")
-    bar_text.append("]", style=f"dim {DIM}")
-    bar_text.append(f"  {pct}% used", style=f"dim {DIM}")
-    lines.append_text(bar_text)
-
-    return Panel(
-        lines,
-        title=f"[bold {ORANGE}]Credits[/]",
-        border_style=color,
-        box=box.ROUNDED,
-        padding=(0, 1),
-    )
-
-
-# Account Card
-
-def account_card(
-    email: str,
-    name: str,
-    plan: str,
-    credits_used: int,
-    credits_included: int,
-    rate_limit_rpm: int,
-    api_key: str,
-) -> Panel:
-    plan_color = GREEN if plan == "PRO" else CYAN if plan == "ENTERPRISE" else DIM
-
-    rows = []
-    rows.append(("Email", f"[white]{email}[/]"))
-    rows.append(("Name", f"[white]{name}[/]"))
-    rows.append(("Plan", f"[bold {plan_color}]{plan}[/]"))
-    rows.append(("Rate Limit", f"[white]{rate_limit_rpm} RPM[/]"))
-    masked_key = f"***{api_key[-4:]}" if len(api_key) > 4 else api_key
-    rows.append(("API Key", f"[dim]{masked_key}[/]"))
-
-    content = kv_table(rows)
-    credits_panel = credits_display(credits_used, credits_included)
-
-    return Panel(
-        Group(content, credits_panel),
-        title=f"[bold {ORANGE}]Cloud Account[/]",
-        border_style=ORANGE,
-        box=box.DOUBLE_EDGE,
-        padding=(1, 2),
-    )
 
 
 # Search Results
