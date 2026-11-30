@@ -1,9 +1,9 @@
-id: enterprise-launch
-title: "Enterprise Tier Now Available"
-description: "Advanced features for production deployments"
-badge: "ENTERPRISE"
-badgeColor: "purple"
-link: "/pricing"
+id: self-hosted-051
+title: "Jiro 0.5.1 is self-hosted only"
+description: "Every engine, scraper and MCP tool in one MIT-licensed package"
+badge: "RELEASE"
+badgeColor: "orange"
+link: "/docs/getting-started"
 active: true
 priority: 2
 expiresAt: "2027-06-30"

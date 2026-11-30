@@ -1,11 +1,11 @@
 id: official-sdks
 title: "Official SDKs"
-description: "Python, JavaScript/TypeScript, and Go SDKs with full API coverage, type safety, and WebSocket support."
+description: "Python, JavaScript/TypeScript and Go clients with typed request and response models over the same HTTP API."
 icon: "code"
 category: "Developer Experience"
 highlights:
-  - "Python SDK (pip install jiro-sdk)"
-  - "JavaScript/TypeScript SDK (npm install jiro-sdk)"
-  - "Go SDK (go get jiro-sdk-go)"
-  - "Sync & async clients"
+  - "Python (pip install jiro-sdk)"
+  - "JavaScript/TypeScript (npm install jiro-sdk)"
+  - "Go client in the repository"
+  - "Typed models"
 order: 3
