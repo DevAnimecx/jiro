@@ -215,7 +215,19 @@ jiro status && jiro doctor && jiro serve --port 8000
 
 ## MCP integration
 
-Works with any MCP-compatible client — Claude Desktop, Cursor, Windsurf, and others.
+Works with any MCP-compatible client — Claude Desktop, Claude Code, Cursor, OpenCode, Codex, VS Code and more.
+
+```bash
+jiro connect            # detect every installed client
+jiro connect cursor     # or name one
+jiro connect --list     # all 16 supported ids
+```
+
+It writes the client's own config file, backs up what was there, and records the
+change so `jiro mcp setup --uninstall --client <id>` can roll it back.
+
+<details>
+<summary>Manual config, if you prefer</summary>
 
 ```json
 {
@@ -224,6 +236,8 @@ Works with any MCP-compatible client — Claude Desktop, Cursor, Windsurf, and o
   }
 }
 ```
+
+</details>
 
 ### 22 MCP tools
 

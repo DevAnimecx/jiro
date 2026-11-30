@@ -1,7 +1,7 @@
 """Produce ``docs/v0.4.0/benchmarks/setup.json`` for the ``setup-15`` claim.
 
 The claim is "15+ agents, one command". Counting registry entries alone would
-be a claim about a constant in a source file, so each tier-A client is actually
+be a claim about a constant in a source file, so each writable client is actually
 driven through ``mcp_setup.setup_client`` in a temporary HOME and the client's
 config file is read back to confirm Jiro was written into it.
 
@@ -84,7 +84,7 @@ def _contains_jiro(path: Path) -> bool:
 
 def main() -> int:
     clients = mcp_setup.list_supported_clients()
-    tier_a = [c for c in clients if c.get("tier") == "A"]
+    writable = [c for c in clients if c.get("mode") == "config"]
 
     results: List[Dict[str, Any]] = []
     home = Path(tempfile.mkdtemp(prefix="jiro-setup-bench-"))
@@ -92,7 +92,7 @@ def main() -> int:
     original_clients = dict(mcp_setup.CLIENTS)
     try:
         mcp_setup._manifest_path = lambda: home / "setup-manifest.json"
-        for client in tier_a:
+        for client in writable:
             cid = client["id"]
             entry: Dict[str, Any] = {"id": cid, "name": client.get("name")}
             # list_supported_clients() returns only summary metadata, so the
@@ -127,7 +127,7 @@ def main() -> int:
         shutil.rmtree(home, ignore_errors=True)
 
     passing = [r for r in results if r.get("ok") and r.get("verified")]
-    total = len(tier_a)
+    total = len(writable)
 
     artifact = {
         "claim_id": "setup-15",
@@ -139,7 +139,7 @@ def main() -> int:
             "python": platform.python_version(),
         },
         "method": (
-            "Each tier-A client was configured in a temporary HOME via "
+            "Each config-file client was configured in a temporary HOME via "
             "mcp_setup.setup_client(..., force=True) and its written config was "
             "read back to confirm Jiro was added."
         ),
@@ -147,7 +147,7 @@ def main() -> int:
         "raw": results,
         "metrics": {
             "registry_total": len(clients),
-            "tier_a_clients": total,
+            "writable_clients": total,
             "passing": len(passing),
             "failing": [r["id"] for r in results if r not in passing],
             "target": 15,
@@ -158,7 +158,7 @@ def main() -> int:
     out = ROOT / "docs" / "v0.4.0" / "benchmarks"
     out.mkdir(parents=True, exist_ok=True)
     (out / "setup.json").write_text(json.dumps(artifact, indent=2), encoding="utf-8")
-    print(json.dumps({"passing": len(passing), "tier_a": total,
+    print(json.dumps({"passing": len(passing), "writable": total,
                       "failing": artifact["metrics"]["failing"]}, indent=2))
     return 0 if artifact["metrics"]["met"] else 1
 

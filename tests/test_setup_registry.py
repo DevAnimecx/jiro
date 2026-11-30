@@ -25,10 +25,65 @@ def _patch(monkeypatch, tmp_path, client_id="cursor"):
     return manifest
 
 
-def test_registry_has_16_clients_and_15_tier_a():
+def test_registry_has_16_clients():
     clients = mcp_setup.list_supported_clients()
     assert len(clients) == 16
-    assert len([c for c in clients if c["tier"] == "A"]) >= 15
+    assert len([c for c in clients if c["mode"] == "config"]) >= 15
+    assert all("tier" not in c for c in clients)
+
+
+def test_opencode_uses_current_config_shape():
+    """OpenCode moved to mcp.<name>.command[] with type local/remote.
+
+    The old entry wrote mcp.servers.jiro with a string command, which OpenCode
+    ignores: setup reported success and the tool never appeared.
+    """
+    client = mcp_setup.CLIENTS["opencode"]
+    assert client["config_key"] == ("mcp", "jiro")
+    local = client["config"]()
+    assert local["type"] == "local"
+    assert isinstance(local["command"], list)
+    assert local["command"][-1] == "mcp"
+    assert local["enabled"] is True
+
+    remote = client["remote"]("http://box:8000/mcp", {"Authorization": "Bearer k"})
+    assert remote["type"] == "remote"
+    assert remote["url"] == "http://box:8000/mcp"
+    assert remote["headers"]["Authorization"] == "Bearer k"
+
+
+def test_opencode_setup_writes_current_shape(monkeypatch, tmp_path):
+    _patch(monkeypatch, tmp_path)
+    path = tmp_path / "opencode.json"
+    client = dict(mcp_setup.CLIENTS["opencode"])
+    client["detect"] = {"win32": str(path), "darwin": str(path), "linux": str(path)}
+    monkeypatch.setitem(mcp_setup.CLIENTS, "opencode", client)
+
+    assert mcp_setup.setup_client("opencode", force=True)["ok"] is True
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["mcp"]["jiro"]["type"] == "local"
+    assert data["mcp"]["jiro"]["command"][-1] == "mcp"
+
+
+def test_opencode_does_not_shadow_a_jsonc_config(monkeypatch, tmp_path):
+    _patch(monkeypatch, tmp_path)
+    path = tmp_path / "opencode.json"
+    path.with_suffix(".jsonc").write_text("// user config\n{}", encoding="utf-8")
+    client = dict(mcp_setup.CLIENTS["opencode"])
+    client["detect"] = {"win32": str(path), "darwin": str(path), "linux": str(path)}
+    monkeypatch.setitem(mcp_setup.CLIENTS, "opencode", client)
+
+    result = mcp_setup.setup_client("opencode", force=True)
+    assert result["ok"] is False
+    assert "jsonc" in result["error"]
+    assert not path.exists()
+
+
+def test_client_id_aliases_resolve():
+    assert mcp_setup.resolve_client_id("Claude Code") == "claude_code"
+    assert mcp_setup.resolve_client_id("claude-code") == "claude_code"
+    assert mcp_setup.resolve_client_id("claude-desktop") == "claude"
+    assert mcp_setup.resolve_client_id("vs-code") == "vscode"
 
 
 def test_setup_merges_and_preserves_existing_keys(monkeypatch, tmp_path):

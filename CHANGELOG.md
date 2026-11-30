@@ -44,6 +44,11 @@ hosted proxy endpoint.
 - `/health`, `/health/engines`, `/engines` and the MCP `list_engines` tool all
   report the same per-engine health block.
 - `docs/engine-health.md`.
+- **`jiro connect [client]`** — one command configures any of 16 MCP clients,
+  with backup and rollback. `jiro connect` with no argument detects every
+  installed client.
+- `jiro connect --list` and `jiro connect --json`.
+- Client ids accept `claude-code`, `Claude Code`, `vs-code` and similar aliases.
 
 ### Changed
 - `require_feature()` is now an identity dependency. Endpoints no longer check a
@@ -64,6 +69,17 @@ hosted proxy endpoint.
   estimator for the rest of the process. `create_app` went from 138s to 1.8s.
 - `X-Trusted-Proxy: jiro-cloud` could substitute the LLM provider and key on a
   live request. Removed with the rest of the cloud path.
+- **OpenCode was configured with a schema it ignores.** Setup wrote
+  `mcp.servers.jiro` with a string `command`; current OpenCode reads
+  `mcp.jiro` with `type: local` and an argv array. Setup reported success and
+  the tools never appeared. Now writes the current shape, supports remote as
+  `type: remote`, and refuses to create `opencode.json` next to an existing
+  `opencode.jsonc` (which it would shadow).
+- **`jiro mcp setup --auto` required `--client`.** The argument was mandatory,
+  so the documented auto-detect path exited with a usage error.
+- Clients launched with a bare `sys.executable` when `jiro` was not on PATH,
+  which started a Python REPL instead of the server. The fallback is now
+  `python -m jiro mcp`.
 
 ### Breaking
 - `jiro auth` and `jiro license` no longer exist.

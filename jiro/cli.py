@@ -820,8 +820,9 @@ def mcp(
 # --------------------------------------------------------------------------
 @mcp_app.command("setup", help="Auto-configure Jiro MCP for a client IDE/agent.")
 def mcp_setup(
-    client: str = typer.Option(
-        ..., "--client", "-c", help="claude | cursor | opencode | codex | openclaw | hermes | continue | zed"
+    client: Optional[str] = typer.Option(
+        None, "--client", "-c",
+        help="Client id (see: jiro connect --list); omit to auto-detect",
     ),
     auto: bool = typer.Option(False, "--auto", help="Detect and configure all found clients"),
     force: bool = typer.Option(False, "--force", "-f", help="Overwrite existing config"),
@@ -834,8 +835,8 @@ def mcp_setup(
 ) -> None:
     from jiro.mcp_setup import run_auto_setup, run_setup, list_supported_clients
     from jiro.cli_ui import error
-    if auto:
-        raise typer.Exit(run_auto_setup())
+    if auto or not client:
+        raise typer.Exit(run_auto_setup(server_url=server, api_key=api_key))
     valid = [c["id"] for c in list_supported_clients()]
     if client not in valid:
         console.print(error(f"Unknown client: {client}"))
@@ -848,6 +849,44 @@ def mcp_setup(
 def mcp_status() -> None:
     from jiro.mcp_setup import _print_status
     raise typer.Exit(_print_status())
+
+
+@app.command("connect", help="Connect Jiro to an AI agent in one command.")
+def connect(
+    client: Optional[str] = typer.Argument(
+        None, help="claude | cursor | opencode | codex | vscode | ... (omit to auto-detect)"
+    ),
+    server: Optional[str] = typer.Option(
+        None, "--server", "-s", help="Point the client at a remote Jiro, e.g. http://box:8000"
+    ),
+    api_key: Optional[str] = typer.Option(
+        None, "--api-key", help="Bearer key for a remote server with auth enabled"
+    ),
+    force: bool = typer.Option(False, "--force", "-f", help="Overwrite an existing entry"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would change"),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Print JSON"),
+    list_clients: bool = typer.Option(False, "--list", help="List supported clients"),
+) -> None:
+    """Configure a client's MCP config so it can use Jiro.
+
+    Writes the client's own config file, backs up what was there, and records
+    the change so ``jiro mcp setup --uninstall`` can roll it back. No JSON
+    editing, no account, no hosted endpoint.
+    """
+    from jiro.mcp_setup import list_supported_clients, run_connect
+
+    if list_clients:
+        for item in list_supported_clients():
+            console.print(f"  [bold]{item['id']:<12}[/] {item['name']} ({item['mode']})")
+        return
+    raise typer.Exit(run_connect(
+        client,
+        server_url=server,
+        api_key=api_key,
+        force=force,
+        dry_run=dry_run,
+        json_output=json_output,
+    ))
 
 
 # --------------------------------------------------------------------------

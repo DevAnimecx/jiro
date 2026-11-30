@@ -32,9 +32,44 @@ Protocol versions negotiated: `2025-03-26`, `2024-11-05`.
 The server provides argument completion for engine names, search types, time
 ranges and scrape formats.
 
-## Claude Desktop
+## Setup
 
-Edit `claude_desktop_config.json`:
+```bash
+jiro connect            # detect installed clients and configure them
+jiro connect cursor     # or name one
+jiro connect --list     # 16 supported ids
+jiro connect codex --server http://box:8000 --api-key $JIRO_KEY
+```
+
+The command writes the client's own config file, backs up the previous one, and
+records the change for rollback. To undo: `jiro mcp setup --uninstall --client cursor`.
+
+## Tools
+
+22 tools. The core ones:
+
+| Tool | Description |
+|------|-------------|
+| `search` | Web search across 9 engines, 6 search types (web/images/news/videos/shopping/places) |
+| `scrape` | URL → markdown / text / html / json |
+| `ai_search` | Agentic research with citations (plan → search → read → synthesize) |
+| `search_graph` | Execute a query graph, return the evidence packet |
+| `social_scrape` | One of 12 social platforms, normalized output |
+| `list_engines` | Engines with their observed success rate |
+
+## Prompts
+
+- `search_and_summarize` — search the web and produce a cited summary.
+- `compare_engines` — compare results across google/bing/brave.
+
+## Autocompletion
+
+The server provides argument completion for engine names, search types, time
+ranges and scrape formats.
+
+## Claude Desktop (manual)
+
+`jiro connect claude` writes this for you. If you prefer to edit it yourself:
 
 ```json
 {
@@ -50,9 +85,9 @@ Edit `claude_desktop_config.json`:
 
 ## Cursor / Continue.dev / Zed / Cline
 
-Point the MCP client at `jiro mcp` as the server command. For remote access use
-`jiro mcp --transport http` and connect to `http://host:8000/mcp` with your
-`X-API-Key` or `Authorization: Bearer <jwt>`.
+Run `jiro connect <id>`; it knows each client's config path and schema. For
+remote access use `jiro mcp --transport http` and connect to
+`http://host:8000/mcp` with your `X-API-Key` or `Authorization: Bearer <jwt>`.
 
 ## Auth
 
