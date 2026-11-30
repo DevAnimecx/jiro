@@ -63,4 +63,4 @@ page.
   access from datacenter IPs.
 - Use `jiro mcp --transport http` behind a reverse proxy for team-wide agents.
 
-→ Reference: [MCP Integration](mcp.md)
+→ Reference: [MCP Integration](../mcp.md)
