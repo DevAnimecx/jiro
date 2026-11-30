@@ -229,7 +229,7 @@ class TestHealthChecks:
             resp = await client.get(f"{base_url}/health")
             assert resp.status_code == 200
             data = resp.json()
-            assert data["status"] == "healthy"
+            assert data["status"] == "ok"
             assert "version" in data
             assert "uptime_seconds" in data
             assert "cache" in data

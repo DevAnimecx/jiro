@@ -179,6 +179,15 @@ def create_app(settings: Optional[Settings] = None,
         cleanup_task = asyncio.create_task(
             mcp_session_cleanup_loop(app.state.mcp_sessions))
 
+        # --- engine canary ---------------------------------------------------
+        # A real query per engine on an interval. This is what turns "the
+        # server is up" into "Google has been serving CAPTCHAs for 20 minutes".
+        from jiro.scraping.canary import EngineCanary
+
+        canary = EngineCanary(orchestrator, settings)
+        canary.start()
+        app.state.canary = canary
+
         log.info("jiro ready", extra={
             "host": settings.host, "port": settings.port,
             "engines": settings.engines, "cache": settings.cache_type,
@@ -203,6 +212,7 @@ def create_app(settings: Optional[Settings] = None,
                 await memory_service.outbox.stop()
             cleanup_task.cancel()
             await mcp_server.stop()
+            await canary.stop()
             await scraper_client.close()
             await db.close()
 

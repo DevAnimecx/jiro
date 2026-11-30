@@ -13,18 +13,17 @@ and no license server. Every feature listed here ships in the same package that
 | Scraping | HTTP first, structured extraction, caching |
 | Agent surface | MCP server, 16 client setup targets, REST API |
 | Research | Query graph, evidence packets, durable task runtime |
-| Ops | Health, metrics, audit log, compliance controls |
+| Ops | Health, metrics, audit log, compliance controls, per-engine breaker and canary |
 
 ## Next
 
-- **v0.5.x — finish line.** Cloud code deleted, startup no longer blocks on a
-  tokenizer download, licensing and tier gates removed, honest docs.
-- **v0.6 — engine reliability.** A scheduled canary across every engine, an
-  auto-disable path for engines that start failing, and a `/health` that
-  reports per-engine success rates rather than a binary up/down.
-- **v0.7 — context endpoint.** Token budgets, freshness windows and
+- **v0.5.x — finish line.** Cloud code deleted, licensing and tier gates
+  removed, honest docs. Engine reliability ships here: a scheduled canary,
+  a breaker that demotes a failing engine instead of failing the request, and
+  `/health` reporting per-engine success rates.
+- **v0.6 — context endpoint.** Token budgets, freshness windows and
   include/exclude filters in one call, so agents can ask for "the web, shaped".
-- **v0.8 — one-command agent connect.** `jiro mcp setup` already detects 16
+- **v0.7 — one-command agent connect.** `jiro mcp setup` already detects 16
   clients; the goal is a single command with no JSON editing.
 - **Later** — optional Camoufox stealth mode, a public benchmark page with
   committed artifacts, and a plugin registry for engines.

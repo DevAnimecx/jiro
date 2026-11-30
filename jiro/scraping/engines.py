@@ -19,6 +19,7 @@ from jiro.log import get_logger
 from jiro.errors import EngineBlockedError, EngineError
 from jiro.models import SearchRequest, SearchResponse
 from jiro.scraping.client import ScrapingClient
+from jiro.scraping.health import default_health
 from jiro.scraping.latency import default_recorder
 from jiro.robots import RobotsManager
 
@@ -277,6 +278,9 @@ class SearchOrchestrator:
         # Rolling observations of how long each engine actually takes, so the
         # graph planner can budget from measurement rather than a constant.
         self.latency = default_recorder()
+        # Success/failure window per engine, shared with the canary. Drives
+        # fallback ordering and the per-engine numbers on /health.
+        self.health = default_health()
         # Settled engine-race tasks, so a shutdown can cancel them.
         self._race_tasks: Set[asyncio.Task] = set()
         
@@ -329,8 +333,17 @@ class SearchOrchestrator:
         configured = set(self.settings.engines)
         order = [e for e in order if e in configured or e == requested]
         if self.settings.engines:
-            return order or [self.settings.engines[0]]
-        return order or ["google"]
+            order = order or [self.settings.engines[0]]
+        else:
+            order = order or ["google"]
+
+        # A tripped breaker never removes an engine, it only moves it to the
+        # back: if everything is blocked the request must still be attempted.
+        # An explicitly requested engine keeps its place at the head, because
+        # the caller asked for that engine by name.
+        if requested != "auto" and order and order[0] == requested:
+            return [requested] + self.health.order(order[1:])
+        return self.health.order(order)
 
     async def search(self, req: SearchRequest, *, fresh: bool = False) -> SearchResponse:
         """Search with engine fallback. Returns the first successful engine's result."""
@@ -435,12 +448,18 @@ class SearchOrchestrator:
                 # Check result relevance — if results are clearly irrelevant
                 # (e.g. bot detection returned wrong content), try next engine.
                 if not self._is_relevant(req.q, result) and len(engines) > 1:
+                    self.health.record(
+                        engine_name, False,
+                        error="results not relevant to query",
+                        error_code="irrelevant_results")
                     errors.append({"engine": engine_name,
                                    "error": "results not relevant to query (possible bot detection)",
                                    "error_code": "irrelevant_results"})
                     # Brief pause before trying next engine to avoid rate-limit patterns.
                     await asyncio.sleep(random.uniform(0.3, 0.8))
                     continue
+
+                self.health.record(engine_name, True)
 
                 if engine_name != engines[0]:
                     result.search_metadata["fallback_engine"] = engine_name
@@ -461,12 +480,24 @@ class SearchOrchestrator:
                     await self.semantic.store(req.q, cache_key)
                 return result
             except EngineBlockedError as exc:
+                self.health.record(engine_name, False, error=exc.message,
+                                   error_code=exc.code)
                 errors.append({"engine": engine_name, "error": exc.message,
                                "error_code": exc.code})
                 continue
             except EngineError as exc:
+                self.health.record(engine_name, False, error=exc.message,
+                                   error_code=exc.code)
                 errors.append({"engine": engine_name, "error": exc.message,
                                "error_code": exc.code})
+                continue
+            except Exception as exc:
+                # A parser bug in one engine must not 500 the whole request
+                # when the rest of the chain is healthy.
+                self.health.record(engine_name, False, error=str(exc),
+                                   error_code=type(exc).__name__)
+                errors.append({"engine": engine_name, "error": str(exc),
+                               "error_code": type(exc).__name__})
                 continue
 
         raise EngineError(
@@ -573,6 +604,10 @@ class SearchOrchestrator:
             result.search_metadata["total_time_taken"] = round(elapsed, 3)
 
             if not self._is_relevant(req.q, result):
+                self.health.record(
+                    engine_name, False,
+                    error="results not relevant to query",
+                    error_code="irrelevant_results")
                 return {
                     "error": {
                         "engine": engine_name,
@@ -580,14 +615,21 @@ class SearchOrchestrator:
                         "error_code": "irrelevant_results",
                     }
                 }
+            self.health.record(engine_name, True)
             return {"engine": engine_name, "engine_cls": engine_cls, "result": result}
         except EngineBlockedError as exc:
+            self.health.record(engine_name, False, error=exc.message,
+                               error_code=exc.code)
             return {"error": {"engine": engine_name, "error": exc.message,
                               "error_code": exc.code}}
         except EngineError as exc:
+            self.health.record(engine_name, False, error=exc.message,
+                               error_code=exc.code)
             return {"error": {"engine": engine_name, "error": exc.message,
                               "error_code": exc.code}}
         except Exception as exc:
+            self.health.record(engine_name, False, error=str(exc),
+                               error_code=type(exc).__name__)
             return {"error": {"engine": engine_name, "error": str(exc),
                               "error_code": type(exc).__name__}}
 
@@ -720,6 +762,7 @@ class SearchOrchestrator:
         info = self.registry.info()
         for item in info:
             item["default"] = item["name"] == self.settings.default_engine
+            item["health"] = self.health.state(item["name"])
         return info
 
     async def probe_engine(self, name: str, *, timeout: float = 15.0,
@@ -737,6 +780,7 @@ class SearchOrchestrator:
             req = SearchRequest(q=query, engine=name, num=1, type="web")
             result = await asyncio.wait_for(engine.search(req), timeout=timeout)
             elapsed = round((time.perf_counter() - started) * 1000, 1)
+            self.health.record(name, True)
             return {
                 "ok": True,
                 "reachable": True,
@@ -744,6 +788,8 @@ class SearchOrchestrator:
                 "latency_ms": elapsed,
             }
         except asyncio.TimeoutError:
+            self.health.record(name, False, error=f"probe timed out after {timeout}s",
+                               error_code="engine_timeout")
             return {
                 "ok": False,
                 "reachable": False,
@@ -752,6 +798,7 @@ class SearchOrchestrator:
                 "latency_ms": round((time.perf_counter() - started) * 1000, 1),
             }
         except EngineBlockedError as exc:
+            self.health.record(name, False, error=exc.message, error_code=exc.code)
             return {
                 "ok": False,
                 "reachable": False,
@@ -760,6 +807,7 @@ class SearchOrchestrator:
                 "latency_ms": round((time.perf_counter() - started) * 1000, 1),
             }
         except EngineError as exc:
+            self.health.record(name, False, error=exc.message, error_code=exc.code)
             return {
                 "ok": False,
                 "reachable": False,
@@ -768,6 +816,8 @@ class SearchOrchestrator:
                 "latency_ms": round((time.perf_counter() - started) * 1000, 1),
             }
         except Exception as exc:
+            self.health.record(name, False, error=str(exc),
+                               error_code=type(exc).__name__)
             return {
                 "ok": False,
                 "reachable": False,

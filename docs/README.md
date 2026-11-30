@@ -10,6 +10,7 @@ and a built-in legal compliance layer.
 | Guide | What it covers |
 |-------|----------------|
 | [MCP Integration](mcp.md) | Connect Jiro to Claude Desktop, Cursor, Continue.dev, Zed, Cline |
+| [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker, and the canary |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |
 | [Roadmap](ROADMAP.md) | What ships next, and what is deliberately not planned |
 | [v0.4.0 Master Plan](v0.4.0/MASTER_PLAN.md) | Information layer: query graph, parameter layer, 15+ agent fabric |
@@ -36,7 +37,7 @@ AI agents. It is **MIT-licensed** and designed to be self-hosted.
 ## Next steps
 
 ```bash
-pip install jiro-search
+pip install jirosearch
 jiro serve
 ```
 

@@ -297,6 +297,20 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "oidc_identities": ["email"],
         },
     },
+    "health": {
+        "canary": {
+            "enabled": True,
+            "interval_seconds": 900,      # probe every engine every 15 minutes
+            "timeout_seconds": 15,
+            "initial_delay_seconds": 60,  # let the server settle before probing
+            "query": "jiro",
+        },
+        "circuit_breaker": {
+            "failure_threshold": 5,       # consecutive failures before tripping
+            "cooldown_seconds": 300,      # demoted for this long, then retried
+            "window": 50,                 # rolling outcomes kept per engine
+        },
+    },
     "compliance": {
         "dsar_enabled": True,         # GDPR data subject access requests
         "retention_days": 365,        # Data retention period

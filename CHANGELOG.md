@@ -21,6 +21,29 @@ hosted proxy endpoint.
 - **Hosted infrastructure**: PostgreSQL tenancy layer, tenant manager, cloud
   webhook/batch manager and the `jiro://plans` MCP resource.
 - **Paid-tier copy** across the README, OpenAPI description and roadmap.
+- **Duplicate `/health` route.** `system.py` and `ops.py` both registered
+  `/health`; the first won, so the richer handler was dead code. There is now
+  one document, and it reports the database, cache, engines and canary.
+- **`/health/engines` reachability probe.** It issued a bare GET per engine and
+  counted HTTP 200 as healthy — which is exactly what a CAPTCHA wall returns.
+  It now reports observed outcomes, with `?probe=true` for a real search probe.
+
+### Added
+- **Per-engine success tracking** (`jiro/scraping/health.py`). Every search
+  attempt, race racer and probe records an outcome in a rolling 50-sample
+  window: success rate, consecutive failures, last error, cooldown.
+- **Fallback breaker.** Five consecutive failures demote an engine to the back
+  of the fallback order for 300s. It is never removed: if every engine is
+  tripped they are all still attempted, and an explicitly requested engine
+  keeps its place at the head. One success closes the breaker immediately.
+- **Engine canary** (`jiro/scraping/canary.py`). One real query per configured
+  engine every 15 minutes, in-process, started and stopped with the server. It
+  logs breaker transitions, so a break at 03:00 is visible at 03:15 instead of
+  when the first user hits it. Configurable under `health.canary`, disable with
+  `JIRO_HEALTH__CANARY__ENABLED=false`.
+- `/health`, `/health/engines`, `/engines` and the MCP `list_engines` tool all
+  report the same per-engine health block.
+- `docs/engine-health.md`.
 
 ### Changed
 - `require_feature()` is now an identity dependency. Endpoints no longer check a

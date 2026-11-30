@@ -22,10 +22,31 @@ def test_health(client):
     assert r.json()["status"] == "ok"
 
 
+def test_health_reports_per_engine_observations(client):
+    """ /health must say which engines are actually working, not just that the
+    process is alive. The breaker state is what an operator acts on.
+    """
+    r = client.get("/health")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body["engines"]) >= {"google", "bing"}
+    sample = body["engines"]["google"]
+    assert sample["state"] in ("unknown", "closed", "open")
+    assert "success_rate" in sample
+    assert body["canary"]["enabled"] is True
+
+
+def test_index_advertises_no_tiers(client):
+    body = client.get("/").json()
+    assert "tiers" not in body
+    assert body["license"] == "MIT"
+
+
 def test_engines(client):
     r = client.get("/engines")
     names = [e["name"] for e in r.json()["engines"]]
     assert "google" in names and "bing" in names
+    assert all("health" in e for e in r.json()["engines"])
 
 
 @network
