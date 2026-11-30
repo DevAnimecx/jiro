@@ -15,11 +15,11 @@ platform**.
 | Legal compliance layer | ✅ | Partial |
 | Self-hosted / air-gapped | ✅ | ❌ (cloud only) |
 | Open source | ✅ MIT | ❌ |
-| Starting price | **$0** | $500+/mo |
+| Starting price | **$0, MIT** | Usage-based |
 
 ## Pricing
 
-- **Bright Data**: ~$500+/month for proxy traffic; $3,000+/mo at scale.
+- **Bright Data**: usage-based; check their current plans before budgeting.
 - **Jiro**: free (MIT). Bring your own Bright Data / Oxylabs / ScraperAPI /
   ZenRows / Smartproxy credentials via `scraping.proxy.provider`.
 
