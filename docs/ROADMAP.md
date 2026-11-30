@@ -4,27 +4,40 @@ Jiro is MIT and self-hosted only. There is no cloud edition, no credit system
 and no license server. Every feature listed here ships in the same package that
 `pip install jirosearch` gives you.
 
-## Where the project is
+## Where the project is (0.5.1)
 
 | Area | Status |
 |------|--------|
 | Search | 9 built-in engines, fallback and substitution reporting |
 | Social | 12 platforms, normalized output |
 | Scraping | HTTP first, structured extraction, caching |
-| Agent surface | MCP server, 16 client setup targets, REST API |
+| Agent surface | 23 MCP tools, 16 client setup targets, 81 HTTP routes |
 | Research | Query graph, evidence packets, durable task runtime |
-| Ops | Health, metrics, audit log, compliance controls, per-engine breaker and canary |
+| Context | `POST /context` with token budgets, freshness and domain filters |
+| Ops | Per-engine health, demoting breaker, scheduled canary, audit log |
+| Measurement | `examples/aeo_visibility.py` for AEO/GEO share-of-voice sweeps |
+
+## Shipped in 0.5.x
+
+- Removed the cloud, billing, licensing and tenant surface.
+- Added per-engine success rates on `/health` and `/health/engines`.
+- Added `jiro connect` for 16 MCP clients, with backup and rollback.
+- Added `POST /context` and the `get_context` MCP tool.
+- Fixed `/search` filters, cache identity and the parallel merge bug.
+- Made fresh installs start (auth off on loopback) and added admin bootstrap.
+- Added a multi-arch container build, CI matrix, CodeQL and Scorecard.
 
 ## Next
 
-- **v0.5.x — finish line.** Cloud code deleted, licensing and tier gates
-  removed, honest docs. Three capabilities ship here: engine reliability (a
-  scheduled canary, a breaker that demotes instead of failing the request, and
-  per-engine success rates on `/health`), one-command client setup
-  (`jiro connect`), and `POST /context` (token budgets, freshness windows and
-  domain filters in one call).
-- **Next** — optional Camoufox stealth mode, a public benchmark page with
-  committed artifacts, and a plugin registry for engines.
+- **0.6: visibility toolkit.** Turn the AEO/GEO example into a first-class
+  workflow: saved query sets, scheduled sweeps, citation diffs between runs,
+  CSV/JSON export, and an MCP tool that returns a visibility report.
+- **0.6: benchmark page.** Commit reproducible benchmarks with artifacts:
+  latency, cache hit rate, engine success rate and memory footprint.
+- **Later: optional Camoufox stealth mode** for teams that need a real browser
+  and accept the weight.
+- **Later: plugin registry.** A signed index of community engines and scrapers,
+  installed with `jiro plugins install`.
 
 ## Not planned
 
