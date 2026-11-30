@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/DevAnimecx/jiro/discussions
+    about: Ask usage questions, share a workflow, or propose a direction.
+  - name: Security report
+    url: https://github.com/DevAnimecx/jiro/security/advisories/new
+    about: Report a vulnerability privately. Do not open a public issue.
+  - name: Documentation
+    url: https://github.com/DevAnimecx/jiro/blob/main/docs/README.md
+    about: Install, API, MCP and deployment guides.

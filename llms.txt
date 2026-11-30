@@ -1,0 +1,44 @@
+# Jiro
+
+> Jiro is a self-hosted, MIT-licensed search API for AI agents. It searches 9 engines and 12 social platforms, reads pages, and returns structured results or cited evidence packets. There is no hosted endpoint, no credit system and no account.
+
+## Canonical links
+
+- Repository: https://github.com/DevAnimecx/jiro
+- Documentation: https://github.com/DevAnimecx/jiro/blob/main/docs/README.md
+- MCP guide: https://github.com/DevAnimecx/jiro/blob/main/docs/mcp.md
+- AEO/GEO guide: https://github.com/DevAnimecx/jiro/blob/main/docs/answer-engine-visibility.md
+- Changelog: https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md
+- PyPI: https://pypi.org/project/jirosearch/
+- Container: https://github.com/DevAnimecx/jiro/pkgs/container/jiro
+- Issues: https://github.com/DevAnimecx/jiro/issues
+- Discussions: https://github.com/DevAnimecx/jiro/discussions
+
+## What it does
+
+- Searches Google, Bing, Brave, DuckDuckGo, Yandex, Baidu, YouTube, Amazon and eBay.
+- Scrapes Reddit, X/Twitter, YouTube, LinkedIn, TikTok, Instagram, Facebook, Threads, Hacker News, Bluesky, Telegram and Pinterest.
+- Returns structured SERPs, markdown page text, budgeted cited context (`POST /context`) and query-graph evidence packets (`/v1/graph/*`).
+- Exposes 23 MCP tools and configures 16 MCP clients with `jiro connect`.
+- Runs as a Python package, Docker container or Helm chart.
+
+## Install
+
+```bash
+pip install jirosearch
+jiro serve
+```
+
+## Facts
+
+- Version: 0.5.1
+- License: MIT
+- Python: 3.11+
+- Price: $0. No tiers, credits, accounts or hosted service.
+- Default bind: 127.0.0.1 with auth off. Enable auth and set a 32+ byte JWT secret before exposing it.
+- Search API: `POST /search` (also `GET /search`), `POST /context`, `POST /scrape`, `/v1/graph/*`, `/tasks`, `/social/*`.
+- SDKs: Python (`jiro-sdk`), JavaScript (`jiro-sdk`), Go.
+
+## Scope note
+
+Jiro measures the open web sources that answer engines draw from. It does not call private ChatGPT, Perplexity or Google AI Overviews APIs and does not claim to measure those private answers.

@@ -1,0 +1,185 @@
+# Jiro - full reference for language models
+
+Jiro is a self-hosted, MIT-licensed search API and scraping platform for AI
+agents. It aggregates search engines and social platforms behind one HTTP API,
+and adds a query graph that returns claims with resolvable source ids.
+
+This file is a factual snapshot. The repository and its docs are canonical.
+
+## Identity
+
+- Name: Jiro
+- Tagline: Agentic Search AI
+- Maintainer: Blackvault Technology
+- Repository: https://github.com/DevAnimecx/jiro
+- License: MIT
+- Version: 0.5.1
+- Python: 3.11+
+- Hosted service: none
+- Pricing: $0. No tiers, credits, accounts or license server.
+
+## Install and run
+
+```bash
+pip install jirosearch
+jiro serve
+```
+
+The server binds to 127.0.0.1 by default. Authentication is off on loopback.
+To expose it on a network, set `JIRO_AUTH__ENABLED=true` and a >=32-byte
+`JIRO_AUTH__JWT_SECRET`. On a fresh database, set `JIRO_ADMIN_KEY` once to seed
+the first admin key:
+
+```bash
+export JIRO_ADMIN_KEY="jsk_$(openssl rand -hex 32)"
+jiro keys create --name ci
+```
+
+## Capabilities
+
+- 9 search engines: Google, Bing, Brave, DuckDuckGo, Yandex, Baidu, YouTube,
+  Amazon, eBay.
+- 12 social platforms: Reddit, X/Twitter, YouTube, LinkedIn, TikTok, Instagram,
+  Facebook, Threads, Hacker News, Bluesky, Telegram, Pinterest.
+- 23 MCP tools for Claude Desktop, Claude Code, Cursor, OpenCode, Codex, VS Code,
+  Zed, Cline and other MCP clients.
+- 16 MCP client configurations via `jiro connect`.
+- 81 HTTP routes.
+- Python, JavaScript/TypeScript and Go SDKs.
+- Docker image at ghcr.io/devanimecx/jiro and a Helm chart in the repository.
+
+## Primary endpoints
+
+- `GET /health` and `GET /health/engines`: liveness and per-engine health.
+- `GET /engines`: engine registry and breaker state.
+- `POST /search` and `GET /search`: structured search results.
+- `POST /context`: search, optionally fetch pages, return a cited block that fits
+  a token budget.
+- `POST /scrape`: fetch a URL as markdown, text, HTML or schema-guided JSON.
+- `POST /v1/graph/plan`: validate a query graph without network calls.
+- `POST /v1/graph/search`: execute a query graph and return an evidence packet.
+- `POST /tasks`: submit a durable background task.
+- `GET /tasks/{id}` and `POST /tasks/{id}/cancel`: inspect and cancel tasks.
+- `/social/*`: search and scrape supported social platforms.
+- `/mcp`: MCP-compatible endpoint where enabled.
+
+## Search request
+
+```json
+{
+  "q": "latest AI research",
+  "engine": "google",
+  "num": 10,
+  "type": "web",
+  "location": "us",
+  "language": "en"
+}
+```
+
+The response contains `search_metadata`, `search_information`, `organic_results`
+(with `title`, `link`, `snippet`, `date`, `source`), `related_questions`,
+`related_searches` and `pagination`.
+
+## Shaped context
+
+```bash
+curl -X POST http://localhost:8000/context \
+  -H "Content-Type: application/json" \
+  -d '{"query": "EU AI Act obligations for deployers",
+       "token_budget": 2500, "fresh_days": 90,
+       "include_domains": ["europa.eu"]}'
+```
+
+Returns `context` (a formatted block with numbered sources), `sources`, `budget`
+and `warnings`. `fetch_pages: false` uses snippets only.
+
+## Query graph
+
+```bash
+curl -X POST http://localhost:8000/v1/graph/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "compare vector databases", "fetch_top": 3, "max_tokens": 2000}'
+```
+
+The response includes `packet.claims[]`, `packet.sources[]`,
+`packet.contradictions[]`, `budget`, `engine_attribution` and `gaps[]`. Every
+claim carries `source_ids` that resolve against `packet.sources[]`.
+
+## MCP
+
+```bash
+jiro connect            # detect installed clients
+jiro connect cursor     # configure one of 16 clients
+jiro setup --uninstall --client cursor
+```
+
+Manual configuration:
+
+```json
+{
+  "mcpServers": {
+    "jiro": { "command": "jiro", "args": ["mcp"] }
+  }
+}
+```
+
+The 23 tools are: search, get_context, scrape, smart_classify, compare_engines,
+list_engines, list_social_platforms, monitor_status, health_check, cache_stats,
+task_submit, task_status, task_cancel, plan_search, ai_search, search_hybrid,
+search_structured, social_scrape, social_search, social_batch, smart_search,
+search_graph, session_handoff.
+
+## AEO, GEO and AIO
+
+Jiro can measure open-web visibility for a brand or domain: run a query set
+across engines, count mentions in titles and snippets, count owned-domain
+results, and capture the URLs that win. The repository includes
+`examples/aeo_visibility.py` and `docs/answer-engine-visibility.md`.
+
+Scope limit: Jiro measures the open web inputs that answer engines use. It does
+not access private ChatGPT, Perplexity or Google AI Overviews answers.
+
+## Architecture
+
+- `jiro/server/`: FastAPI application, routers, middleware.
+- `jiro/graph/`: query planner, DAG executor, operators, evidence packets.
+- `jiro/search/`: hybrid ranking, query expansion, reranking.
+- `jiro/scraping/`: engines, stealth HTTP client, social scrapers.
+- `jiro/runtime/`: durable task execution, leases, recovery.
+- `jiro/context.py`: budgeted context assembly.
+- `jiro/mcp.py`: MCP server and tool schemas.
+
+## Comparisons
+
+- SerpAPI: hosted, proprietary, Google-centric. Jiro is self-hosted, MIT, and
+  searches 9 engines plus 12 social platforms.
+- Tavily: hosted search for AI, proprietary. Jiro is self-hosted and returns
+  claim-level evidence plus social data.
+- ScraperAPI: hosted proxy/scraping. Jiro includes search plus scraping and runs
+  on your infrastructure.
+
+## FAQ
+
+**Is Jiro free?** Yes. MIT, every feature, no hosted quota.
+
+**Do I need search engine API keys?** No. Jiro scrapes the engines directly.
+
+**Does it work offline?** The server runs locally, but queries still reach the
+engines you select. Internal mirrors can be configured as engines.
+
+**Does it bypass CAPTCHAs?** It uses browser-like TLS and headers to reduce
+friction, but it does not solve JavaScript challenges. Google may challenge
+datacenter IPs; add a residential proxy for reliability.
+
+**Can I use it commercially?** Yes, MIT.
+
+## Canonical links
+
+- Repository: https://github.com/DevAnimecx/jiro
+- Docs: https://github.com/DevAnimecx/jiro/blob/main/docs/README.md
+- MCP: https://github.com/DevAnimecx/jiro/blob/main/docs/mcp.md
+- AEO/GEO: https://github.com/DevAnimecx/jiro/blob/main/docs/answer-engine-visibility.md
+- Changelog: https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md
+- PyPI: https://pypi.org/project/jirosearch/
+- Issues: https://github.com/DevAnimecx/jiro/issues
+- Discussions: https://github.com/DevAnimecx/jiro/discussions
