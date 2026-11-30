@@ -24,7 +24,6 @@ def test_normalize_post_converts_object():
     assert out["platform"] == "reddit"
     assert out["type"] == "post"
     assert out["url"] == "https://reddit.com/1"
-    assert out["credits_charged"] == 2
     assert "scraped_at" in out
 
 
@@ -45,7 +44,6 @@ def test_normalize_profile_converts_object_without_type_attr():
     assert out["platform"] == "twitter"
     assert out["type"] == "profile"
     assert out["url"] == "https://x.com/jack"
-    assert out["credits_charged"] == 3
     assert "scraped_at" in out
 
 

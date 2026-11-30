@@ -5,6 +5,49 @@ All notable changes to Jiro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-11-30
+
+Self-hosted only. The cloud product is gone, and so is every code path that
+existed to support it: accounts, credits, plan tiers, license tokens and the
+hosted proxy endpoint.
+
+### Removed
+- **Cloud surface**: `jiro auth login|logout|whoami|status`, device-code flow,
+  cloud credential storage, `--cloud` flags on `search` and `scrape`, and the
+  `/api/proxy` remote execution path.
+- **Billing surface**: `jiro license activate|info|deactivate|validate`, plan
+  tiers, per-tier feature gates, `PLAN_LIMITS`, the `/enterprise/*` router and
+  `credits_charged` fields on social and smart-search responses.
+- **Hosted infrastructure**: PostgreSQL tenancy layer, tenant manager, cloud
+  webhook/batch manager and the `jiro://plans` MCP resource.
+- **Paid-tier copy** across the README, OpenAPI description and roadmap.
+
+### Changed
+- `require_feature()` is now an identity dependency. Endpoints no longer check a
+  license tier; routers keep the call shape so authorization rules still have a
+  single home.
+- LLM configuration can no longer be overridden by `X-Trusted-Proxy` /
+  `X-LLM-*` headers. One process, one operator configuration.
+- `jiro mcp setup --remote` is replaced by `--server URL [--api-key KEY]`, which
+  points a client at any Jiro instance you run. There is no vendor endpoint.
+- Version bumped to 0.5.0 across the Python package, npm CLI and Python SDK.
+
+### Fixed
+- **Startup blocked on a network download.** `jiro/parametric/compress.py`
+  called `tiktoken.get_encoding()` at import time, which fetches a BPE file.
+  On a slow or filtered connection this added ~138s to every CLI command that
+  built the app (`jiro usage`, `jiro search`, `jiro scrape`, tests). The
+  tokenizer now loads lazily with a 2s budget and falls back to a chars/4
+  estimator for the rest of the process. `create_app` went from 138s to 1.8s.
+- `X-Trusted-Proxy: jiro-cloud` could substitute the LLM provider and key on a
+  live request. Removed with the rest of the cloud path.
+
+### Breaking
+- `jiro auth` and `jiro license` no longer exist.
+- `/v1/pro/*` and `/enterprise/*` are not mounted.
+- Social and smart responses no longer include `credits_charged`.
+- `POST /mcp` remote setup uses `--server`, not cloud credentials.
+
 ## [0.4.0] - 2026-10-22
 
 Query graph, evidence packets, and a durable runtime, plus the performance work

@@ -100,11 +100,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "keyword_weight": 0.6,
         },
         "depths": {
-            "instant": {"engines": 1, "scrape": False, "rerank": False, "credits": 1},
-            "fast": {"engines": 1, "scrape": False, "rerank": False, "credits": 1},
-            "basic": {"engines": 1, "scrape": "snippet", "rerank": False, "credits": 1},
-            "advanced": {"engines": 3, "scrape": 5, "rerank": True, "credits": 2},
-            "deep": {"engines": 5, "scrape": 10, "rerank": True, "semantic": True, "credits": 5},
+            "instant": {"engines": 1, "scrape": False, "rerank": False},
+            "fast": {"engines": 1, "scrape": False, "rerank": False},
+            "basic": {"engines": 1, "scrape": "snippet", "rerank": False},
+            "advanced": {"engines": 3, "scrape": 5, "rerank": True},
+            "deep": {"engines": 5, "scrape": 10, "rerank": True, "semantic": True},
         },
         "filters": {
             "default_time_range": None,

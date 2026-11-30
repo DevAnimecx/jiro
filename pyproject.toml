@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jirosearch"
-version = "0.4.0"
-description = "Local-first, AI-native web search & scraping API with 12 social platforms, hybrid search, structured extraction, and Pro tier. A drop-in SerpAPI alternative with MCP server, agentic research, and built-in legal compliance."
+version = "0.5.0"
+description = "Self-hosted, AI-native web search and scraping API. 9 engines, 12 social platforms, query graphs and an MCP server. No cloud, no credits, MIT."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

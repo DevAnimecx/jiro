@@ -414,7 +414,6 @@ async def test_resources_list_has_new_resources(settings):
     resp = await server.dispatch({"jsonrpc": "2.0", "id": 1, "method": "resources/list"})
     uris = [r["uri"] for r in resp["result"]["resources"]]
     assert "jiro://social_platforms" in uris
-    assert "jiro://plans" in uris
     assert "jiro://plugins" in uris
 
 
@@ -434,23 +433,6 @@ async def test_resources_read_social_platforms(settings):
     data = json.loads(contents[0]["text"])
     assert "platforms" in data
     assert len(data["platforms"]) == 12
-
-
-@pytest.mark.asyncio
-async def test_resources_read_plans(settings):
-    server = JiroMCPServer(settings)
-    resp = await server.dispatch(
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "resources/read",
-            "params": {"uri": "jiro://plans"},
-        }
-    )
-    contents = resp["result"]["contents"]
-    data = json.loads(contents[0]["text"])
-    assert "plans" in data
-    assert len(data["plans"]) == 3
 
 
 @pytest.mark.asyncio

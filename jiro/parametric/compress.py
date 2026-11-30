@@ -1,24 +1,69 @@
-"""Token estimation and budgeted claim selection."""
+"""Token estimation and budgeted claim selection.
+
+The tokenizer is loaded lazily and never on import. ``tiktoken`` fetches its
+BPE file over the network on first use; doing that at import time made every
+CLI command that builds the app block for minutes on a slow or filtered
+connection. Budgeting does not need exact token counts, so a stalled load
+falls back to a chars/4 estimator for the current process.
+"""
 
 from __future__ import annotations
 
+import os
+import threading
 from typing import Any, Dict, List, Tuple
 
-try:  # optional, small install
-    import tiktoken
+_ENC = None
+_STATE = "unloaded"  # "unloaded" | "ready" | "fallback"
+_LOCK = threading.Lock()
 
-    _ENC = tiktoken.get_encoding("o200k_base")
-    TOKENIZER = "tiktoken:o200k_base"
-except Exception:  # pragma: no cover - depends on optional install
-    _ENC = None
-    TOKENIZER = "estimator:chars/4"
+#: How long to wait for tiktoken before budgeting with the estimator.
+#: Override with JIRO_TOKENIZER_TIMEOUT (seconds).
+_LOAD_TIMEOUT = float(os.environ.get("JIRO_TOKENIZER_TIMEOUT", "2"))
+
+
+def _load() -> None:
+    global _ENC, _STATE
+    try:
+        import tiktoken
+
+        _ENC = tiktoken.get_encoding("o200k_base")
+        _STATE = "ready"
+    except Exception:  # pragma: no cover - depends on optional install/network
+        _ENC = None
+        _STATE = "fallback"
+
+
+def _encoder():
+    global _ENC, _STATE
+    if _STATE != "unloaded":
+        # A background load may have completed since the fallback was set.
+        return _ENC
+    with _LOCK:
+        if _STATE != "unloaded":
+            return _ENC
+        loader = threading.Thread(target=_load, name="jiro-tokenizer", daemon=True)
+        loader.start()
+        loader.join(timeout=_LOAD_TIMEOUT)
+        if _STATE == "unloaded":
+            # Slow or blocked download: do not hold the request path open.
+            _ENC = None
+            _STATE = "fallback"
+    return _ENC
+
+
+def tokenizer_name() -> str:
+    """Name of the tokenizer that will be used for this process."""
+    _encoder()
+    return "tiktoken:o200k_base" if _ENC is not None else "estimator:chars/4"
 
 
 def estimate_tokens(text: str) -> int:
     if not text:
         return 0
-    if _ENC is not None:
-        return len(_ENC.encode(text))
+    enc = _encoder()
+    if enc is not None:
+        return len(enc.encode(text))
     return max(1, (len(text) + 3) // 4)
 
 

@@ -202,7 +202,6 @@ class SocialNormalizer:
                 "mentions": SocialNormalizer.extract_mentions(text),
             },
             "scraped_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-            "credits_charged": extra.get("credits_charged", 2),
         }
     
     @staticmethod
@@ -237,7 +236,6 @@ class SocialNormalizer:
                 "profile_url": SocialNormalizer.normalize_url(url, platform),
             },
             "scraped_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-            "credits_charged": extra.get("credits_charged", 3),
         }
     
     @staticmethod
@@ -255,7 +253,6 @@ class SocialNormalizer:
             "results": posts,
             "total": len(posts),
             "scraped_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-            "credits_charged": extra.get("credits_charged", 8),
         }
 
 

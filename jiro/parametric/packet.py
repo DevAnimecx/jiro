@@ -12,9 +12,9 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field
 
 from jiro.parametric.compress import (
-    TOKENIZER,
     estimate_tokens,
     select_claims,
+    tokenizer_name,
 )
 from jiro.parametric.extract import extract_claims, hamming, normalize_text, simhash
 
@@ -300,7 +300,7 @@ def build_packet(
     payload = {
         "schema": PACKET_SCHEMA,
         "query": query,
-        "tokenizer": TOKENIZER,
+        "tokenizer": tokenizer_name(),
         "budget_tokens": budget,
         "claims": [c.model_dump(mode="json") for c in claims],
         "sources": [s.model_dump(mode="json") for s in sources],
@@ -322,7 +322,7 @@ def build_packet(
     packet = EvidencePacket(
         packet_id=f"p_{digest[:16]}",
         query=query,
-        tokenizer=TOKENIZER,
+        tokenizer=tokenizer_name(),
         budget_tokens=budget,
         used_tokens=used_tokens,
         claims=tuple(claims),

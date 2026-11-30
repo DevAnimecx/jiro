@@ -394,10 +394,15 @@ def _record_manifest(entry: Dict[str, Any]) -> None:
 def setup_client(
     client_id: str,
     force: bool = False,
-    remote: bool = False,
+    server_url: str | None = None,
+    api_key: str | None = None,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
-    """Configure a client for local (stdio) or remote (HTTP) MCP."""
+    """Configure a client for local (stdio) or remote (HTTP) MCP.
+
+    ``server_url`` points at any Jiro instance you run, local or on another
+    machine. There is no vendor endpoint: remote means *your* server.
+    """
     client = CLIENTS.get(client_id)
     if not client:
         return {"ok": False, "error": f"Unknown client: {client_id}"}
@@ -428,23 +433,14 @@ def setup_client(
     else:
         data = _load_config(config_path)
 
-    if remote:
-        # Load API key from cloud credentials
-        from jiro.cloud_auth import load_cloud_credentials, JIRO_CLOUD_BASE
-        creds = load_cloud_credentials()
-        if not creds or not creds.api_key:
-            return {
-                "ok": False,
-                "error": "Not signed in. Run 'jiro auth login' first to get an API key for remote MCP.",
-            }
-        api_key = creds.api_key
-        config_value = {
-            "url": f"{JIRO_CLOUD_BASE}/mcp",
-            "headers": {
-                "Authorization": f"Bearer {api_key}",
-            },
-        }
-        hint = f"Remote MCP configured. Restart {client['name']} to use cloud backend."
+    if server_url:
+        url = server_url.rstrip("/")
+        if not url.endswith("/mcp"):
+            url = f"{url}/mcp"
+        config_value = {"url": url}
+        if api_key:
+            config_value["headers"] = {"Authorization": f"Bearer {api_key}"}
+        hint = f"Remote MCP configured at {url}. Restart {client['name']}."
     else:
         config_value = client["config"]()
         hint = client.get("launch_hint", "")
@@ -461,7 +457,7 @@ def setup_client(
 
     _deep_set(data, keys, config_value)
 
-    mode = "remote (cloud)" if remote else "local (stdio)"
+    mode = f"remote ({server_url})" if server_url else "local (stdio)"
     if dry_run:
         return {
             "ok": True,
@@ -602,10 +598,12 @@ def detect_configured() -> List[str]:
 def run_setup(
     client_id: str,
     force: bool = False,
-    remote: bool = False,
+    server_url: str | None = None,
+    api_key: str | None = None,
     dry_run: bool = False,
 ) -> int:
-    result = setup_client(client_id, force, remote=remote, dry_run=dry_run)
+    result = setup_client(client_id, force, server_url=server_url, api_key=api_key,
+                          dry_run=dry_run)
     if result.get("ok"):
         prefix = "[DRY]" if dry_run else ("[GUIDE]" if result.get("guided") else "[OK]")
         print(f"{prefix} {result['message']}")

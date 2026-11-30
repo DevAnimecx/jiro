@@ -518,7 +518,7 @@ class JiroMCPServer:
                 "task_status, task_cancel, list_engines, list_social_platforms, "
                 "search_graph, plan_search, session_handoff\n\n"
                 "Long calls emit progress notifications when you pass _meta.progressToken.\n"
-                "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plans, jiro://plugins"
+                "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins"
             ),
         }
 
@@ -774,17 +774,6 @@ class JiroMCPServer:
         elif name == "scrape":
             return await self._tool_scrape(args, progress)
         elif name == "ai_search":
-            # Feature gate (see jiro.feature_flags / jiro.pro). Parity with
-            # the REST layer, which gates /ai/search on the same flag.
-            from jiro.feature_flags import is_enabled as _feature_enabled
-            if not _feature_enabled("ai_search"):
-                raise MCPError(
-                    INVALID_PARAMS,
-                    "ai_search requires a Pro/Enterprise license. "
-                    "Upgrade at https://jiro.ai/pricing",
-                    data={"feature": "ai_search",
-                          "required_tiers": ["pro", "enterprise"]},
-                )
             return await self._tool_ai_search(args, progress)
         elif name == "search_hybrid":
             return await self._tool_search_hybrid(args, progress)
@@ -1272,7 +1261,6 @@ class JiroMCPServer:
                 "url": getattr(result, "url", ""),
                 "data": getattr(result, "data", {}),
                 "scraped_at": getattr(result, "scraped_at", None),
-                "credits_charged": getattr(result, "credits_charged", None),
             }
         return result
 
@@ -1911,12 +1899,6 @@ class JiroMCPServer:
                 "mimeType": "application/json",
             },
             {
-                "uri": "jiro://plans",
-                "name": "Pricing plans",
-                "description": "Available pricing tiers and feature comparison",
-                "mimeType": "application/json",
-            },
-            {
                 "uri": "jiro://plugins",
                 "name": "Plugins",
                 "description": "Installed search, engine, and datasource plugins",
@@ -1953,18 +1935,6 @@ class JiroMCPServer:
             ]
             return {"contents": [{"uri": uri, "mimeType": "application/json",
                                   "text": json.dumps({"platforms": platforms}, indent=2)}]}
-        if uri == "jiro://plans":
-            from jiro.pro import PLAN_LIMITS
-            plans = []
-            for tier, limits in PLAN_LIMITS.items():
-                plans.append({
-                    "name": tier.value,
-                    "requests_per_minute": limits.rpm,
-                    "requests_per_day": limits.rpd,
-                    "max_results": limits.max_results,
-                })
-            return {"contents": [{"uri": uri, "mimeType": "application/json",
-                                  "text": json.dumps({"plans": plans}, indent=2)}]}
         if uri == "jiro://plugins":
             from jiro.plugins import engine_registry, search_plugin_registry, datasource_registry
             plugins = {

@@ -53,7 +53,6 @@ class SocialScrapeResponse(BaseModel):
     url: str
     data: Dict[str, Any]
     scraped_at: str
-    credits_charged: int
 
 
 class SocialBatchRequest(BaseModel):
@@ -110,7 +109,6 @@ def normalize_profile(profile: SocialProfile) -> Dict[str, Any]:
         "url": profile.url,
         "data": profile.data,
         "scraped_at": profile.scraped_at,
-        "credits_charged": profile.credits_charged,
     }
 
 

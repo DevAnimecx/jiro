@@ -224,16 +224,15 @@ def create_app(settings: Optional[Settings] = None,
             "| `GET /search` | Web search across 9 engines |\n"
             "| `POST /scrape` | Scrape any URL to markdown |\n"
             "| `POST /social` | Scrape 12 social platforms |\n"
-            "| `POST /ai/search` | AI-powered research (Enterprise) |\n"
+            "| `POST /ai/search` | AI-powered research |\n"
             "| `POST /v1/smart` | Intent-aware smart routing |\n"
             "| `GET /health` | Health check |\n"
             "| `GET /metrics` | Prometheus metrics |\n\n"
             "## Authentication\n"
-            "Free tier: API key via `Authorization: Bearer <key>` header.\n"
-            "Enterprise: License token via `Authorization: License <token>` header.\n\n"
+            "Optional API key via `Authorization: Bearer <key>` header when auth is enabled.\n\n"
             "## Rate Limits\n"
-            "- **Free**: 100 RPM, 10,000 RPD\n"
-            "- **Enterprise**: 1,000 RPM, 1,000,000 RPD"
+            "Self-hosted: no vendor quota. Throughput is bounded by your hardware and\n"
+            "by the upstream engines."
         ),
         version=__version__,
         lifespan=lifespan,
@@ -250,10 +249,8 @@ def create_app(settings: Optional[Settings] = None,
             {"name": "search", "description": "Web search across 9 engines"},
             {"name": "scrape", "description": "URL scraping to markdown/text/html/json"},
             {"name": "social", "description": "Social media scraping (12 platforms)"},
-            {"name": "ai", "description": "AI-powered research and extraction (Enterprise)"},
+            {"name": "ai", "description": "AI-powered research and extraction"},
             {"name": "smart", "description": "Intent-aware smart search routing"},
-            {"name": "pro", "description": "API key management and usage tracking"},
-            {"name": "enterprise", "description": "Enterprise admin: tenants, SLA, compliance, webhooks"},
             {"name": "analytics", "description": "Usage analytics and insights"},
             {"name": "admin", "description": "Admin operations (API keys, usage)"},
             {"name": "ops", "description": "Operations: health, metrics, engine status"},
@@ -296,20 +293,6 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
     app.state.request_audit = request_audit
     app.state._audit_logger = request_audit  # legacy alias used by analytics router
     app.add_middleware(AuditMiddleware, audit_logger=request_audit)
-
-    @app.middleware("http")
-    async def license_verification_middleware(request: Request, call_next: Any):
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.lower().startswith("license "):
-            license_token = auth_header[8:].strip()
-            try:
-                from jiro.licensing import validate_license
-                info = validate_license(license_token)
-                request.state.license_info = info
-            except Exception as exc:
-                log.warning("license verification failed: %s", exc)
-        response = await call_next(request)
-        return response
 
     @app.middleware("http")
     async def request_context(request: Request, call_next: Any):
@@ -399,7 +382,6 @@ def _add_favicon(app: FastAPI) -> None:
 
 def _mount_routers(app: FastAPI) -> None:
     from jiro.server.routers import admin, ai, analytics, compliance, graph, jobs, ops, params, plugins, scrape, search, smart, social, stream, system, tasks
-    from jiro.server.routers import enterprise
     from jiro.server.routers import analytics_v2
 
     app.include_router(system.router)
@@ -418,7 +400,6 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(analytics.router)
     app.include_router(compliance.router)
     app.include_router(plugins.router)
-    app.include_router(enterprise.router)
     app.include_router(analytics_v2.router)
     # MCP remote transports (Streamable HTTP + legacy SSE)
     app.include_router(create_mcp_router())
