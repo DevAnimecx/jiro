@@ -59,6 +59,10 @@ auth:
   jwt_secret: ${JIRO_JWT_SECRET}
   jwt_ttl_minutes: 720
   rate_limit_rpm: 60
+  oauth:
+    clients: {}                 # pre-registered MCP client ids; CIMD/DCR otherwise
+  ema:
+    provider: ""                # auth.oidc provider name for ID-JAG exchange
 
 agent:
   max_steps: 5

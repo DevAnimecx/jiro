@@ -17,8 +17,9 @@ TASKS = "io.modelcontextprotocol/tasks"
 EVENTS = "io.modelcontextprotocol/events"
 SKILLS = "io.modelcontextprotocol/skills"
 APPS = "io.modelcontextprotocol/ui"
+EMA = "io.modelcontextprotocol/enterprise-managed-authorization"
 
-ALL_EXTENSIONS = (TASKS, EVENTS, SKILLS, APPS)
+ALL_EXTENSIONS = (TASKS, EVENTS, SKILLS, APPS, EMA)
 
 #: Extension method -> extension identifier. Used to gate calls on the
 #: capabilities the client declared in ``params._meta``.

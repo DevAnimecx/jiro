@@ -60,6 +60,49 @@ with no capability map (legacy stdio clients) is treated as unspecified.
 Skills and apps also appear in `resources/list`; `resources/read` serves their
 content.
 
+## Authorization
+
+Remote MCP authorization follows the 2026-07-28 profile. When `auth.enabled`
+is true, unauthenticated `/mcp` requests return `401` with a
+`WWW-Authenticate` header pointing at the protected resource metadata.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /.well-known/oauth-protected-resource` | RFC 9728 resource metadata |
+| `GET /.well-known/oauth-protected-resource/mcp` | Same, path-scoped form |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 metadata |
+| `GET /.well-known/openid-configuration` | OIDC discovery alias |
+| `POST /oauth/register` | DCR fallback (deprecated, public clients only) |
+| `GET /oauth/authorize` | Authorization code + PKCE S256 |
+| `POST /oauth/token` | Code exchange and ID-JAG exchange |
+
+Client registration is tried in this order:
+
+1. **Pre-registered** clients from `auth.oauth.clients` in config.
+2. **CIMD** (recommended): `client_id` is an HTTPS URL with a path. Jiro
+   fetches the JSON document, requires `client_id` to match exactly, and
+   validates every redirect URI. Fetches are SSRF-checked, capped at 64 KiB
+   and cached for five minutes.
+3. **DCR** (fallback): `POST /oauth/register` returns a `jrc_` client id.
+
+The authorize step authenticates with the same credential as the REST API
+(`X-API-Key` or `Authorization: Bearer`), requires PKCE `S256`, and returns
+the code with `iss` (RFC 9207). Tokens are Jiro JWTs whose `aud` is bound to
+`<base>/mcp`.
+
+A browser that reaches `/oauth/authorize` without a credential gets a small
+built-in consent page instead of a bare error: the user pastes an API key,
+Jiro mints the code, and redirects back to the client's registered
+`redirect_uri`. No HTML assets or external login service are involved.
+
+**Enterprise-Managed Authorization (EMA).** When at least one
+`auth.oidc.<provider>` is configured, the server advertises
+`io.modelcontextprotocol/enterprise-managed-authorization`, adds
+`urn:ietf:params:oauth:grant-profile:id-jag` to the authorization server
+metadata, and accepts `urn:ietf:params:oauth:grant-type:jwt-bearer` at
+`/oauth/token`. The ID-JAG is validated against the IdP's JWKS with the
+issuer and audience checked; its `resource` claim must be this server.
+
 ## Setup
 
 ```bash

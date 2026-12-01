@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `skills/list`/`skills/get`, and `ui://` HTML app resources. Extensions
   are advertised in `server/discover` and gated on the client capability
   map.
+- Added MCP OAuth 2026-07-28: protected resource metadata, authorization
+  server metadata, CIMD client resolution with SSRF checks, DCR fallback at
+  `/oauth/register`, PKCE authorization-code exchange with a built-in
+  API-key consent page, and audience-bound JWTs. `401` responses now carry
+  `WWW-Authenticate: resource_metadata=...`.
+- Added Enterprise-Managed Authorization (EMA): ID-JAG exchange via
+  `urn:ietf:params:oauth:grant-type:jwt-bearer` when an OIDC provider is
+  configured, advertised with the ID-JAG grant profile.
 
 ### Removed
 - `jiro_premium/` and its license-gated feature wrappers.

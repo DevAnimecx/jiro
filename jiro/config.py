@@ -256,6 +256,12 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "api_key_header": "X-API-Key",  # SECURITY: Header-only auth
         "allow_query_param": False,      # SECURITY: Never accept API keys in query strings
         "oidc": {},                 # OIDC provider configs (see auth_oidc.py)
+        "oauth": {                  # MCP OAuth: pre-registered client ids
+            "clients": {},          # {client_id: {client_name, redirect_uris}}
+        },
+        "ema": {                    # Enterprise-managed authorization
+            "provider": "",         # name of the auth.oidc provider to trust
+        },
         "rbac": {
             "enabled": True,        # Enable fine-grained RBAC
             "default_role": "editor",  # Default role for new API keys

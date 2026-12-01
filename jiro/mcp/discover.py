@@ -25,11 +25,14 @@ def build_discover_result(
     capabilities: Optional[Mapping[str, Any]] = None,
     instructions: str = "",
 ) -> Dict[str, Any]:
-    caps = deepcopy(dict(capabilities or CAPABILITIES))
-    extensions = supported_extensions()
-    if extensions:
-        caps.setdefault("extensions", {}).update(extensions)
+    if capabilities is None:
+        caps = deepcopy(CAPABILITIES)
+        caps.setdefault("extensions", {}).update(supported_extensions())
     else:
+        # The caller already resolved the extension map (for example EMA is
+        # only advertised when an IdP is configured), so do not merge the
+        # process-wide registry back in.
+        caps = deepcopy(dict(capabilities))
         caps.setdefault("extensions", {})
 
     result: Dict[str, Any] = {

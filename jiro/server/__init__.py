@@ -403,7 +403,7 @@ def _add_favicon(app: FastAPI) -> None:
 
 
 def _mount_routers(app: FastAPI) -> None:
-    from jiro.server.routers import admin, ai, analytics, compliance, context, graph, jobs, ops, params, plugins, scrape, search, smart, social, stream, system, tasks
+    from jiro.server.routers import admin, ai, analytics, compliance, context, graph, jobs, ops, oauth, params, plugins, scrape, search, smart, social, stream, system, tasks
     from jiro.server.routers import analytics_v2
 
     app.include_router(system.router)
@@ -424,5 +424,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(compliance.router)
     app.include_router(plugins.router)
     app.include_router(analytics_v2.router)
+    # OAuth discovery, client registration and token exchange for MCP.
+    app.include_router(oauth.router)
     # MCP remote transports (Streamable HTTP + legacy SSE)
     app.include_router(create_mcp_router())

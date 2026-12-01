@@ -535,6 +535,12 @@ class JiroMCPServer:
     def _capabilities(self) -> Dict[str, Any]:
         caps = deepcopy(CAPABILITIES)
         caps["extensions"] = supported_extensions()
+        from .oauth import EMA_EXTENSION, ID_JAG_PROFILE, JWT_BEARER_GRANT
+        if self.settings.get("auth.oidc"):
+            caps["extensions"][EMA_EXTENSION] = {
+                "grantProfile": ID_JAG_PROFILE,
+                "grantType": JWT_BEARER_GRANT,
+            }
         return caps
 
     def _handle_discover(self) -> Dict[str, Any]:

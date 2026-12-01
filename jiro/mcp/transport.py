@@ -87,6 +87,16 @@ def _is_stateless_request(request: Request, batch: List[Dict[str, Any]]) -> bool
     return header == PROTOCOL_VERSION or _body_protocol_version(batch) == PROTOCOL_VERSION
 
 
+def _auth_headers(request: Request) -> Dict[str, str]:
+    """WWW-Authenticate for 401s, pointing at the resource metadata."""
+    from .oauth import auth_error_headers
+
+    settings = request.app.state.settings
+    configured = settings.get("server.public_url", "") or settings.get("server.base_url", "")
+    base_url = str(configured).rstrip("/") if configured else str(request.base_url).rstrip("/")
+    return auth_error_headers(base_url)
+
+
 def _stateless_error(status_code: int, message: str, code: int = -32600,
                      data: Optional[Dict[str, Any]] = None) -> JSONResponse:
     error: Dict[str, Any] = {"code": code, "message": message}
@@ -369,7 +379,8 @@ def create_mcp_router() -> APIRouter:
         except AuthError as exc:
             return JSONResponse(status_code=401, content={
                 "jsonrpc": "2.0", "id": None,
-                "error": {"code": -32001, "message": f"unauthorized: {exc.message}"}})
+                "error": {"code": -32001, "message": f"unauthorized: {exc.message}"}},
+                headers=_auth_headers(request))
         except RateLimitError as exc:
             return JSONResponse(status_code=429, content={
                 "jsonrpc": "2.0", "id": None,
@@ -487,7 +498,8 @@ def create_mcp_router() -> APIRouter:
         try:
             await _authenticate(request, server)
         except AuthError:
-            return JSONResponse(status_code=401, content={"error": "unauthorized"})
+            return JSONResponse(status_code=401, content={"error": "unauthorized"},
+                                headers=_auth_headers(request))
 
         sid = request.headers.get("Mcp-Session-Id", "")
         session = await store.get(sid) if sid else None
@@ -550,7 +562,8 @@ def create_mcp_router() -> APIRouter:
         try:
             ctx = await _authenticate(request, server)
         except AuthError:
-            return JSONResponse(status_code=401, content={"error": "unauthorized"})
+            return JSONResponse(status_code=401, content={"error": "unauthorized"},
+                                headers=_auth_headers(request))
 
         session = await store.create(ctx.key_id if ctx else None)
         queue = session.subscribe()
@@ -593,7 +606,8 @@ def create_mcp_router() -> APIRouter:
         try:
             ctx = await _authenticate(request, server)
         except AuthError as exc:
-            return JSONResponse(status_code=401, content={"error": exc.message})
+            return JSONResponse(status_code=401, content={"error": exc.message},
+                                headers=_auth_headers(request))
         except RateLimitError as exc:
             return JSONResponse(status_code=429, content={"error": exc.message})
 
@@ -630,7 +644,8 @@ def create_mcp_router() -> APIRouter:
         try:
             ctx = await _authenticate(request, server)
         except AuthError:
-            return JSONResponse(status_code=401, content={"error": "unauthorized"})
+            return JSONResponse(status_code=401, content={"error": "unauthorized"},
+                                headers=_auth_headers(request))
         if ctx is None or ctx.role != "admin":
             return JSONResponse(status_code=403, content={"error": "admin required"})
         items = []

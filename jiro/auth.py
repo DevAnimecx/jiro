@@ -184,6 +184,16 @@ class AuthManager:
 
     async def issue_token(self, api_key: str) -> Dict[str, Any]:
         record = await self.authenticate(api_key)
+        return await self.issue_token_for_record(record)
+
+    async def issue_token_for_record(self, record: Dict[str, Any], *,
+                                     audience: Optional[str] = None) -> Dict[str, Any]:
+        """Mint a JWT for an already-authenticated key record.
+
+        ``audience`` binds the token to one resource (RFC 8707). MCP OAuth
+        tokens set it to the ``/mcp`` endpoint so a token minted for the API
+        cannot be replayed against another audience.
+        """
         ttl = self.settings.jwt_ttl_minutes * 60
         now = int(time.time())
         jti = str(uuid.uuid4())
@@ -194,6 +204,9 @@ class AuthManager:
             "exp": now + ttl,
             "jti": jti,
         }
+        if audience:
+            payload["aud"] = audience
+            payload["resource"] = audience
         if self.jwt_algorithm == "RS256":
             key = self.settings.get("auth.jwt_private_key")
             if not key:
@@ -215,7 +228,7 @@ class AuthManager:
         return {"access_token": token, "token_type": "bearer",
                 "expires_in": ttl, "scope": record["role"]}
 
-    def decode_token(self, token: str) -> Dict[str, Any]:
+    def decode_token(self, token: str, *, audience: Optional[str] = None) -> Dict[str, Any]:
         if self.jwt_algorithm == "RS256":
             key = self.settings.get("auth.jwt_public_key")
             if not key:
@@ -226,15 +239,23 @@ class AuthManager:
             if not verify_key:
                 raise AuthError("JWT auth is not configured (set auth.jwt_secret)")
         try:
-            claims = jwt.decode(token, verify_key, algorithms=[self.jwt_algorithm])
+            kwargs: Dict[str, Any] = {"algorithms": [self.jwt_algorithm]}
+            if audience is not None:
+                kwargs["audience"] = audience
+            else:
+                # Existing API tokens have no `aud`; OAuth tokens do and are
+                # validated by the caller with an explicit audience.
+                kwargs["options"] = {"verify_aud": False}
+            claims = jwt.decode(token, verify_key, **kwargs)
             return claims
         except jwt.ExpiredSignatureError as exc:
             raise AuthError("token expired") from exc
         except jwt.InvalidTokenError as exc:
             raise AuthError("invalid token") from exc
     
-    async def validate_token(self, token: str) -> Dict[str, Any]:
-        claims = self.decode_token(token)
+    async def validate_token(self, token: str, *,
+                             audience: Optional[str] = None) -> Dict[str, Any]:
+        claims = self.decode_token(token, audience=audience)
         jti = claims.get("jti")
         if jti and not await self._session_manager.is_session_valid(jti):
             raise AuthError("token revoked (session invalid)")
@@ -397,6 +418,16 @@ async def build_auth_context(request: Any, auth: AuthManager,
         if token.count(".") == 2:
             try:
                 claims = await auth.validate_token(token)
+                audience = claims.get("aud")
+                if isinstance(audience, str):
+                    configured = (
+                        auth.settings.get("server.public_url", "")
+                        or auth.settings.get("server.base_url", "")
+                    )
+                    base = str(configured).rstrip("/") if configured else str(request.base_url).rstrip("/")
+                    request_url = base + request.url.path
+                    if audience.rstrip("/") != request_url.rstrip("/"):
+                        raise AuthError("token audience does not match this endpoint")
                 jwt_record = await auth.db.key_get(claims.get("sub", ""))
                 if jwt_record is None or jwt_record.get("revoked"):
                     raise AuthError("token subject revoked")
