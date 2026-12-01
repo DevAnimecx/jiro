@@ -11,7 +11,7 @@ and no license server. Every feature listed here ships in the same package that
 | Search | 9 built-in engines, fallback and substitution reporting |
 | Social | 12 platforms, normalized output |
 | Scraping | HTTP first, structured extraction, caching |
-| Agent surface | 25 MCP tools, 16 client setup targets, 86 HTTP routes |
+| Agent surface | 25 MCP tools, 16 client setup targets, 86 HTTP routes, Code Mode stubs |
 | Research | Query graph, web-as-database queries, evidence packets, trust graph, durable task runtime |
 | Context | `POST /context` with token budgets, freshness and domain filters |
 | Ops | Per-engine health, demoting breaker, scheduled canary, audit log |

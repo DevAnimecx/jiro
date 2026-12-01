@@ -14,6 +14,7 @@ your machine or your server.
 |-------|----------------|
 | [Install and quick start](../README.md#quick-start) | `pip install jirosearch`, `jiro serve`, first request |
 | [MCP Integration](mcp.md) | Connect Claude Desktop, Claude Code, Cursor, OpenCode, Codex, Zed, Cline and more |
+| [Code Mode](codemode.md) | Generate Python/JS stubs and run agent code in the sandbox |
 | [Shaped Context](context.md) | `POST /context`: search, read and fit a token budget |
 | [Web Queries](web_query.md) | `web_query`: SQL-like facts with freshness, trust and domain filters |
 | [Trust Graph](trust.md) | Source reputation, corroboration edges, ranked reports and manual overrides |

@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Code Mode compatibility ("write code, not tool calls").** Jiro's 25 MCP
+  tools become Python and JavaScript function stubs, so a Code Mode client loads
+  them on demand instead of carrying 25 schemas in the prompt.
+  - `jiro/codemode/manifest.py`: generates stubs, input schemas and output types
+    from the published MCP schemas, so signatures cannot drift from the tools.
+  - `jiro/codemode/bridge.py`: a narrow JSON-RPC bridge to `/mcp` with a tool
+    allowlist, call budget, byte caps, a timeout, loopback-only URLs and no
+    redirects. It speaks the stateless MCP 2026-07-28 envelope.
+  - `jiro/codemode/sandbox.py`: runs agent code with no imports, no filesystem
+    builtins, no dunder access and no direct network; exposes only the `jiro`
+    facade, with step, time, output and value budgets.
+  - `docs/codemode.md`: 3-step setup for Claude Code, OpenCode and Codex, plus
+    the sandbox limits and troubleshooting.
+  - `tests/test_codemode.py`: 52 tests covering stub/schema parity, the
+    stateless envelope (including the server's own validator), allowlists and
+    budgets, capability refusals, and end-to-end `run_code` calls.
 - **Trust graph + source reputation ("Jiro knows who to trust").** The Beta
   posterior from v0.5 becomes a graph: domain nodes, corroboration and
   contradiction edges, four visible signals, a ranked report with confidence
