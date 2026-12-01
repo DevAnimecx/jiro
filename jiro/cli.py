@@ -24,6 +24,7 @@ from jiro.cli_memory import memory_app
 from jiro.cli_plugins import plugin_app
 from jiro.cli_thread import thread_app
 from jiro.config import Settings
+from jiro.watch.cli import watch_app
 
 # Exit codes. Documented contract for scripts driving the CLI.
 #   0  success
@@ -176,6 +177,7 @@ app.add_typer(tasks_app, name="tasks")
 app.add_typer(graph_app, name="graph")
 app.add_typer(memory_app, name="memory")
 app.add_typer(thread_app, name="thread")
+app.add_typer(watch_app, name="watch")
 
 
 @app.callback(invoke_without_command=True)

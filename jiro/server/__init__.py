@@ -170,6 +170,22 @@ def create_app(settings: Optional[Settings] = None,
                 thread_manager = None
         app.state.threads = thread_manager
 
+        # --- live web monitoring ---------------------------------------------
+        from jiro.watch.app import (
+            build_watch_manager,
+            prepare_watch_manager,
+            watch_scheduler_loop,
+        )
+
+        watch_manager = build_watch_manager(
+            settings, db, orchestrator=orchestrator, client=scraper_client)
+        if watch_manager is not None:
+            try:
+                await prepare_watch_manager(watch_manager)
+            except Exception:
+                watch_manager = None
+        app.state.watch = watch_manager
+
         # --- durable task runtime -------------------------------------------
         # Started after the collaborators the built-in handlers need exist, and
         # stopped before the database closes so in-flight attempts can still
@@ -212,6 +228,15 @@ def create_app(settings: Optional[Settings] = None,
             log.info("research threads ready", extra={
                 "resumed": len(resumed),
                 "sweep_seconds": thread_manager.config.sweep_interval_seconds,
+            })
+        watch_task = None
+        if watch_manager is not None:
+            watch_task = asyncio.create_task(watch_scheduler_loop(
+                watch_manager,
+                interval=watch_manager.config.tick_seconds))
+            log.info("watch scheduler ready", extra={
+                "tick_seconds": watch_manager.config.tick_seconds,
+                "history_days": watch_manager.config.history_days,
             })
         if memory_service is not None:
             await memory_service.outbox.start()
@@ -258,6 +283,12 @@ def create_app(settings: Optional[Settings] = None,
         finally:
             # Stop the sweep first so it cannot submit work while the runtime
             # is shutting down, then let in-flight thread handlers unwind.
+            if watch_task is not None:
+                watch_task.cancel()
+                try:
+                    await watch_task
+                except asyncio.CancelledError:
+                    pass
             if thread_sweep_task is not None:
                 thread_sweep_task.cancel()
                 try:

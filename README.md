@@ -16,7 +16,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
 [![Container](https://img.shields.io/badge/ghcr.io-jiro-2496ed)](https://github.com/DevAnimecx/jiro/pkgs/container/jiro)
 
-[Quick start](#quick-start) · [Docs](docs/README.md) · [MCP](docs/mcp.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Docs](docs/README.md) · [MCP](docs/mcp.md) · [Live monitoring](docs/watch.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
 
 </div>
 

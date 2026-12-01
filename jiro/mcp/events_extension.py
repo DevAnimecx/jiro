@@ -1,7 +1,8 @@
 """MCP events extension (``io.modelcontextprotocol/events``).
 
-Events are the durable task lifecycle records the runtime already writes to
-``task_events``. The extension is deliberately stateless:
+Events are the durable records the runtime writes to ``task_events`` plus the
+proactive alerts the watch subsystem writes to ``watch_events``. The extension
+is deliberately stateless:
 
 * ``events/list``      - supported event types and polling guidance
 * ``events/poll``      - events after a cursor (task-scoped or owner-scoped)
@@ -29,6 +30,10 @@ _EXTENSION_ID = extensions.EVENTS
 _MAX_WAIT_MS = 30_000
 _DEFAULT_LIMIT = 50
 _MAX_LIMIT = 200
+
+#: Events published by the watch subsystem. They live in ``watch_events``, not
+#: ``task_events``, because they are not tied to a task lifecycle.
+WATCH_EVENT_TYPES = ("watch.changed", "watch.error")
 
 
 def register() -> None:
@@ -78,6 +83,25 @@ def _after(params: Mapping[str, Any]) -> Optional[float]:
         raise _invalid("'after' must be a numeric cursor")
 
 
+async def _watch_events(
+    server: Any, params: Mapping[str, Any], *, limit: int,
+    after: Optional[float],
+) -> List[Dict[str, Any]]:
+    """Watch alerts for the owner-wide stream, never for a task filter."""
+    watch = getattr(server, "watch", None)
+    if watch is None:
+        return []
+    if params.get("taskId", params.get("task_id")) is not None:
+        return []
+    try:
+        return await watch.events_since(
+            owner_key_id=getattr(server, "task_owner", None),
+            after=after, limit=limit,
+        )
+    except Exception:  # watch is best effort; task events still flow
+        return []
+
+
 async def _collect(server: Any, params: Mapping[str, Any]) -> List[Dict[str, Any]]:
     runtime = server.runtime
     if runtime is None:
@@ -101,7 +125,12 @@ async def _collect(server: Any, params: Mapping[str, Any]) -> List[Dict[str, Any
     events.sort(key=lambda event: event.ts)
     if after is not None:
         events = [event for event in events if event.ts > after]
-    return [_event_payload(event) for event in events[:limit]]
+    payloads: List[Dict[str, Any]] = [_event_payload(event) for event in events]
+    payloads.extend(await _watch_events(
+        server, params, limit=limit, after=after))
+    payloads.sort(key=lambda item: (item.get("ts") or 0.0,
+                                    item.get("eventId") or ""))
+    return payloads[:limit]
 
 
 def _envelope(events: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -118,10 +147,12 @@ def _envelope(events: List[Dict[str, Any]]) -> Dict[str, Any]:
 async def handle(server: Any, method: str, params: Mapping[str, Any]) -> Dict[str, Any]:
     if method == "events/list":
         return {
-            "eventTypes": [event.value for event in EventType],
+            "eventTypes": [event.value for event in EventType]
+                          + list(WATCH_EVENT_TYPES),
             "methods": ["events/poll", "events/stream", "events/subscribe"],
             "streamMode": "long-poll",
             "maxWaitMs": _MAX_WAIT_MS,
+            "watchEventTypes": list(WATCH_EVENT_TYPES),
             "ttlMs": LIST_TTL_MS,
             "cacheScope": "public",
         }
@@ -150,7 +181,7 @@ async def handle(server: Any, method: str, params: Mapping[str, Any]) -> Dict[st
         if types is not None:
             if not isinstance(types, list) or not all(isinstance(t, str) for t in types):
                 raise _invalid("'types' must be an array of event type strings")
-            known = {event.value for event in EventType}
+            known = {event.value for event in EventType} | set(WATCH_EVENT_TYPES)
             unknown = sorted(set(types) - known)
             if unknown:
                 raise _invalid("unknown event types", unknown=unknown)
@@ -164,7 +195,8 @@ async def handle(server: Any, method: str, params: Mapping[str, Any]) -> Dict[st
             "subscriptionId": f"sub_{uuid.uuid4().hex}",
             "transport": "poll",
             "pollAfterMs": 1000,
-            "types": types or [event.value for event in EventType],
+            "types": types or ([event.value for event in EventType]
+                               + list(WATCH_EVENT_TYPES)),
             "taskId": task_id,
             "cursor": None if after is None else f"{after:.6f}",
             "ttlMs": 0,

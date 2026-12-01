@@ -8,6 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Live web monitoring ("Jiro watches the web").** Durable URL, topic and
+  social watches, checked by an in-process scheduler, with text diffs and
+  proactive MCP events.
+  - `jiro/watch/manager.py`: create, claim, check, diff, alert and prune. An
+    atomic `next_check_at` claim means two processes sharing one SQLite file
+    never check the same rule twice.
+  - `jiro/watch/diff.py`: deterministic offline text diff (a one-word change is
+    counted) with an optional ONNX similarity score and a Jaccard fallback.
+  - `jiro/watch/rules.py`: three additive tables — `watch_rules`,
+    `watch_checks`, `watch_events`.
+  - `jiro/watch/alerts.py`: `mcp` (default), `log`, `none` and
+    `webhook:https://...` delivery. A failed webhook never fails the check.
+  - `jiro watch` CLI: `add`, `list`, `remove`, `pause`, `resume`, `check`,
+    `history`, `run`.
+  - `events/list`, `events/poll`, `events/stream` and `events/subscribe` now
+    merge owner-scoped `watch.changed` and `watch.error` events into the
+    existing stateless event stream.
+  - `tests/test_watch.py`: 57 tests covering durations, config clamping,
+    diffs, conditions, alerts, baseline → unchanged → changed, error recovery,
+    owner scoping, atomic claims, pruning, removal and MCP event merging.
 - **Persistent research threads ("Agent Manager").** A thread is a durable,
   steerable, resumable research question — no Celery, no Redis, no external
   queue.

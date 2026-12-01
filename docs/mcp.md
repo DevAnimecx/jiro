@@ -53,7 +53,7 @@ with no capability map (legacy stdio clients) is treated as unspecified.
 | Extension | Methods | Notes |
 |-----------|---------|-------|
 | `io.modelcontextprotocol/tasks` | `tasks/get`, `tasks/update`, `tasks/cancel` | Backed by the durable task runtime. `tasks/update` accepts MRTR `inputResponses`. |
-| `io.modelcontextprotocol/events` | `events/list`, `events/poll`, `events/stream`, `events/subscribe` | Task lifecycle events. Stateless: subscribe returns a cursor and poll descriptor. `events/stream` is a bounded long-poll. |
+| `io.modelcontextprotocol/events` | `events/list`, `events/poll`, `events/stream`, `events/subscribe` | Task lifecycle and watch events. Stateless: subscribe returns a cursor and poll descriptor. `events/stream` is a bounded long-poll. |
 | `io.modelcontextprotocol/skills` | `skills/list`, `skills/get` | Six `SKILL.md` documents with YAML frontmatter and `sha256:<hex>` manifests, readable at `skill://jiro/<name>`. |
 | `io.modelcontextprotocol/ui` | resources only | Apps are HTML resources under `ui://`, served as `text/html;profile=mcp-app`. |
 

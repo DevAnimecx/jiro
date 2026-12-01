@@ -212,6 +212,20 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "stage_timeout_seconds": 90.0,
         "sweep_interval_seconds": 30.0,  # 0 disables the in-process resume sweep
     },
+    "watch": {
+        # Live web monitoring (jiro/watch). See docs/watch.md.
+        "enabled": True,
+        "tick_seconds": 10.0,           # scheduler wake-up; bounds alert latency
+        "min_interval_seconds": 60.0,   # a rule cannot poll faster than this
+        "max_interval_seconds": 2592000.0,
+        "max_concurrent_checks": 2,
+        "request_timeout_seconds": 30.0,
+        "max_snapshot_chars": 200000,
+        "history_days": 30,
+        "max_rules": 200,
+        "semantic": False,              # opt-in ONNX embeddings
+        "webhook_timeout_seconds": 10.0,
+    },
     "memory": {
         # Cognitive memory (jiro/memory). See docs/memory.md.
         "enabled": True,

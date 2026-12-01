@@ -126,6 +126,19 @@ threads:
   stage_timeout_seconds: 90
   sweep_interval_seconds: 30        # 0 disables the in-process resume sweep
 
+watch:
+  enabled: true
+  tick_seconds: 10                  # scheduler wake-up; bounds alert latency
+  min_interval_seconds: 60          # a rule cannot poll faster than this
+  max_interval_seconds: 2592000     # 30 days
+  max_concurrent_checks: 2
+  request_timeout_seconds: 30
+  max_snapshot_chars: 200000
+  history_days: 30
+  max_rules: 200
+  semantic: false                   # opt-in ONNX embeddings (local model)
+  webhook_timeout_seconds: 10
+
 logging:
   level: info
   file: ""                      # e.g. ~/.jiro/jiro.log

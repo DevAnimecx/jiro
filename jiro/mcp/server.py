@@ -321,6 +321,8 @@ class JiroMCPServer:
         self.graph: Optional[Any] = None
         self.runtime: Optional[Any] = None
         self.threads: Optional[Any] = None
+        self.watch: Optional[Any] = None
+        self._watch_task: Optional[Any] = None
         # Durable tasks submitted over MCP live in one owner namespace.
         self.task_owner = "mcp"
         self._negotiated_version: str = PROTOCOL_VERSION
@@ -375,6 +377,22 @@ class JiroMCPServer:
                 thread_manager = None
         self.threads = thread_manager
 
+        from jiro.watch.app import (
+            build_watch_manager,
+            prepare_watch_manager,
+            watch_scheduler_loop,
+        )
+
+        watch_manager = build_watch_manager(
+            self.settings, self.db, orchestrator=self.orchestrator,
+            client=self.client)
+        if watch_manager is not None:
+            try:
+                await prepare_watch_manager(watch_manager)
+            except Exception:
+                watch_manager = None
+        self.watch = watch_manager
+
         task_registry = HandlerRegistry()
         register_builtin_handlers(task_registry, services=self)
         register_thread_handlers(task_registry, manager=thread_manager)
@@ -384,6 +402,9 @@ class JiroMCPServer:
         if self.threads is not None:
             self.threads.bind_runtime(self.runtime)
             await self.threads.startup()
+        if self.watch is not None:
+            self._watch_task = asyncio.create_task(watch_scheduler_loop(
+                self.watch, interval=self.watch.config.tick_seconds))
 
         log.info("mcp server ready", extra={"protocol": PROTOCOL_VERSION})
 
@@ -393,6 +414,13 @@ class JiroMCPServer:
             if not task.done():
                 task.cancel()
         self._inflight.clear()
+        if self._watch_task is not None:
+            self._watch_task.cancel()
+            try:
+                await self._watch_task
+            except asyncio.CancelledError:
+                pass
+            self._watch_task = None
         if getattr(self, "runtime", None) is not None:
             await self.runtime.stop()
             self.runtime = None

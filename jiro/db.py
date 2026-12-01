@@ -733,6 +733,68 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_key ON sessions(key_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+
+-- Live web monitoring (jiro/watch). Additive: no existing table is touched.
+-- A rule is a durable subscription to a URL, a topic or a social query. The
+-- scheduler claims a rule by moving next_check_at forward, so two processes
+-- sharing one database never run the same check twice.
+CREATE TABLE IF NOT EXISTS watch_rules (
+    id                TEXT PRIMARY KEY,
+    owner_key_id      TEXT,
+    kind              TEXT NOT NULL,              -- url | topic | social
+    target            TEXT NOT NULL,              -- URL or search query
+    platform          TEXT NOT NULL DEFAULT '',
+    interval_seconds  REAL NOT NULL DEFAULT 3600,
+    condition         TEXT NOT NULL DEFAULT 'changed',
+    alert             TEXT NOT NULL DEFAULT 'mcp',
+    diff_mode         TEXT NOT NULL DEFAULT 'text',
+    enabled           INTEGER NOT NULL DEFAULT 1,
+    last_checked_at   REAL,
+    next_check_at     REAL,
+    last_hash         TEXT NOT NULL DEFAULT '',
+    last_snapshot     TEXT NOT NULL DEFAULT '',
+    metadata          TEXT NOT NULL DEFAULT '{}',
+    created_at        REAL NOT NULL,
+    updated_at        REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_watch_rules_owner
+    ON watch_rules(owner_key_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_watch_rules_due
+    ON watch_rules(enabled, next_check_at);
+
+-- One row per check. History is pruned to watch.history_days (30 by default).
+CREATE TABLE IF NOT EXISTS watch_checks (
+    id                 TEXT PRIMARY KEY,
+    rule_id            TEXT NOT NULL,
+    checked_at         REAL NOT NULL,
+    status             TEXT NOT NULL,             -- baseline | unchanged | changed | error
+    changed            INTEGER NOT NULL DEFAULT 0,
+    condition_matched  INTEGER NOT NULL DEFAULT 0,
+    alerted            INTEGER NOT NULL DEFAULT 0,
+    summary            TEXT NOT NULL DEFAULT '',
+    diff               TEXT NOT NULL DEFAULT '',
+    added_words        INTEGER NOT NULL DEFAULT 0,
+    removed_words      INTEGER NOT NULL DEFAULT 0,
+    http_status        INTEGER,
+    error              TEXT,
+    snapshot_hash      TEXT NOT NULL DEFAULT '',
+    semantic_similarity REAL
+);
+CREATE INDEX IF NOT EXISTS idx_watch_checks_rule
+    ON watch_checks(rule_id, checked_at DESC);
+
+-- The durable MCP events stream. Events are owner-scoped and polled by cursor;
+-- the transport stores nothing, so a reconnect is just another poll.
+CREATE TABLE IF NOT EXISTS watch_events (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule_id        TEXT NOT NULL,
+    owner_key_id   TEXT,
+    type           TEXT NOT NULL,
+    ts             REAL NOT NULL,
+    payload        TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_watch_events_owner
+    ON watch_events(owner_key_id, ts);
 """
 
 
