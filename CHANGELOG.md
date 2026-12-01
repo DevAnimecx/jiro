@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **`jiro agent` - one-command autonomous research.** One question produces a
+  cited comparison table, a prose answer, a saved report and durable memory.
+  - `jiro/agent/`: recall, discovery, planning, parallel search, page reading,
+    deterministic extraction, cross-source validation, synthesis, storage.
+  - `jiro agent "..."` parses `For each: pricing, features, ...` into columns and
+    names from the discovery results into rows.
+  - Values are quoted from the source, with a confidence derived from independent
+    domain agreement and trust. Disagreeing sources are flagged, never averaged.
+  - Output: `jiro_research/<slug>.md` and `.json` (schema version 1, cells with
+    source ids, trust, contradictions and stage timings).
+  - Re-running the same question reads the saved artifact from episodic memory
+    and returns in under a second; `--fresh` forces a new run.
+  - Filled cells become semantic facts; corroborated cells move trust posteriors.
+  - Works with no model (extractive) and BYOK or local Ollama for entity choice
+    and prose; a model-proposed cell without a real source id is dropped.
+  - `tests/test_agent.py`: 27 tests, including end-to-end runs against fake
+    search, fetch, memory and trust, plus the cache-hit and cache-miss paths.
 - **MCP Apps dashboard ("the agent gets a UI, not a wall of text").** Calling
   the new `dashboard` tool renders an interactive panel inside MCP Apps hosts.
   - Engine health (9 indicators), the last three research threads, cache hits

@@ -13,6 +13,7 @@ and no license server. Every feature listed here ships in the same package that
 | Scraping | HTTP first, structured extraction, caching |
 | Agent surface | 26 MCP tools, 16 client setup targets, 90 HTTP routes, Code Mode stubs |
 | Research | Query graph, web-as-database queries, evidence packets, trust graph, durable task runtime |
+| Agent CLI | `jiro agent`: one command, cited comparison table, saved report, memory cache |
 | Context | `POST /context` with token budgets, freshness and domain filters |
 | Ops | Per-engine health, demoting breaker, scheduled canary, audit log |
 | Measurement | `examples/aeo_visibility.py` for AEO/GEO share-of-voice sweeps |

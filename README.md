@@ -16,7 +16,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
 [![Container](https://img.shields.io/badge/ghcr.io-jiro-2496ed)](https://github.com/DevAnimecx/jiro/pkgs/container/jiro)
 
-[Quick start](#quick-start) · [Docs](docs/README.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [MCP Apps](docs/mcp-apps.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Docs](docs/README.md) · [Agent](docs/agent.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [MCP Apps](docs/mcp-apps.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -46,6 +46,7 @@ your agent -> Jiro -> Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Ya
 | Search engines | **9** | Usually 1-3 |
 | Social platforms | **12** | Rare |
 | Cited evidence, not just links | **Yes** | No |
+| One-command cited research | **Yes** | No |
 | Scrapers repair themselves | **Yes** | No |
 | MCP server for agents | **26 tools** | Rare |
 | Data leaves your network | **No** | Yes |
@@ -71,6 +72,22 @@ jiro connect            # detect every installed MCP client
 jiro connect cursor     # or name one of 16 clients
 jiro connect --list
 ```
+
+## One command research
+
+The shortest path from a question to a cited comparison table:
+
+```bash
+jiro agent "Research the top 5 competitors to JiroSearch. For each: pricing, features, GitHub stars, last update. Cite all sources."
+```
+
+It discovers the entities, searches and reads the sources, quotes a value for
+each cell, flags disagreements, writes `jiro_research/<slug>.md` and `.json`,
+stores an episode, and records trust evidence. The same question on the next run
+returns the saved report in under a second. No model is required; `--json` gives
+the machine-readable report, `--no-llm` proves the offline path.
+
+See [docs/agent.md](docs/agent.md) for the pipeline, flags and limits.
 
 Jiro binds to `127.0.0.1` with auth off by default. Before exposing it to a network, set
 `JIRO_AUTH__ENABLED=true` and a >=32-byte `JIRO_AUTH__JWT_SECRET`. On a fresh database, set

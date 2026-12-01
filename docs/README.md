@@ -13,6 +13,7 @@ your machine or your server.
 | Guide | What it covers |
 |-------|----------------|
 | [Install and quick start](../README.md#quick-start) | `pip install jirosearch`, `jiro serve`, first request |
+| [One-command research](agent.md) | `jiro agent "..."`: table, citations, saved report, memory cache |
 | [MCP Integration](mcp.md) | Connect Claude Desktop, Claude Code, Cursor, OpenCode, Codex, Zed, Cline and more |
 | [Code Mode](codemode.md) | Generate Python/JS stubs and run agent code in the sandbox |
 | [Agent-to-agent](a2a.md) | Register peers, delegate tasks by role, keep provenance |
