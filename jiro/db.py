@@ -795,6 +795,46 @@ CREATE TABLE IF NOT EXISTS watch_events (
 );
 CREATE INDEX IF NOT EXISTS idx_watch_events_owner
     ON watch_events(owner_key_id, ts);
+
+-- Self-healing scrapers (jiro/heal). Additive: the current schema for each
+-- scraper is one row; every repair attempt is an append-only patch record.
+CREATE TABLE IF NOT EXISTS heal_schemas (
+    scraper         TEXT PRIMARY KEY,
+    version         INTEGER NOT NULL DEFAULT 1,
+    schema          TEXT NOT NULL DEFAULT '{}',
+    needs_review    INTEGER NOT NULL DEFAULT 0,
+    updated_at      REAL NOT NULL
+);
+
+-- Before/after JSON is kept verbatim so `jiro logs --heal` can show the diff
+-- and an operator can roll back by re-applying the previous version.
+CREATE TABLE IF NOT EXISTS heal_patches (
+    id               TEXT PRIMARY KEY,
+    scraper          TEXT NOT NULL,
+    status           TEXT NOT NULL,             -- applied | fallback | dry_run
+    before_schema    TEXT NOT NULL DEFAULT '{}',
+    after_schema     TEXT NOT NULL DEFAULT '{}',
+    diff             TEXT NOT NULL DEFAULT '',
+    pass_rate        REAL NOT NULL DEFAULT 0,
+    sample_count     INTEGER NOT NULL DEFAULT 0,
+    source           TEXT NOT NULL DEFAULT 'heuristic',
+    error            TEXT,
+    review_required  INTEGER NOT NULL DEFAULT 0,
+    created_at       REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_heal_patches_scraper
+    ON heal_patches(scraper, created_at DESC);
+
+-- Rolling DOM snapshots used to validate a repair against several pages.
+CREATE TABLE IF NOT EXISTS heal_samples (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    scraper      TEXT NOT NULL,
+    url          TEXT NOT NULL DEFAULT '',
+    html         TEXT NOT NULL,
+    captured_at  REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_heal_samples_scraper
+    ON heal_samples(scraper, captured_at DESC);
 """
 
 

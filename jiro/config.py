@@ -226,6 +226,15 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "semantic": False,              # opt-in ONNX embeddings
         "webhook_timeout_seconds": 10.0,
     },
+    "heal": {
+        # Self-healing scrapers (jiro/heal). See docs/heal.md.
+        "enabled": True,
+        "min_pass_rate": 0.8,           # accept a repair at/above this rate
+        "min_samples": 3,               # pages a candidate is tested on
+        "max_samples": 20,              # rolling samples kept per scraper
+        "max_dom_chars": 20000,         # DOM context sent to an LLM
+        "use_llm": True,                # BYOK/Ollama, heuristic fallback
+    },
     "memory": {
         # Cognitive memory (jiro/memory). See docs/memory.md.
         "enabled": True,

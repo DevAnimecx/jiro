@@ -24,6 +24,7 @@ from jiro.cli_memory import memory_app
 from jiro.cli_plugins import plugin_app
 from jiro.cli_thread import thread_app
 from jiro.config import Settings
+from jiro.heal.cli import heal_app
 from jiro.watch.cli import watch_app
 
 # Exit codes. Documented contract for scripts driving the CLI.
@@ -178,6 +179,7 @@ app.add_typer(graph_app, name="graph")
 app.add_typer(memory_app, name="memory")
 app.add_typer(thread_app, name="thread")
 app.add_typer(watch_app, name="watch")
+app.add_typer(heal_app, name="heal")
 
 
 @app.callback(invoke_without_command=True)
@@ -2085,10 +2087,19 @@ def cache_clear(
 def logs(
     lines: int = typer.Option(50, "--lines", "-n", help="Number of lines to show"),
     config: str = typer.Option(None, "--config", "-c"),
+    heal: bool = typer.Option(
+        False, "--heal", help="Show self-healing patches with before/after diffs"),
+    scraper: str = typer.Option(
+        None, "--scraper", help="Only show heal patches for one scraper"),
 ) -> None:
     """View recent Jiro log entries."""
     from jiro.cli_ui import console as _c, warning, error, rule
     settings = Settings.load(config)
+    if heal:
+        from jiro.heal.cli import show_history
+
+        asyncio.run(show_history(scraper, limit=max(1, lines)))
+        return
     log_file = settings.logging.get("file", "")
     if not log_file:
         _c.print(warning("Log file not configured. Set logging.file in config."))

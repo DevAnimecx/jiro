@@ -8,6 +8,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Self-healing scrapers ("Jiro fixes itself").** A selector that stops
+  matching is detected on the next scrape cycle, repaired from the page, tested
+  against sample pages, and hot-patched — or rejected with the previous schema
+  kept and the attempt flagged for review.
+  - `jiro/heal/detector.py`: selector missing, layout shift, schema mismatch,
+    blocked and upstream-error classification. Blocked pages are reported but
+    never "repaired".
+  - `jiro/heal/repair.py`: BYOK/Ollama JSON proposal first, deterministic
+    class/id/tag heuristic as the always-available fallback.
+  - `jiro/heal/validate.py`: a candidate passes only when at least
+    `min_pass_rate` (default 80%) of the sample pages yield records with every
+    required field.
+  - `jiro/heal/patch.py`: three additive tables — `heal_schemas`,
+    `heal_patches`, `heal_samples` — with an append-only before/after diff for
+    every attempt.
+  - `jiro/heal/fallback.py`: a failed or untrusted repair keeps the previous
+    version and sets `review_required`.
+  - `jiro heal` CLI: `--all`, `--scraper NAME`, `--dry-run`, `--history`;
+    `jiro logs --heal` prints the patches with their diffs.
+  - `tests/test_heal.py`: 42 tests covering detection, extraction, heuristic
+    and LLM repair, validation thresholds, fallback, storage, the end-to-end
+    rename-and-heal path, the extractor adapter and the CLI.
 - **Live web monitoring ("Jiro watches the web").** Durable URL, topic and
   social watches, checked by an in-process scheduler, with text diffs and
   proactive MCP events.

@@ -17,6 +17,7 @@ your machine or your server.
 | [Shaped Context](context.md) | `POST /context`: search, read and fit a token budget |
 | [Research Threads](threads.md) | Durable, steerable, resumable research: CLI, REST and MCP Tasks |
 | [Live Web Monitoring](watch.md) | Durable URL, topic and social watches with diffs and MCP event alerts |
+| [Self-Healing Scrapers](heal.md) | Detect a broken selector, repair it, validate and hot-patch |
 | [Answer Engine Visibility](answer-engine-visibility.md) | AEO, GEO and AIO: measure brand mentions and citations across engines |
 | [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker and the canary |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |

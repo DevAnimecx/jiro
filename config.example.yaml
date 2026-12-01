@@ -139,6 +139,14 @@ watch:
   semantic: false                   # opt-in ONNX embeddings (local model)
   webhook_timeout_seconds: 10
 
+heal:
+  enabled: true
+  min_pass_rate: 0.8                # accept a repair only at/above this rate
+  min_samples: 3                    # pages a candidate must be tested on
+  max_samples: 20                   # rolling page samples kept per scraper
+  max_dom_chars: 20000              # DOM context sent to an LLM, if enabled
+  use_llm: true                     # BYOK/Ollama first, heuristic fallback
+
 logging:
   level: info
   file: ""                      # e.g. ~/.jiro/jiro.log
