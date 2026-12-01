@@ -16,6 +16,7 @@ your machine or your server.
 | [MCP Integration](mcp.md) | Connect Claude Desktop, Claude Code, Cursor, OpenCode, Codex, Zed, Cline and more |
 | [Shaped Context](context.md) | `POST /context`: search, read and fit a token budget |
 | [Web Queries](web_query.md) | `web_query`: SQL-like facts with freshness, trust and domain filters |
+| [Trust Graph](trust.md) | Source reputation, corroboration edges, ranked reports and manual overrides |
 | [Research Threads](threads.md) | Durable, steerable, resumable research: CLI, REST and MCP Tasks |
 | [Live Web Monitoring](watch.md) | Durable URL, topic and social watches with diffs and MCP event alerts |
 | [Self-Healing Scrapers](heal.md) | Detect a broken selector, repair it, validate and hot-patch |

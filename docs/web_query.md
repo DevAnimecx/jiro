@@ -57,8 +57,9 @@ FROM web
 - `SELECT *` returns every available field.
 - `freshness` accepts `s`, `m`, `h`, `d`, `w`, `mo`, `y` and the spaced form
   (`2 weeks`).
-- `trust` is the Beta posterior from the memory trust graph (T4). Unknown
-  domains are scored at the prior (0.5 by default).
+- `trust` is the Beta posterior from the trust graph (T9, built on T4). Unknown
+  domains are scored at the prior (0.5 by default); a manual override wins over
+  the posterior. See [Trust Graph](trust.md).
 - Conditions combine with `AND` only. `OR` is rejected with a hint; run two
   queries and merge the facts instead.
 - The topic is a quoted string. Quotes inside a string are escaped by doubling
@@ -118,7 +119,8 @@ a clear "disabled" error instead of failing silently.
 
 ## Design notes
 
-- **No new datastore.** The executor reads the existing trust graph in SQLite.
+- **No new datastore.** The executor reads the existing trust graph in SQLite
+  and, unless `record_trust` is false, feeds the query's evidence back into it.
 - **No new scraper.** Page fetches reuse `jiro.extract.scrape_url`.
 - **No LLM requirement.** Claim extraction is deterministic; the LLM stays
   optional for other surfaces.

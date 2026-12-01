@@ -141,7 +141,8 @@ async def build_memory_service(settings: Any, db: Database) -> Optional[MemorySt
                                        "memory_procedures", "memory_provenance",
                                        "memory_outbox", "memory_domain_trust",
                                        "memory_url_snapshots",
-                                       "memory_engine_stats"])
+                                       "memory_engine_stats", "trust_edges",
+                                       "trust_overrides"])
     except Exception as exc:
         log.error("memory schema incomplete; memory disabled", extra={
             "error": str(exc)[:300],

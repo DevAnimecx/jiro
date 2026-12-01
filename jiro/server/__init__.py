@@ -507,6 +507,9 @@ def _mount_routers(app: FastAPI) -> None:
     # Memory: search, trust, temporal diff, dream, forget.
     from jiro.memory.api import router as memory_router
     app.include_router(memory_router)
+    # Source reputation graph, ranked report and manual overrides.
+    from jiro.trust.api import router as trust_router
+    app.include_router(trust_router)
     # Research threads: spawn, steer, pause, resume, collect.
     from jiro.threads.api import router as threads_router
     app.include_router(threads_router)

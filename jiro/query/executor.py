@@ -159,6 +159,8 @@ class WebQueryExecutor:
         facts = self._build_facts(spec, plan, packet, filtered)
         facts = self._sort_facts(facts, spec)
         facts = facts[:plan.limit]
+        trust_recorded = await self._record_trust(
+            facts, spec.topic, owner_key_id=owner_key_id)
         sources = self._collect_sources(facts, packet)
         confidence = round(
             sum(fact.confidence for fact in facts) / len(facts), 3
@@ -199,6 +201,7 @@ class WebQueryExecutor:
                 "fetched_pages": len(pages),
                 "fetch_failures": fetch_failures,
                 "engines": engines,
+                "trust_recorded": trust_recorded,
                 "elapsed_ms": int((time.perf_counter() - started) * 1000),
             },
             gaps=gaps,
@@ -361,6 +364,31 @@ class WebQueryExecutor:
 
         pairs = await asyncio.gather(*(one(host) for host in unique))
         return {host: score for host, score in pairs if score is not None}
+
+    async def _record_trust(
+        self, facts: List[Fact], topic: str, *,
+        owner_key_id: Optional[str],
+    ) -> int:
+        """Feed this query's evidence into the trust graph.
+
+        Recording is best-effort: a trust write must never turn a successful
+        query into a failed one. Only engines that expose ``record_query``
+        participate, so a plain read-only store stays read-only.
+        """
+        if not self._config.record_trust or not facts or self._trust is None:
+            return 0
+        recorder = getattr(self._trust, "record_query", None)
+        if recorder is None:
+            return 0
+        try:
+            report = await recorder(
+                facts, topic, owner_key_id=owner_key_id,
+                now=self._clock())
+        except Exception as exc:
+            log.warning("trust recording failed", extra={
+                "error": str(exc)[:240]})
+            return 0
+        return int(getattr(report, "recorded", 0) or 0)
 
     def _age_days(
         self, value: str, now: datetime,

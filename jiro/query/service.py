@@ -9,6 +9,7 @@ from jiro.log import get_logger
 from jiro.memory.trust import TrustStore
 from jiro.query.config import WebQueryConfig
 from jiro.query.executor import WebQueryExecutor
+from jiro.trust.graph import TrustEngine
 
 log = get_logger("jiro.query.app")
 
@@ -36,11 +37,12 @@ def build_web_query_executor(
         raw = getattr(settings, "raw", {}) or {}
         prior = ((raw.get("memory") or {}).get("trust") or {})
         try:
-            trust = TrustStore(
+            store = TrustStore(
                 db,
                 prior_alpha=float(prior.get("prior_alpha", 2.0)),
                 prior_beta=float(prior.get("prior_beta", 2.0)),
             )
+            trust = TrustEngine(db, store=store)
         except Exception as exc:
             log.warning("trust graph unavailable; using neutral trust", extra={
                 "error": str(exc)[:240]})

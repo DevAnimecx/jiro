@@ -14,6 +14,7 @@ DEFAULT_WEB_QUERY_CONFIG: dict[str, Any] = {
     "fetch_top": 3,
     "max_tokens": 1200,
     "parallel_engines": 3,
+    "record_trust": True,
 }
 
 
@@ -43,6 +44,7 @@ class WebQueryConfig:
     fetch_top: int = 3
     max_tokens: int = 1200
     parallel_engines: int = 3
+    record_trust: bool = True
 
     @classmethod
     def from_settings(cls, settings: Any) -> "WebQueryConfig":
@@ -68,6 +70,7 @@ class WebQueryConfig:
                 merged["max_tokens"], 1200, 200, 8000, "max_tokens"),
             parallel_engines=_as_int(
                 merged["parallel_engines"], 3, 1, 5, "parallel_engines"),
+            record_trust=_as_bool(merged["record_trust"], True),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -78,6 +81,7 @@ class WebQueryConfig:
             "fetch_top": self.fetch_top,
             "max_tokens": self.max_tokens,
             "parallel_engines": self.parallel_engines,
+            "record_trust": self.record_trust,
         }
 
 

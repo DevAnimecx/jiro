@@ -243,6 +243,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "fetch_top": 3,                 # pages fetched for claim extraction
         "max_tokens": 1200,             # packet budget
         "parallel_engines": 3,          # engines fanned out when engine='auto'
+        "record_trust": True,           # feed query evidence into the graph
     },
     "memory": {
         # Cognitive memory (jiro/memory). See docs/memory.md.

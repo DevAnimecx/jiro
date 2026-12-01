@@ -314,6 +314,42 @@ CREATE TABLE IF NOT EXISTS memory_domain_trust (
 CREATE INDEX IF NOT EXISTS idx_memory_trust_score
     ON memory_domain_trust(owner_key_id, alpha, beta);
 
+-- Trust graph edges (v0.6.0 T9). Nodes are domains; an edge records that two
+-- independent domains corroborated or contradicted the same claim. The graph is
+-- additive evidence for the posterior above, never a replacement for it: a
+-- domain with many corroborations still needs its own observations to move.
+CREATE TABLE IF NOT EXISTS trust_edges (
+    owner_key_id TEXT NOT NULL DEFAULT '',
+    source       TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    kind         TEXT NOT NULL DEFAULT 'corroborates',
+    topic        TEXT NOT NULL DEFAULT '',
+    weight       REAL NOT NULL DEFAULT 1.0,
+    observations INTEGER NOT NULL DEFAULT 1,
+    first_seen   REAL NOT NULL,
+    last_seen    REAL NOT NULL,
+    PRIMARY KEY (owner_key_id, source, target, kind, topic)
+);
+CREATE INDEX IF NOT EXISTS idx_trust_edges_source
+    ON trust_edges(owner_key_id, source, last_seen DESC);
+CREATE INDEX IF NOT EXISTS idx_trust_edges_target
+    ON trust_edges(owner_key_id, target, last_seen DESC);
+
+-- Manual overrides are a distinct, auditable decision. They win over the
+-- posterior when a score is read, but observations continue to accumulate
+-- underneath, so clearing an override reveals what the evidence says now.
+CREATE TABLE IF NOT EXISTS trust_overrides (
+    owner_key_id TEXT NOT NULL DEFAULT '',
+    domain       TEXT NOT NULL,
+    score        REAL NOT NULL,
+    reason       TEXT NOT NULL DEFAULT '',
+    created_at   REAL NOT NULL,
+    updated_at   REAL NOT NULL,
+    PRIMARY KEY (owner_key_id, domain)
+);
+CREATE INDEX IF NOT EXISTS idx_trust_overrides_owner
+    ON trust_overrides(owner_key_id, updated_at DESC);
+
 -- Temporal index: one row per distinct observation of a URL. Content is
 -- hashed so a re-scrape that did not change the page adds no row, which is what
 -- makes "what did this URL look like on date X" answerable without unbounded

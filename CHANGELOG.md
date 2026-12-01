@@ -8,6 +8,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Trust graph + source reputation ("Jiro knows who to trust").** The Beta
+  posterior from v0.5 becomes a graph: domain nodes, corroboration and
+  contradiction edges, four visible signals, a ranked report with confidence
+  intervals, and manual overrides that `web_query` honours.
+  - `jiro/trust/signal.py`: lexical cross-source comparison derives `accuracy`,
+    `freshness` (30-day half-life), `consistency` and `corroboration`. Similar
+    text with conflicting numbers is a contradiction; a domain never
+    corroborates itself.
+  - `jiro/trust/graph.py`: `TrustGraph` stores canonical, owner-scoped edges in
+    the new `trust_edges` table; `TrustEngine` combines the graph with the T4
+    `TrustStore` and feeds completed `web_query` results back as bounded
+    evidence.
+  - `jiro/trust/report.py`: ranked report with 95% Beta intervals, a 30-day
+    default window, and zero-width intervals for overrides.
+  - `jiro/trust/api.py`: `GET /trust?domain=`, `GET /trust/report`,
+    `GET /trust/graph`, `POST /trust/override`, `DELETE /trust/override`.
+  - `jiro trust` CLI: `--report`, `--days`, `--set DOMAIN --score`,
+    `--clear`, `--json`, plus a single-domain view with signals and edges.
+  - `memory_domain_trust` gains override awareness; `trust_overrides` stores
+    score, reason and timestamps, and observations keep accumulating underneath
+    so clearing an override reveals the current posterior.
+  - `web_query` records trust evidence after each query by default; a failed
+    trust write is logged and never fails the query. Disable with
+    `web_query.record_trust: false`.
+  - `docs/trust.md`: signals, calibration, CLI, REST and limitations.
+  - `tests/test_trust.py`: 50 tests covering signals, edge accumulation,
+    divergence after contradictions, the 20-query calibration range, overrides,
+    `web_query` filtering, lone sources not being rewarded, report windows, CLI
+    and REST owner scoping.
 - **Web-as-database ("Query the web like SQL").** `web_query` runs a restricted
   SQL-like query, filters by domain, freshness and the T4 trust graph, and
   returns sentence-level facts where every fact keeps the URL that supports it.

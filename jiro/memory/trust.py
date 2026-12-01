@@ -17,7 +17,7 @@ that a page is "true"; it is a calibrated record of past interactions.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
@@ -78,12 +78,14 @@ class TrustScore:
     components: Dict[str, float] = field(default_factory=dict)
     last_updated: Optional[float] = None
     known: bool = True
+    overridden: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "domain": self.domain,
             "score": round(self.score, 4),
             "known": self.known,
+            "overridden": self.overridden,
             "posterior": {"alpha": round(self.alpha, 4),
                           "beta": round(self.beta, 4)},
             "interactions": self.interactions,
@@ -94,6 +96,26 @@ class TrustScore:
                 "score is the Beta posterior mean over observed interactions; "
                 "it is not a truth probability"
             ),
+        }
+
+
+@dataclass(frozen=True)
+class TrustOverride:
+    """A manual score that wins over the posterior until it is cleared."""
+
+    domain: str
+    score: float
+    reason: str = ""
+    created_at: Optional[float] = None
+    updated_at: Optional[float] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "domain": self.domain,
+            "score": round(self.score, 4),
+            "reason": self.reason,
+            "created_at": to_iso(self.created_at),
+            "updated_at": to_iso(self.updated_at),
         }
 
 
@@ -220,13 +242,15 @@ class TrustStore:
         self, domain: str, *, owner_key_id: Optional[str] = None
     ) -> TrustScore:
         host = normalise_domain(domain)
+        owner = owner_key_id or ""
+        override = await self.get_override(host, owner_key_id=owner)
         row = await self._db.fetchone(
             "SELECT * FROM memory_domain_trust"
             " WHERE owner_key_id = ? AND domain = ?",
-            (owner_key_id or "", host),
+            (owner, host),
         )
         if row is None:
-            return TrustScore(
+            base = TrustScore(
                 domain=host,
                 score=self._prior_alpha / (self._prior_alpha + self._prior_beta),
                 alpha=self._prior_alpha,
@@ -237,20 +261,105 @@ class TrustStore:
                 },
                 known=False,
             )
-        return self._row_to_score(row)
+        else:
+            base = self._row_to_score(row)
+        if override is None:
+            return base
+        return replace(base, score=override.score, known=True, overridden=True)
+
+    async def get_override(
+        self, domain: str, *, owner_key_id: Optional[str] = None,
+    ) -> Optional[TrustOverride]:
+        host = normalise_domain(domain)
+        row = await self._db.fetchone(
+            "SELECT * FROM trust_overrides"
+            " WHERE owner_key_id = ? AND domain = ?",
+            (owner_key_id or "", host),
+        )
+        return self._row_to_override(row) if row else None
+
+    async def set_override(
+        self, domain: str, score: float, *, reason: str = "",
+        owner_key_id: Optional[str] = None, now: Optional[float] = None,
+    ) -> TrustScore:
+        """Pin a domain to a manual score. Observations keep accumulating."""
+        host = normalise_domain(domain)
+        value = float(score)
+        if not 0.0 <= value <= 1.0:
+            raise MemoryValidationError(
+                "score must be between 0.0 and 1.0",
+                details={"received": score},
+            )
+        observed = self._clock() if now is None else float(now)
+        owner = owner_key_id or ""
+        await self._db.execute(
+            "INSERT INTO trust_overrides("
+            " owner_key_id, domain, score, reason, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(owner_key_id, domain) DO UPDATE SET"
+            "  score = excluded.score, reason = excluded.reason,"
+            "  updated_at = excluded.updated_at",
+            (owner, host, value, str(reason or "")[:500], observed, observed),
+        )
+        return await self.get(host, owner_key_id=owner)
+
+    async def clear_override(
+        self, domain: str, *, owner_key_id: Optional[str] = None,
+    ) -> bool:
+        host = normalise_domain(domain)
+        owner = owner_key_id or ""
+        row = await self._db.fetchone(
+            "SELECT 1 AS present FROM trust_overrides"
+            " WHERE owner_key_id = ? AND domain = ?",
+            (owner, host),
+        )
+        if row is None:
+            return False
+        await self._db.execute(
+            "DELETE FROM trust_overrides WHERE owner_key_id = ? AND domain = ?",
+            (owner, host),
+        )
+        return True
+
+    async def overrides(
+        self, *, owner_key_id: Optional[str] = None, limit: int = 200,
+    ) -> List[TrustOverride]:
+        rows = await self._db.fetchall(
+            "SELECT * FROM trust_overrides WHERE owner_key_id = ?"
+            " ORDER BY updated_at DESC LIMIT ?",
+            (owner_key_id or "", max(1, min(int(limit), 500))),
+        )
+        return [self._row_to_override(row) for row in rows]
 
     async def top(
         self, *, owner_key_id: Optional[str] = None, limit: int = 20,
         min_interactions: int = 1,
     ) -> List[TrustScore]:
+        owner = owner_key_id or ""
+        cap = max(1, min(int(limit), 200))
         rows = await self._db.fetchall(
             "SELECT * FROM memory_domain_trust"
             " WHERE owner_key_id = ? AND interactions >= ?"
             " ORDER BY (alpha / (alpha + beta)) DESC, interactions DESC LIMIT ?",
-            (owner_key_id or "", max(1, int(min_interactions)),
-             max(1, min(int(limit), 200))),
+            (owner, max(1, int(min_interactions)), 200),
         )
-        return [self._row_to_score(row) for row in rows]
+        scores = {str(row["domain"]): self._row_to_score(row) for row in rows}
+        for override in await self.overrides(owner_key_id=owner, limit=200):
+            base = scores.get(override.domain) or TrustScore(
+                domain=override.domain,
+                score=self._prior_alpha / (self._prior_alpha + self._prior_beta),
+                alpha=self._prior_alpha,
+                beta=self._prior_beta,
+                known=False,
+            )
+            scores[override.domain] = replace(
+                base, score=override.score, known=True, overridden=True)
+        ordered = sorted(
+            scores.values(),
+            key=lambda item: (item.score, item.interactions),
+            reverse=True,
+        )
+        return ordered[:cap]
 
     async def distribution(
         self, *, owner_key_id: Optional[str] = None
@@ -278,15 +387,18 @@ class TrustStore:
         return buckets
 
     async def forget(self, *, owner_key_id: Optional[str] = None) -> int:
+        owner = owner_key_id or ""
         row = await self._db.fetchone(
             "SELECT COUNT(*) AS n FROM memory_domain_trust WHERE owner_key_id = ?",
-            (owner_key_id or "",),
+            (owner,),
         )
         count = int(row["n"]) if row else 0
         await self._db.execute(
-            "DELETE FROM memory_domain_trust WHERE owner_key_id = ?",
-            (owner_key_id or "",),
-        )
+            "DELETE FROM memory_domain_trust WHERE owner_key_id = ?", (owner,))
+        await self._db.execute(
+            "DELETE FROM trust_overrides WHERE owner_key_id = ?", (owner,))
+        await self._db.execute(
+            "DELETE FROM trust_edges WHERE owner_key_id = ?", (owner,))
         return count
 
     def _row_to_score(self, row: Any) -> TrustScore:
@@ -308,10 +420,20 @@ class TrustStore:
             last_updated=float(row["last_updated"]),
         )
 
+    def _row_to_override(self, row: Any) -> TrustOverride:
+        return TrustOverride(
+            domain=str(row["domain"]),
+            score=float(row["score"]),
+            reason=str(row["reason"] or ""),
+            created_at=float(row["created_at"]),
+            updated_at=float(row["updated_at"]),
+        )
+
 
 __all__ = [
     "COMPONENT_ALPHA",
     "OUTCOMES",
+    "TrustOverride",
     "TrustScore",
     "TrustStore",
     "normalise_domain",
