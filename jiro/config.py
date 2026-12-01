@@ -224,6 +224,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "model": "",            # empty = the project's configured model
             "dimensions": 384,
             "fail_open": True,      # provider failure falls back to lexical
+            # auto | onnx | hash | sentence-transformers. "auto" prefers a
+            # local ONNX MiniLM model, then sentence-transformers, then the
+            # deterministic hashing embedder. No backend calls an API.
+            "backend": "auto",
+            "model_path": "",       # ONNX file; empty = ~/.jiro/models/all-MiniLM-L6-v2.onnx
         },
         "outbox": {
             # Durable deferred writes, so a task result and its episode cannot
@@ -235,6 +240,28 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         },
         "auto_episodes": True,        # terminal tasks produce episodic records
         "promotion_min_evaluations": 2,  # gates procedural promotion
+        # Empty keeps memory in the main database (upgrade-safe). Set to
+        # "jiro_memory.db" for a dedicated single-file memory store.
+        "database_path": "",
+        "dream": {
+            # Offline consolidation: dedupe near-identical episodes, expire
+            # working memory, apply retention. 0 disables the scheduler;
+            # POST /memory/dream always runs on demand.
+            "interval_seconds": 3600,
+            "near_duplicate_threshold": 0.85,
+        },
+        "trust": {
+            # Beta prior for a domain nobody has interacted with yet.
+            "prior_alpha": 2.0,
+            "prior_beta": 2.0,
+        },
+        "procedural": {
+            "min_attempts": 3,      # before an engine recommendation is confident
+        },
+        "temporal": {
+            "max_content_chars": 200000,
+            "retention_days": 0,    # 0 keeps URL snapshots indefinitely
+        },
     },
     "llm": {
         "provider": "openai",       # openai | anthropic | gemini | openrouter | ollama

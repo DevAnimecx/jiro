@@ -17,6 +17,7 @@ from jiro.auth import AuthContext
 from jiro.cache import CacheManager
 from jiro.errors import EngineError
 from jiro.log import get_logger
+from jiro.memory.hooks import record_search as record_memory_search
 from jiro.models import SearchRequest, SearchResponse, MultiQuerySearchRequest
 from jiro.server.deps import (
     get_audit_logger_dep,
@@ -131,6 +132,13 @@ async def search_get(
         robots_allowed=True,  # If we got here, it was allowed
     )
 
+    await record_memory_search(
+        request, query=q,
+        engine=str(result.search_metadata.get("engine") or engine),
+        results=result.organic_results, duration_ms=latency_ms,
+        cached=bool(result.search_metadata.get("cached", False)),
+    )
+
     result.search_metadata["latency_ms"] = round(latency_ms, 1)
     data = result.model_dump()
 
@@ -183,6 +191,11 @@ async def search_post(
             cached=False, results_count=0, key_id=key_id, ip=ip,
             error=exc.message,
         )
+        await record_memory_search(
+            request, query=body.q, engine=body.engine, results=(),
+            duration_ms=latency_ms, status="error",
+            error_code=str(getattr(exc, "code", "engine_error")),
+        )
         raise
 
     latency_ms = (time.perf_counter() - started) * 1000
@@ -200,6 +213,13 @@ async def search_post(
         key_id=key_id, ip=ip,
         robots_checked=orchestrator.robots is not None,
         robots_allowed=True,
+    )
+
+    await record_memory_search(
+        request, query=body.q,
+        engine=str(result.search_metadata.get("engine") or body.engine),
+        results=result.organic_results, duration_ms=latency_ms,
+        cached=bool(result.search_metadata.get("cached", False)),
     )
 
     result.search_metadata["latency_ms"] = round(latency_ms, 1)
@@ -252,6 +272,12 @@ async def search_batch(
             result = await orchestrator.search(req)
             data = result.model_dump()
             data["query"] = q
+            await record_memory_search(
+                request, query=q,
+                engine=str(result.search_metadata.get("engine") or engine),
+                results=result.organic_results,
+                cached=bool(result.search_metadata.get("cached", False)),
+            )
             return data
         except Exception:
             # SECURITY: Log full exception server-side only, return generic message to client

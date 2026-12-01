@@ -689,6 +689,98 @@ class SqlMemoryRepository(MemoryRepository):
         rows = await self._db.fetchall(sql, tuple(params))
         return [row_to_record(r) for r in rows]
 
+    async def list_owner(
+        self, *, owner_key_id: Optional[str], limit: int = 2000,
+        types: Tuple[MemoryType, ...] = (),
+    ) -> List[MemoryRecord]:
+        """Active records for one owner, oldest first.
+
+        Used by the dream pass, which needs a stable canonical order rather than
+        a relevance ranking. Bounded by ``limit`` like every other read.
+        """
+        sql = (
+            f"SELECT {_MEMORY_COLUMNS} FROM memories"
+            " WHERE owner_key_id IS ? AND status = 'active'"
+        )
+        params: List[Any] = [owner_key_id]
+        if types:
+            placeholders = ", ".join("?" for _ in types)
+            sql += f" AND type IN ({placeholders})"
+            params.extend(t.value for t in types)
+        sql += " ORDER BY created_at ASC, id ASC LIMIT ?"
+        params.append(max(1, min(int(limit), 10_000)))
+        rows = await self._db.fetchall(sql, tuple(params))
+        return [row_to_record(r) for r in rows]
+
+    async def list_pending_embeddings(
+        self, *, limit: int = 50
+    ) -> List[MemoryRecord]:
+        """Active records missing a usable vector, across every owner.
+
+        Embedding is a local maintenance pass, so it must not be limited to the
+        anonymous namespace: an authenticated deployment would otherwise never
+        populate its vector index.
+        """
+        rows = await self._db.fetchall(
+            f"SELECT {_MEMORY_COLUMNS} FROM memories"
+            " WHERE status = 'active'"
+            "   AND embedding_status IN ('missing', 'failed', 'pending')"
+            "   AND content_text <> ''"
+            " ORDER BY created_at ASC, id ASC LIMIT ?",
+            (max(1, min(int(limit), 2000)),),
+        )
+        return [row_to_record(row) for row in rows]
+
+    async def store_stats(
+        self, *, owner_key_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Live counts by type and status, for ``GET /memory/stats``."""
+        rows = await self._db.fetchall(
+            "SELECT type, status, COUNT(*) AS n FROM memories"
+            " WHERE owner_key_id IS ? GROUP BY type, status",
+            (owner_key_id,),
+        )
+        by_type: Dict[str, int] = {t.value: 0 for t in MemoryType}
+        by_status: Dict[str, int] = {}
+        total = 0
+        for row in rows:
+            count = int(row["n"])
+            status = str(row["status"])
+            by_status[status] = by_status.get(status, 0) + count
+            if status not in ("deleted", "expired"):
+                by_type[str(row["type"])] = by_type.get(str(row["type"]), 0) + count
+                total += count
+        return {"total": total, "by_type": by_type, "by_status": by_status}
+
+    async def purge_owner(self, *, owner_key_id: Optional[str]) -> int:
+        """Physically erase every memory for one owner. Returns the count."""
+        rows = await self._db.fetchall(
+            "SELECT id FROM memories WHERE owner_key_id IS ?",
+            (owner_key_id,),
+        )
+        removed = 0
+        for row in rows:
+            if await self.purge(
+                owner_key_id=owner_key_id, memory_id=str(row["id"])):
+                removed += 1
+        return removed
+
+    async def purge_scope(
+        self, *, owner_key_id: Optional[str], scope: MemoryScope
+    ) -> int:
+        """Physically erase every memory in one scope."""
+        rows = await self._db.fetchall(
+            "SELECT id FROM memories"
+            " WHERE owner_key_id IS ? AND scope_kind = ? AND scope_id = ?",
+            (owner_key_id, scope.kind.value, scope.scope_id),
+        )
+        removed = 0
+        for row in rows:
+            if await self.purge(
+                owner_key_id=owner_key_id, memory_id=str(row["id"])):
+                removed += 1
+        return removed
+
     # ----------------------------------------------------------- type specifics
     async def get_fact(self, memory_id: str) -> Optional[MemoryFact]:
         row = await self._db.fetchone(

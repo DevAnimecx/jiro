@@ -20,6 +20,7 @@ from rich.progress import Progress, TextColumn
 from rich.table import Table
 
 from jiro import __version__
+from jiro.cli_memory import memory_app
 from jiro.cli_plugins import plugin_app
 from jiro.config import Settings
 
@@ -172,6 +173,7 @@ app.add_typer(social_app, name="social")
 app.add_typer(ai_app, name="ai")
 app.add_typer(tasks_app, name="tasks")
 app.add_typer(graph_app, name="graph")
+app.add_typer(memory_app, name="memory")
 
 
 @app.callback(invoke_without_command=True)

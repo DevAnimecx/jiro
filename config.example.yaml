@@ -69,6 +69,44 @@ agent:
   max_sources: 8
   max_snippets_per_source: 3
 
+memory:
+  enabled: true
+  # "" keeps memory in the application database (upgrade-safe).
+  # "jiro_memory.db" gives memory its own single SQLite file beside db.path.
+  database_path: ""
+  auto_episodes: true
+  working_capacity: 50
+  working_ttl_seconds: 3600
+  episodic_retention_days: 90
+  semantic_retention_days: 0        # 0 = keep indefinitely
+  procedural_retention_days: 0
+  max_memories_per_scope: 2000
+  default_retrieval_limit: 10
+  max_retrieval_limit: 100
+  promotion_min_evaluations: 2
+  embedding:
+    enabled: false
+    backend: auto                   # auto | onnx | hash | sentence-transformers
+    model_path: ""                  # empty = ~/.jiro/models/all-MiniLM-L6-v2.onnx
+    dimensions: 384
+    fail_open: true                 # provider failure falls back to lexical
+  outbox:
+    enabled: true
+    drain_interval_seconds: 5.0
+    max_attempts: 5
+    batch_size: 50
+  dream:
+    interval_seconds: 3600          # 0 disables the scheduler; POST /memory/dream works
+    near_duplicate_threshold: 0.85
+  trust:
+    prior_alpha: 2.0
+    prior_beta: 2.0
+  procedural:
+    min_attempts: 3                 # evidence before an engine recommendation
+  temporal:
+    max_content_chars: 200000
+    retention_days: 0               # 0 keeps URL snapshots indefinitely
+
 logging:
   level: info
   file: ""                      # e.g. ~/.jiro/jiro.log

@@ -25,9 +25,13 @@ silently mixing.
 from __future__ import annotations
 
 import abc
+import asyncio
+import hashlib
+import importlib.util
 import math
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from jiro.log import get_logger
@@ -38,6 +42,10 @@ log = get_logger("jiro.memory.embeddings")
 #: A vector whose L2 norm is below this is treated as degenerate. A real
 #: embedding from any current model has a norm well above 1.
 MIN_VECTOR_NORM = 1e-6
+
+#: Default ONNX model location. The file is deliberately not bundled: the
+#: Docker image stays small and a bare install still works via the hash backend.
+DEFAULT_ONNX_MODEL = "~/.jiro/models/all-MiniLM-L6-v2.onnx"
 
 
 @dataclass(frozen=True)
@@ -170,6 +178,185 @@ class LocalEmbeddingProvider(EmbeddingProvider):
         return results
 
 
+class HashingEmbeddingProvider(EmbeddingProvider):
+    """Deterministic, dependency-free local embedder.
+
+    Signed feature hashing over word unigrams and bigrams. This is **not** a
+    semantic model: it is a stable lexical vector that keeps the vector path
+    usable on a bare offline install. The model id records that fact, so these
+    vectors are never compared with vectors from a real model.
+    """
+
+    MODEL_ID = "jiro-hash-v1"
+
+    def __init__(self, *, dimensions: int = 384) -> None:
+        if dimensions < 8:
+            raise MemoryProviderError("hash embedding needs at least 8 dimensions")
+        self._dimensions = dimensions
+
+    @property
+    def model_id(self) -> str:
+        return self.MODEL_ID
+
+    @property
+    def dimensions(self) -> int:
+        return self._dimensions
+
+    async def embed(self, texts: Sequence[str]) -> List[EmbeddingResult]:
+        from jiro.memory.validation import normalise_text
+
+        results: List[EmbeddingResult] = []
+        for text in texts:
+            vector = [0.0] * self._dimensions
+            tokens = normalise_text(text).split()
+            for token in tokens:
+                self._add(vector, token, 1.0)
+            for left, right in zip(tokens, tokens[1:]):
+                self._add(vector, f"{left}_{right}", 0.5)
+            norm = math.sqrt(sum(value * value for value in vector))
+            if norm < MIN_VECTOR_NORM:
+                raise MemoryProviderError(
+                    "hash embedding produced a zero vector; the text has no "
+                    "indexable tokens"
+                )
+            results.append(EmbeddingResult(
+                vector=[value / norm for value in vector],
+                model=self.MODEL_ID,
+                dimensions=self._dimensions,
+            ))
+        return results
+
+    def _add(self, vector: List[float], feature: str, weight: float) -> None:
+        digest = hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest()
+        index = int.from_bytes(digest[:4], "big") % self._dimensions
+        sign = 1.0 if digest[4] & 1 else -1.0
+        vector[index] += sign * weight
+
+
+class OnnxEmbeddingProvider(EmbeddingProvider):
+    """Local ONNX MiniLM embeddings. No API calls, no network access.
+
+    Loads ``all-MiniLM-L6-v2.onnx`` (about 22MB) plus its ``tokenizer.json``
+    once, then runs mean-pooled inference in a worker thread so the event loop
+    is not blocked. Missing runtime or model files are reported as a provider
+    error; the adapter then falls back to lexical retrieval.
+    """
+
+    def __init__(
+        self, model_path: Optional[str] = None, *,
+        tokenizer_path: Optional[str] = None, dimensions: int = 384,
+    ) -> None:
+        self._model_path = Path(
+            model_path or DEFAULT_ONNX_MODEL).expanduser()
+        self._tokenizer_path = Path(
+            tokenizer_path).expanduser() if tokenizer_path else (
+                self._model_path.with_name("tokenizer.json"))
+        self._dimensions = dimensions
+        self._session: Any = None
+        self._tokenizer: Any = None
+        self._lock = asyncio.Lock()
+
+    @property
+    def model_id(self) -> str:
+        return f"onnx:{self._model_path.name}"
+
+    @property
+    def dimensions(self) -> int:
+        return self._dimensions
+
+    @classmethod
+    def available(cls, model_path: Optional[str] = None) -> bool:
+        path = Path(model_path or DEFAULT_ONNX_MODEL).expanduser()
+        if importlib.util.find_spec("onnxruntime") is None:
+            return False
+        if importlib.util.find_spec("tokenizers") is None:
+            return False
+        return path.is_file() and path.with_name("tokenizer.json").is_file()
+
+    async def embed(self, texts: Sequence[str]) -> List[EmbeddingResult]:
+        if not texts:
+            return []
+        await self._ensure_loaded()
+        vectors = await asyncio.to_thread(self._embed_sync, list(texts))
+        results: List[EmbeddingResult] = []
+        for vector in vectors:
+            result = EmbeddingResult(
+                vector=vector, model=self.model_id, dimensions=len(vector))
+            if result.is_degenerate():
+                raise MemoryProviderError(
+                    "ONNX model returned a degenerate vector")
+            results.append(result)
+        return results
+
+    async def _ensure_loaded(self) -> None:
+        if self._session is not None:
+            return
+        async with self._lock:
+            if self._session is not None:
+                return
+            if not self._model_path.is_file():
+                raise MemoryProviderError(
+                    f"ONNX model not found at {self._model_path}; download "
+                    "all-MiniLM-L6-v2.onnx or use embedding.backend: hash")
+            if not self._tokenizer_path.is_file():
+                raise MemoryProviderError(
+                    f"tokenizer.json not found at {self._tokenizer_path}")
+            try:
+                import onnxruntime  # type: ignore
+                from tokenizers import Tokenizer  # type: ignore
+
+                session = onnxruntime.InferenceSession(
+                    str(self._model_path),
+                    providers=["CPUExecutionProvider"],
+                )
+                tokenizer = Tokenizer.from_file(str(self._tokenizer_path))
+                tokenizer.enable_truncation(max_length=256)
+                tokenizer.enable_padding()
+            except Exception as exc:
+                raise MemoryProviderError(
+                    f"could not load ONNX embedding model: {exc}") from exc
+            self._session = session
+            self._tokenizer = tokenizer
+
+    def _embed_sync(self, texts: List[str]) -> List[List[float]]:
+        encodings = self._tokenizer.encode_batch(texts)
+        input_ids = [e.ids for e in encodings]
+        attention = [e.attention_mask for e in encodings]
+        type_ids = [e.type_ids for e in encodings]
+        feeds = {
+            "input_ids": input_ids,
+            "attention_mask": attention,
+            "token_type_ids": type_ids,
+        }
+        names = {item.name for item in self._session.get_inputs()}
+        feeds = {key: value for key, value in feeds.items() if key in names}
+        outputs = self._session.run(None, feeds)
+        hidden = outputs[0]
+        return [self._pool(hidden[i], attention[i]) for i in range(len(texts))]
+
+    def _pool(self, hidden: Any, mask: List[int]) -> List[float]:
+        # A 2D output is already a sentence embedding; a 3D output is
+        # token-level and needs mean pooling over the attention mask.
+        if hasattr(hidden, "ndim") and hidden.ndim == 2:
+            vector = [float(x) for x in hidden]
+        else:
+            total = [0.0] * len(hidden[0])
+            used = 0
+            for row, keep in zip(hidden, mask):
+                if not keep:
+                    continue
+                used += 1
+                for index, value in enumerate(row):
+                    total[index] += float(value)
+            if used == 0:
+                raise MemoryProviderError("ONNX tokenizer produced an empty sequence")
+            vector = [value / used for value in total]
+        norm = math.sqrt(sum(value * value for value in vector))
+        if norm < MIN_VECTOR_NORM:
+            raise MemoryProviderError("ONNX model returned a zero vector")
+        return [value / norm for value in vector]
+
+
 @dataclass
 class EmbeddingAdapter:
     """Thin wrapper adding batching, caching and failure tolerance.
@@ -291,6 +478,35 @@ def cosine(left: Sequence[float], right: Sequence[float]) -> float:
     return dot / (math.sqrt(left_norm) * math.sqrt(right_norm))
 
 
+def _build_provider(config: Any) -> EmbeddingProvider:
+    """Pick a local provider. Never contacts a network."""
+    backend = str(getattr(config, "embedding_backend", "auto") or "auto")
+    dimensions = int(getattr(config, "embedding_dimensions", 384))
+    model_path = str(getattr(config, "embedding_model_path", "") or "")
+    model_name = str(getattr(config, "embedding_model", "") or "") or None
+
+    if backend == "hash":
+        return HashingEmbeddingProvider(dimensions=dimensions)
+    if backend == "onnx":
+        if not OnnxEmbeddingProvider.available(model_path or None):
+            raise MemoryProviderError(
+                "ONNX backend requested but onnxruntime, tokenizers or the "
+                f"model at {model_path or DEFAULT_ONNX_MODEL} is missing")
+        return OnnxEmbeddingProvider(model_path or None, dimensions=dimensions)
+    if backend == "sentence-transformers":
+        return LocalEmbeddingProvider(model_name, dimensions=dimensions)
+
+    # auto: prefer a real local model, fall back to the deterministic hash
+    # embedder so enabling embeddings never fails for lack of a download.
+    if OnnxEmbeddingProvider.available(model_path or None):
+        return OnnxEmbeddingProvider(model_path or None, dimensions=dimensions)
+    if importlib.util.find_spec("sentence_transformers") is not None:
+        return LocalEmbeddingProvider(model_name, dimensions=dimensions)
+    log.info("no local embedding model installed; using deterministic hash "
+             "embeddings (model_id=%s)", HashingEmbeddingProvider.MODEL_ID)
+    return HashingEmbeddingProvider(dimensions=dimensions)
+
+
 def build_adapter(
     config: Any, *, metrics: Optional[Any] = None
 ) -> EmbeddingAdapter:
@@ -306,10 +522,7 @@ def build_adapter(
                 available=False, disabled_reason="disabled by configuration"),
         )
     try:
-        provider = LocalEmbeddingProvider(
-            config.embedding_model or None,
-            dimensions=config.embedding_dimensions,
-        )
+        provider = _build_provider(config)
     except Exception as exc:  # pragma: no cover - defensive
         log.warning("embedding provider could not be constructed",
                     extra={"error": str(exc)[:200]})
@@ -326,11 +539,14 @@ def build_adapter(
 
 
 __all__ = [
+    "DEFAULT_ONNX_MODEL",
     "MIN_VECTOR_NORM",
     "EmbeddingAdapter",
     "EmbeddingProvider",
     "EmbeddingResult",
+    "HashingEmbeddingProvider",
     "LocalEmbeddingProvider",
+    "OnnxEmbeddingProvider",
     "ProviderHealth",
     "build_adapter",
     "cosine",

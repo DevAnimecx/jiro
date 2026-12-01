@@ -141,9 +141,15 @@ def create_app(settings: Optional[Settings] = None,
         )
 
         memory_service = await build_memory_service(settings, db)
+        app.state.memory_stack = memory_service
         app.state.memory = memory_service.service if memory_service else None
         app.state.memory_outbox = memory_service.outbox if memory_service else None
         app.state.memory_bridge = memory_service.bridge if memory_service else None
+        app.state.memory_trust = memory_service.trust if memory_service else None
+        app.state.memory_temporal = memory_service.temporal if memory_service else None
+        app.state.memory_engines = memory_service.engines if memory_service else None
+        app.state.memory_dreamer = memory_service.dreamer if memory_service else None
+        app.state.memory_recorder = memory_service.recorder if memory_service else None
 
         # --- durable task runtime -------------------------------------------
         # Started after the collaborators the built-in handlers need exist, and
@@ -177,9 +183,12 @@ def create_app(settings: Optional[Settings] = None,
         })
         if memory_service is not None:
             await memory_service.outbox.start()
+            await memory_service.start_background()
             log.info("memory system ready", extra={
                 "enabled": memory_service.service.config.enabled,
                 "embedding": memory_service.service.stats()["embedding"]["enabled"],
+                "database": ("dedicated" if memory_service.database is not None
+                             else "application"),
             })
 
         # MCP over HTTP: shared protocol engine + session store
@@ -220,7 +229,7 @@ def create_app(settings: Optional[Settings] = None,
             # outbox still needs to drain what those outcomes queued.
             await runtime.stop()
             if memory_service is not None:
-                await memory_service.outbox.stop()
+                await memory_service.close()
             cleanup_task.cancel()
             await mcp_server.stop()
             await canary.stop()
@@ -424,6 +433,9 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(compliance.router)
     app.include_router(plugins.router)
     app.include_router(analytics_v2.router)
+    # Memory: search, trust, temporal diff, dream, forget.
+    from jiro.memory.api import router as memory_router
+    app.include_router(memory_router)
     # OAuth discovery, client registration and token exchange for MCP.
     app.include_router(oauth.router)
     # Read-only skill documents: /mcp/skills, /mcp/skills/manifest, ...

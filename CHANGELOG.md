@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.6.0] - 2026-11-30
 
+### Added
+- **Agent memory layer ("Jiro Remembers").** Built-in, local, single-file
+  memory — no Mem0, Zep, Letta, Postgres or Redis.
+  - `jiro/memory/trust.py`: rolling per-domain trust with a Beta posterior and
+    four EWMA evidence components (accuracy, freshness, consistency,
+    corroboration). No hand-set tiers.
+  - `jiro/memory/temporal.py`: content-hashed URL snapshots with timeline,
+    diff, staleness and retention. Re-scraping an unchanged page adds no row.
+  - `jiro/memory/procedural.py`: engine outcome statistics per deterministic
+    query pattern, Laplace-smoothed, with an evidence-gated recommendation.
+  - `jiro/memory/dream.py`: scheduled or on-demand consolidation that expires
+    working memory, applies retention, and supersedes near-duplicate episodes
+    while keeping an auditable `superseded_by_id` link.
+  - `jiro/memory/semantic.py`: deterministic offline fact extraction plus an
+    optional LLM extractor (BYOK or local Ollama) that falls back offline.
+  - `jiro/memory/episodic.py`: every search, scrape and agent run becomes an
+    episode; writes are best-effort and never fail the request.
+  - `jiro/memory/store.py`: `sqlite-vec` nearest-neighbour search when the
+    extension is present, with a pure-Python cosine fallback.
+  - `jiro/memory/embeddings.py`: local ONNX MiniLM and deterministic hash
+    backends. No embedding backend calls an API.
+  - `jiro/memory/api.py`: `/memory/search`, `/trust`, `/timeline`, `/diff`,
+    `/stats`, `/engines`, `/facts`, `/extract`, `/snapshots`, `/dream`,
+    `/forget`. Identity comes from the authenticated key, never a parameter.
+  - `jiro memory` CLI: `search`, `stats`, `trust`, `timeline`, `diff`,
+    `engines`, `dream`, `forget`.
+  - `POST /memory/forget` hard-deletes memories, trust rows, snapshots, engine
+    statistics and indexed vectors, and returns a verification block.
+- Three additive tables: `memory_domain_trust`, `memory_url_snapshots`,
+  `memory_engine_stats`.
+- Optional `memory.database_path` for a dedicated `jiro_memory.db`; the default
+  keeps memory in the application database so existing installs lose nothing.
+- `tests/test_memory_nexus.py`: 87 tests covering trust, temporal diff,
+  consolidation, engine evidence, vectors, extraction, hooks and the REST API.
+
 ### Changed
 - Version 0.6.0, codename "Nexus".
 - Removed the last commercial-tier code: the `jiro_premium` package,

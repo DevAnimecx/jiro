@@ -35,12 +35,16 @@ Typical use::
 from __future__ import annotations
 
 from jiro.memory.config import MemoryConfig, RetrievalWeights
+from jiro.memory.dream import DreamReport, Dreamer
 from jiro.memory.embeddings import (
     EmbeddingAdapter,
     EmbeddingProvider,
     EmbeddingResult,
+    HashingEmbeddingProvider,
     LocalEmbeddingProvider,
+    OnnxEmbeddingProvider,
 )
+from jiro.memory.episodic import InteractionRecorder
 from jiro.memory.errors import (
     ContradictionError,
     EmbeddingUnavailable,
@@ -51,10 +55,12 @@ from jiro.memory.errors import (
     MemoryNotFound,
     MemoryProviderError,
     MemoryScopeError,
+    MemoryUnavailable,
     MemoryValidationError,
 )
 from jiro.memory.lifecycle import TRANSITIONS as MEMORY_TRANSITIONS
 from jiro.memory.outbox import MemoryOutbox
+from jiro.memory.procedural import EngineRecommendation, EngineStat, EngineTracker
 from jiro.memory.ranking import RankedRecord, Ranker
 from jiro.memory.repository import (
     MemoryRepository,
@@ -63,8 +69,12 @@ from jiro.memory.repository import (
     RetrievalQuery,
 )
 from jiro.memory.runtime_integration import TaskMemoryBridge
+from jiro.memory.semantic import ExtractedFact, LLMFactExtractor, extract_facts
 from jiro.memory.service import Contradiction, MemoryService
 from jiro.memory.sqlite_repo import SqlMemoryRepository
+from jiro.memory.store import MemoryVectorIndex
+from jiro.memory.temporal import Snapshot, SnapshotDiff, TemporalIndex
+from jiro.memory.trust import TrustScore, TrustStore
 from jiro.memory.types import (
     EmbeddingStatus,
     MemoryFact,
@@ -83,11 +93,20 @@ from jiro.memory.types import (
 __all__ = [
     "Contradiction",
     "ContradictionError",
+    "DreamReport",
+    "Dreamer",
     "EmbeddingAdapter",
     "EmbeddingProvider",
     "EmbeddingResult",
     "EmbeddingStatus",
     "EmbeddingUnavailable",
+    "EngineRecommendation",
+    "EngineStat",
+    "EngineTracker",
+    "ExtractedFact",
+    "HashingEmbeddingProvider",
+    "InteractionRecorder",
+    "LLMFactExtractor",
     "LocalEmbeddingProvider",
     "MEMORY_TRANSITIONS",
     "MemoryConfig",
@@ -108,8 +127,11 @@ __all__ = [
     "MemoryService",
     "MemoryStatus",
     "MemoryType",
+    "MemoryUnavailable",
     "MemoryValidationError",
+    "MemoryVectorIndex",
     "NewMemory",
+    "OnnxEmbeddingProvider",
     "Provenance",
     "RankedRecord",
     "Ranker",
@@ -117,8 +139,14 @@ __all__ = [
     "RetrievalQuery",
     "RetrievalWeights",
     "ScopeKind",
+    "Snapshot",
+    "SnapshotDiff",
     "SqlMemoryRepository",
     "TaskMemoryBridge",
+    "TemporalIndex",
+    "TrustScore",
+    "TrustStore",
     "Verification",
+    "extract_facts",
     "new_memory_id",
 ]

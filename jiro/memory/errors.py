@@ -116,6 +116,17 @@ class MemoryProviderError(MemoryError):
     status_code = 502
 
 
+class MemoryUnavailable(MemoryError):
+    """The memory subsystem is disabled or failed to initialise.
+
+    Distinct from an empty store: a caller should retry after fixing the
+    configuration rather than conclude there is nothing to remember.
+    """
+
+    code = "memory_unavailable"
+    status_code = 503
+
+
 def redact_text(text: str, *, max_chars: int = MAX_TEXT_CHARS) -> str:
     """Remove obvious credential material and cap the total length.
 
@@ -208,6 +219,7 @@ __all__ = [
     "MemoryNotFound",
     "MemoryProviderError",
     "MemoryScopeError",
+    "MemoryUnavailable",
     "MemoryValidationError",
     "REDACTED",
     "describe_scrubbing",

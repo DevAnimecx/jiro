@@ -7,18 +7,26 @@ plain callables handed across the boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import asyncio
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from jiro.db import Database
 from jiro.log import get_logger
 from jiro.memory.config import MemoryConfig
+from jiro.memory.dream import Dreamer
 from jiro.memory.embeddings import build_adapter
+from jiro.memory.episodic import InteractionRecorder
 from jiro.memory.errors import MemoryValidationError
 from jiro.memory.outbox import MemoryOutbox
+from jiro.memory.procedural import EngineTracker
 from jiro.memory.runtime_integration import TaskMemoryBridge
 from jiro.memory.service import MemoryService
 from jiro.memory.sqlite_repo import SqlMemoryRepository
+from jiro.memory.store import MemoryVectorIndex
+from jiro.memory.temporal import TemporalIndex
+from jiro.memory.trust import TrustStore
 from jiro.memory.types import MemoryScope, ScopeKind
 
 log = get_logger("jiro.memory.app")
@@ -26,11 +34,67 @@ log = get_logger("jiro.memory.app")
 
 @dataclass
 class MemoryStack:
-    """The three memory objects an application needs."""
+    """Everything an application needs from the memory subsystem."""
 
     service: MemoryService
     outbox: MemoryOutbox
     bridge: TaskMemoryBridge
+    trust: TrustStore
+    temporal: TemporalIndex
+    engines: EngineTracker
+    dreamer: Dreamer
+    recorder: InteractionRecorder
+    database: Optional[Database] = None
+    vector_store: Optional[MemoryVectorIndex] = None
+    _dream_task: Optional[asyncio.Task] = field(default=None, repr=False)
+
+    async def start_background(self) -> None:
+        """Start scheduled consolidation. A no-op when disabled."""
+        interval = self.service.config.dream_interval_seconds
+        if interval <= 0 or self._dream_task is not None:
+            return
+        self._dream_task = asyncio.create_task(
+            self._dream_loop(interval), name="jiro-memory-dream")
+
+    async def stop_background(self) -> None:
+        task = self._dream_task
+        self._dream_task = None
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):
+                pass
+
+    async def _dream_loop(self, interval: float) -> None:
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                await self.dreamer.run()
+            except asyncio.CancelledError:  # pragma: no cover - shutdown
+                raise
+            except Exception:
+                log.warning("scheduled memory dream failed", exc_info=True)
+
+    async def close(self) -> None:
+        """Stop background work and release a dedicated memory database."""
+        await self.stop_background()
+        await self.outbox.stop()
+        if self.vector_store is not None:
+            await self.vector_store.close()
+        if self.database is not None:
+            await self.database.close()
+
+
+def _resolve_memory_path(settings: Any, db: Database, configured: str) -> str:
+    """Resolve ``memory.database_path`` relative to the application database."""
+    path = Path(configured).expanduser()
+    if path.is_absolute():
+        return str(path)
+    base = Path(getattr(db, "path", "") or ".")
+    if str(base) == ":memory:":
+        return str(path)
+    return str(base.parent / path)
 
 
 async def build_memory_service(settings: Any, db: Database) -> Optional[MemoryStack]:
@@ -56,25 +120,69 @@ async def build_memory_service(settings: Any, db: Database) -> Optional[MemorySt
         log.info("memory disabled by configuration")
         return None
 
+    memory_db = db
+    owned_db: Optional[Database] = None
+    if config.database_path:
+        path = _resolve_memory_path(settings, db, config.database_path)
+        try:
+            owned_db = Database(path)
+            await owned_db.connect()
+            memory_db = owned_db
+            log.info("memory using dedicated database", extra={"path": path})
+        except Exception as exc:
+            log.error("dedicated memory database could not be opened; using "
+                      "the application database", extra={
+                          "error": str(exc)[:300], "path": path})
+            owned_db = None
+            memory_db = db
+
     try:
-        await db.verify_schema(["memories", "memory_facts", "memory_procedures",
-                                "memory_provenance", "memory_outbox"])
+        await memory_db.verify_schema(["memories", "memory_facts",
+                                       "memory_procedures", "memory_provenance",
+                                       "memory_outbox", "memory_domain_trust",
+                                       "memory_url_snapshots",
+                                       "memory_engine_stats"])
     except Exception as exc:
         log.error("memory schema incomplete; memory disabled", extra={
             "error": str(exc)[:300],
         })
+        if owned_db is not None:
+            await owned_db.close()
         return None
 
-    repo = SqlMemoryRepository(db)
-    service = MemoryService(repo, config, embeddings=build_adapter(config))
+    repo = SqlMemoryRepository(memory_db)
+    embeddings = build_adapter(config)
+    vector_store: Optional[MemoryVectorIndex] = None
+    if config.embedding_enabled:
+        vector_store = MemoryVectorIndex(
+            memory_db, dimensions=config.embedding_dimensions)
+        await vector_store.ensure()
+    service = MemoryService(
+        repo, config, embeddings=embeddings, vector_store=vector_store)
     outbox = MemoryOutbox(repo, config)
     bridge = TaskMemoryBridge(service, outbox, enabled=config.auto_episodes)
+    trust = TrustStore(
+        memory_db, prior_alpha=config.trust_prior_alpha,
+        prior_beta=config.trust_prior_beta)
+    temporal = TemporalIndex(
+        memory_db, max_content_chars=config.temporal_max_content_chars)
+    engines = EngineTracker(memory_db, min_attempts=config.engine_min_attempts)
+    dreamer = Dreamer(
+        service, near_duplicate_threshold=config.dream_near_duplicate_threshold)
+    recorder = InteractionRecorder(
+        service, temporal=temporal, engines=engines)
     try:
         await service.initialize()
     except Exception:
         log.exception("memory initialisation failed; memory disabled")
+        if owned_db is not None:
+            await owned_db.close()
         return None
-    return MemoryStack(service=service, outbox=outbox, bridge=bridge)
+    return MemoryStack(
+        service=service, outbox=outbox, bridge=bridge, trust=trust,
+        temporal=temporal, engines=engines, dreamer=dreamer,
+        recorder=recorder, database=owned_db, vector_store=vector_store,
+    )
 
 
 def episode_hook(bridge: Optional[TaskMemoryBridge]) -> Optional[Callable]:

@@ -125,6 +125,7 @@ class MemoryService:
         config: MemoryConfig,
         *,
         embeddings: Optional[EmbeddingAdapter] = None,
+        vector_store: Optional[Any] = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._repo = repo
@@ -135,6 +136,7 @@ class MemoryService:
                 available=False,
                 disabled_reason="no embedding provider configured"),
         )
+        self._vector_store = vector_store
         self._clock = clock
         self._ranker = Ranker(config)
 
@@ -147,6 +149,10 @@ class MemoryService:
     def repo(self) -> MemoryRepository:
         return self._repo
 
+    @property
+    def vector_store(self) -> Optional[Any]:
+        return self._vector_store
+
     def stats(self) -> Dict[str, Any]:
         return {
             "enabled": self._config.enabled,
@@ -156,6 +162,12 @@ class MemoryService:
                 "dimensions": self._embeddings.dimensions,
                 "reason": self._embeddings.health.disabled_reason,
             },
+            "vector_store": (
+                self._vector_store.describe()
+                if self._vector_store is not None else
+                {"backend": "disabled", "dimensions": None,
+                 "accelerated": False}
+            ),
             "weights": self._config.weights.as_dict(),
         }
 
@@ -845,6 +857,56 @@ class MemoryService:
         _ = vector_used
         return hits
 
+    async def vector_search(
+        self, query: str, *, scope: Optional[MemoryScope] = None,
+        owner_key_id: Optional[str] = None,
+        types: Sequence[MemoryType] = (), limit: Optional[int] = None,
+    ) -> List[MemoryHit]:
+        """Similarity search over stored vectors.
+
+        Returns ``[]`` when embeddings are disabled or no vector is stored —
+        the caller then falls back to lexical retrieval. Ownership is re-checked
+        on every fetched record, so an index hit can never cross an owner.
+        """
+        if not query.strip() or not self._embeddings.available():
+            return []
+        if self._vector_store is None:
+            return []
+        embedding = await self._embeddings.embed_one(query)
+        if embedding is None:
+            return []
+        owner = owner_key_id if owner_key_id is not None else (
+            scope.owner_key_id if scope is not None else None)
+        resolved_limit = self._resolve_limit(limit)
+        matches = await self._vector_store.search(
+            embedding.vector, limit=resolved_limit * 3, owner_key_id=owner)
+        hits: List[MemoryHit] = []
+        for memory_id, similarity in matches:
+            record = await self._repo.get(memory_id, owner_key_id=owner)
+            if record is None or not record.is_active:
+                continue
+            if types and record.memory_type not in types:
+                continue
+            if scope is not None and record.scope.key != scope.key:
+                continue
+            fact = (await self._repo.get_fact(record.id)
+                    if record.memory_type is MemoryType.SEMANTIC else None)
+            procedure = (await self._repo.get_procedure(record.id)
+                         if record.memory_type is MemoryType.PROCEDURAL
+                         else None)
+            hits.append(MemoryHit(
+                record=record,
+                score=max(0.0, min(1.0, similarity)),
+                score_breakdown={"vector": max(0.0, min(1.0, similarity))},
+                match_reason="vector similarity",
+                fact=fact,
+                procedure=procedure,
+                provenance=await self._repo.provenance_for(record.id),
+            ))
+            if len(hits) >= resolved_limit:
+                break
+        return hits
+
     async def build_context(
         self, query: str, *, scope: Optional[MemoryScope] = None,
         owner_key_id: Optional[str] = None,
@@ -1037,6 +1099,8 @@ class MemoryService:
         if hard:
             await self._repo.purge(
                 owner_key_id=owner_key_id, memory_id=memory_id)
+            if self._vector_store is not None:
+                await self._vector_store.remove(memory_id)
         else:
             await self._repo.soft_delete(
                 owner_key_id=owner_key_id, memory_id=memory_id, now=now)
@@ -1073,6 +1137,8 @@ class MemoryService:
             if hard:
                 await self._repo.purge(
                     owner_key_id=record.scope.owner_key_id, memory_id=record.id)
+                if self._vector_store is not None:
+                    await self._vector_store.remove(record.id)
             else:
                 await self._repo.soft_delete(
                     owner_key_id=record.scope.owner_key_id,
@@ -1090,6 +1156,27 @@ class MemoryService:
             "derived_memory_ids": deleted,
             "hard": hard,
         }
+
+    async def purge_owner(self, *, owner_key_id: Optional[str]) -> int:
+        """Physically erase every memory for an owner, vectors included.
+
+        The repository owns the rows; the vector index is a second copy and is
+        cleared *before* the rows disappear, so no orphaned vector survives a
+        data-minimisation request.
+        """
+        if self._vector_store is not None:
+            await self._vector_store.forget_owner(owner_key_id=owner_key_id)
+        return await self._repo.purge_owner(owner_key_id=owner_key_id)
+
+    async def purge_scope(
+        self, *, owner_key_id: Optional[str], scope: MemoryScope
+    ) -> int:
+        """Physically erase every memory in one scope, vectors included."""
+        if self._vector_store is not None:
+            await self._vector_store.forget_scope(
+                owner_key_id=owner_key_id, scope=scope)
+        return await self._repo.purge_scope(
+            owner_key_id=owner_key_id, scope=scope)
 
     async def verify_deleted(
         self, memory_id: str, *, owner_key_id: Optional[str], hard: bool = False
@@ -1211,17 +1298,21 @@ class MemoryService:
         if not self._embeddings.available():
             return {"processed": 0, "embedded": 0, "failed": 0,
                     "reason": self._embeddings.health.disabled_reason}
-        page = await self._repo.search(RetrievalQuery(
-            owner_key_id=None, limit=limit,
-            status=(MemoryStatus.ACTIVE,),
-        ))
-        candidates = [
-            r for r in page.hits
-            if isinstance(r, MemoryRecord)
-            and r.embedding_status in (EmbeddingStatus.MISSING,
-                                       EmbeddingStatus.FAILED)
-            and r.content_text
-        ]
+        list_pending = getattr(self._repo, "list_pending_embeddings", None)
+        if list_pending is not None:
+            candidates = await list_pending(limit=max(1, min(int(limit), 2000)))
+        else:
+            page = await self._repo.search(RetrievalQuery(
+                owner_key_id=None, limit=limit,
+                status=(MemoryStatus.ACTIVE,),
+            ))
+            candidates = [
+                r for r in page.hits
+                if isinstance(r, MemoryRecord)
+                and r.embedding_status in (EmbeddingStatus.MISSING,
+                                           EmbeddingStatus.FAILED)
+                and r.content_text
+            ]
         embedded = 0
         failed = 0
         for record in candidates:
@@ -1235,6 +1326,14 @@ class MemoryService:
             await self._repo.set_embedding(
                 record.id, vector=result.vector, model=result.model,
                 dimensions=result.dimensions, status=EmbeddingStatus.READY)
+            if self._vector_store is not None:
+                try:
+                    await self._vector_store.upsert(
+                        record.id, result.vector,
+                        owner_key_id=record.scope.owner_key_id)
+                except Exception:  # pragma: no cover - accelerator best effort
+                    log.warning("vector index upsert failed",
+                                extra={"memory_id": record.id})
             embedded += 1
         if embedded or failed:
             count("jiro_memory_embedded", float(embedded))

@@ -12,6 +12,7 @@ from jiro.ai.llm import LLM
 from jiro.auth import AuthContext
 from jiro.cache import CacheManager
 from jiro.extract import scrape_url
+from jiro.memory.hooks import record_scrape as record_memory_scrape
 from jiro.models import BatchScrapeItem, ScrapeRequest, ScrapeResponse
 from jiro.server.deps import (
     get_cache,
@@ -73,6 +74,10 @@ async def scrape(
             payload["recipe_error"] = exc.message
 
     payload["time_taken"] = round(time.perf_counter() - started, 3)
+    await record_memory_scrape(
+        request, url=body.url, payload=payload,
+        duration_ms=(time.perf_counter() - started) * 1000,
+    )
     await record_usage(request, endpoint="/scrape", status=200,
                        latency_ms=(time.perf_counter() - started) * 1000,
                        query=body.url, cached=payload.get("cached", False))
@@ -105,6 +110,10 @@ async def scrape_batch(
                         llm, item.url, payload, item.extract_schema
                     )
                 payload["time_taken"] = round(time.perf_counter() - started, 3)
+                await record_memory_scrape(
+                    request, url=item.url, payload=payload,
+                    duration_ms=(time.perf_counter() - started) * 1000,
+                )
                 return payload
             except Exception as exc:
                 return {"url": item.url, "error": str(exc)}

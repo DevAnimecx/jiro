@@ -293,6 +293,63 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_outbox_dedup
 CREATE INDEX IF NOT EXISTS idx_memory_outbox_due
     ON memory_outbox(state, available_at);
 
+-- Domain trust graph. A Beta posterior per (owner, domain): alpha counts
+-- confirming interactions, beta counts contradicting ones. The score is
+-- alpha/(alpha+beta), never a hand-set tier. Component EWMA columns record
+-- *why* the posterior moved (accuracy, freshness, consistency, corroboration).
+CREATE TABLE IF NOT EXISTS memory_domain_trust (
+    owner_key_id   TEXT NOT NULL DEFAULT '',
+    domain         TEXT NOT NULL,
+    alpha          REAL NOT NULL DEFAULT 2.0,
+    beta           REAL NOT NULL DEFAULT 2.0,
+    interactions   INTEGER NOT NULL DEFAULT 0,
+    verified       INTEGER NOT NULL DEFAULT 0,
+    accuracy       REAL NOT NULL DEFAULT 0.5,
+    freshness      REAL NOT NULL DEFAULT 0.5,
+    consistency    REAL NOT NULL DEFAULT 0.5,
+    corroboration  REAL NOT NULL DEFAULT 0.5,
+    last_updated   REAL NOT NULL,
+    PRIMARY KEY (owner_key_id, domain)
+);
+CREATE INDEX IF NOT EXISTS idx_memory_trust_score
+    ON memory_domain_trust(owner_key_id, alpha, beta);
+
+-- Temporal index: one row per distinct observation of a URL. Content is
+-- hashed so a re-scrape that did not change the page adds no row, which is what
+-- makes "what did this URL look like on date X" answerable without unbounded
+-- growth. Rows are per-owner; URL alone is not a security boundary.
+CREATE TABLE IF NOT EXISTS memory_url_snapshots (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_key_id   TEXT NOT NULL DEFAULT '',
+    url            TEXT NOT NULL,
+    fetched_at     REAL NOT NULL,
+    content_hash   TEXT NOT NULL,
+    title          TEXT NOT NULL DEFAULT '',
+    content_text   TEXT NOT NULL DEFAULT '',
+    status_code    INTEGER,
+    etag           TEXT,
+    metadata       TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_memory_snapshots_url
+    ON memory_url_snapshots(owner_key_id, url, fetched_at DESC);
+CREATE INDEX IF NOT EXISTS idx_memory_snapshots_lookup
+    ON memory_url_snapshots(owner_key_id, url, content_hash);
+
+-- Engine outcome statistics, grouped by a deterministic query pattern. This is
+-- the evidence behind "engine X was best for this pattern 14/15 times"; it is
+-- never a hard-coded engine preference.
+CREATE TABLE IF NOT EXISTS memory_engine_stats (
+    owner_key_id     TEXT NOT NULL DEFAULT '',
+    pattern          TEXT NOT NULL,
+    engine           TEXT NOT NULL,
+    attempts         INTEGER NOT NULL DEFAULT 0,
+    successes        INTEGER NOT NULL DEFAULT 0,
+    best_count       INTEGER NOT NULL DEFAULT 0,
+    total_latency_ms REAL NOT NULL DEFAULT 0,
+    last_used        REAL NOT NULL,
+    PRIMARY KEY (owner_key_id, pattern, engine)
+);
+
 -- Research engine (jiro/research). Additive: touches no existing table.
 -- All instants are epoch seconds (REAL), matching every other table here.
 --
@@ -617,8 +674,10 @@ class Database:
     # ALTER: `SCHEMA` above already creates them complete, so a database created
     # by v0.3.3 gains them on the next `connect()` exactly like a fresh one.
     MIGRATIONS: List[str] = [
-        # Future ALTER TABLE statements go here, e.g.:
-        # "ALTER TABLE api_keys ADD COLUMN notes TEXT NOT NULL DEFAULT '';",
+        # The first T4 cut made the snapshot hash unique forever, which hid a
+        # page that reverted to an older version. Versioning is now "dedupe
+        # against the latest observation only", so the unique index must go.
+        "DROP INDEX IF EXISTS idx_memory_snapshots_hash;",
     ]
 
     #: How long a blocked writer waits for the SQLite write lock before raising
