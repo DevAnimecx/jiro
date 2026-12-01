@@ -28,6 +28,7 @@ from jiro.heal.cli import heal_app
 from jiro.query.cli import query_app
 from jiro.trust.cli import trust_app
 from jiro.watch.cli import watch_app
+from jiro.a2a.cli import network_app
 
 # Exit codes. Documented contract for scripts driving the CLI.
 #   0  success
@@ -184,6 +185,7 @@ app.add_typer(watch_app, name="watch")
 app.add_typer(heal_app, name="heal")
 app.add_typer(query_app, name="query")
 app.add_typer(trust_app, name="trust")
+app.add_typer(network_app, name="network")
 
 
 @app.callback(invoke_without_command=True)

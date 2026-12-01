@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Agent-to-agent delegation ("one Jiro asks another").** Instances register
+  each other locally, delegate a task in a named role, and get the answer back
+  with provenance.
+  - `jiro/a2a/`: agent card, role -> tool allowlists, SQLite peer registry,
+    optional mDNS discovery, outbound client and local execution.
+  - Roles are a security boundary: `researcher`, `social`, `compliance` and
+    `monitoring` each expose a fixed subset of the 25 MCP tools, enforced by the
+    receiving instance.
+  - Every result carries the instance, role, tools, engines, sources, trust
+    scores and latency. A client rejects a result whose provenance does not
+    match the peer it called.
+  - REST: `/.well-known/agent-card.json`, `/v1/a2a/card`,
+    `POST /v1/a2a/tasks`, `GET /v1/a2a/tasks`.
+  - CLI: `jiro network add|list|remove|discover|card|delegate`.
+  - `tests/test_a2a.py`: 42 tests, including two ASGI instances discovering and
+    delegating to each other.
 - **Code Mode compatibility ("write code, not tool calls").** Jiro's 25 MCP
   tools become Python and JavaScript function stubs, so a Code Mode client loads
   them on demand instead of carrying 25 schemas in the prompt.

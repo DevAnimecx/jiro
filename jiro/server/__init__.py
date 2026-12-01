@@ -510,6 +510,9 @@ def _mount_routers(app: FastAPI) -> None:
     # Source reputation graph, ranked report and manual overrides.
     from jiro.trust.api import router as trust_router
     app.include_router(trust_router)
+    # Agent-to-agent delegation: card, task execution, task history.
+    from jiro.a2a.api import router as a2a_router
+    app.include_router(a2a_router)
     # Research threads: spawn, steer, pause, resume, collect.
     from jiro.threads.api import router as threads_router
     app.include_router(threads_router)

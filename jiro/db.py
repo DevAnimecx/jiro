@@ -871,6 +871,36 @@ CREATE TABLE IF NOT EXISTS heal_samples (
 );
 CREATE INDEX IF NOT EXISTS idx_heal_samples_scraper
     ON heal_samples(scraper, captured_at DESC);
+
+-- Peer registry for agent-to-agent delegation (jiro/a2a). The URL is the
+-- identity: re-adding a peer updates the row instead of duplicating it.
+CREATE TABLE IF NOT EXISTS a2a_peers (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL DEFAULT '',
+    url         TEXT NOT NULL UNIQUE,
+    role        TEXT NOT NULL DEFAULT 'researcher',
+    roles       TEXT NOT NULL DEFAULT '[]',
+    version     TEXT NOT NULL DEFAULT '',
+    healthy     INTEGER NOT NULL DEFAULT 1,
+    last_seen   REAL NOT NULL,
+    created_at  REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_a2a_peers_role ON a2a_peers(role, name);
+
+-- Delegated task history. Result and provenance are stored as JSON so the
+-- audit trail says exactly what a peer returned and where it came from.
+CREATE TABLE IF NOT EXISTS a2a_tasks (
+    id           TEXT PRIMARY KEY,
+    parent_id    TEXT NOT NULL DEFAULT '',
+    role         TEXT NOT NULL DEFAULT '',
+    task         TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'ok',
+    result       TEXT NOT NULL DEFAULT 'null',
+    provenance   TEXT NOT NULL DEFAULT '{}',
+    error        TEXT NOT NULL DEFAULT '',
+    created_at   REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_a2a_tasks_created ON a2a_tasks(created_at DESC);
 """
 
 

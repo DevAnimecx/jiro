@@ -245,6 +245,16 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "parallel_engines": 3,          # engines fanned out when engine='auto'
         "record_trust": True,           # feed query evidence into the graph
     },
+    "a2a": {
+        # Agent-to-agent delegation (jiro/a2a). Peers are local or LAN only.
+        "enabled": True,
+        "name": "Jiro",
+        "description": "Self-hosted agentic search, scraping and research.",
+        "instance": "",                # empty = host name
+        "roles": ["researcher", "social", "compliance", "monitoring"],
+        "timeout_seconds": 60,
+        "max_depth": 2,
+    },
     "memory": {
         # Cognitive memory (jiro/memory). See docs/memory.md.
         "enabled": True,
