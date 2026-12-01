@@ -9,10 +9,38 @@ search, page scraping and agentic research directly.
 | Transport | Command / Endpoint | Use case |
 |-----------|-------------------|----------|
 | **stdio** | `jiro mcp` | Local agents (Claude Desktop, Cursor) |
-| **Streamable HTTP** | `jiro mcp --transport http` → `POST /mcp`, `GET /mcp`, `DELETE /mcp` | Remote agents |
+| **Stateless HTTP** | `POST /mcp` | Remote agents on MCP 2026-07-28 |
+| **Streamable HTTP (legacy)** | `POST /mcp` + `GET /mcp` + `DELETE /mcp` | Clients on 2025-11-25 and older |
 | **HTTP+SSE (legacy)** | `GET /sse`, `POST /messages` | Older MCP clients |
 
-Protocol versions negotiated: `2025-03-26`, `2024-11-05`.
+Default protocol: `2026-07-28` (stateless, no handshake, no `Mcp-Session-Id`).
+Legacy `initialize` sessions are still negotiated for `2025-11-25`,
+`2025-03-26` and `2024-11-05`.
+
+## Stateless requests (2026-07-28)
+
+Every request is self-contained. There is no `initialize` call and no session
+to create, resume or delete.
+
+```http
+POST /mcp
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/list
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":1,"method":"tools/list",
+ "params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}
+```
+
+- `MCP-Protocol-Version` and `params._meta.io.modelcontextprotocol/protocolVersion`
+  must both be present and agree.
+- `Mcp-Method` must match the JSON-RPC method. `tools/call` also requires
+  `Mcp-Name` matching the tool name.
+- `server/discover` returns capabilities, supported versions and extensions.
+  It does not embed the tool catalog.
+- List results carry `ttlMs` and `cacheScope`; every result carries
+  `resultType: "complete"`.
+- `GET /mcp` and `DELETE /mcp` return `405` on the stateless path.
 
 ## Setup
 

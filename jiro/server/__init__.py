@@ -24,7 +24,7 @@ from jiro.db import Database
 from jiro.errors import JiroError
 from jiro.log import get_logger, setup_logging
 from jiro.mcp import JiroMCPServer
-from jiro.mcp_http import SessionStore, create_mcp_router, mcp_session_cleanup_loop
+from jiro.mcp.transport import SessionStore, create_mcp_router, mcp_session_cleanup_loop
 from jiro.scraping.client import ScrapingClient
 from jiro.scraping.engines import SearchOrchestrator
 

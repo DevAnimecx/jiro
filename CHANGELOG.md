@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bumped the Python, JavaScript and Go SDK manifests to 0.6.0.
 - Added a no-cloud import gate (`tests/test_no_cloud_code.py`) so cloud,
   billing and hosted-SaaS dependencies cannot return.
+- MCP is now a package (`jiro/mcp/`) and defaults to the stateless
+  `2026-07-28` revision: no `initialize`, no `Mcp-Session-Id`, per-request
+  `_meta`, `MCP-Protocol-Version`/`Mcp-Method`/`Mcp-Name` validation,
+  `server/discover`, `resultType`, and cacheable list results.
+- Legacy `2025-11-25`, `2025-03-26` and `2024-11-05` clients keep the
+  session-based Streamable HTTP path. `jiro.mcp_http` remains as a
+  re-export shim.
 
 ### Removed
 - `jiro_premium/` and its license-gated feature wrappers.

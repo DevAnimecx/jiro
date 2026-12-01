@@ -5,12 +5,13 @@ Cursor, Continue.dev, Zed, VS Code, ...) can call Jiro tools directly.
 
 Transports:
 * stdio   — ``jiro mcp`` (this module, ``run_stdio``)
-* HTTP    — Streamable HTTP + legacy SSE via :mod:`jiro.mcp_http`
+* HTTP    - Streamable HTTP + legacy SSE via :mod:`jiro.mcp.transport`
 
-Protocol versions negotiated: 2024-11-05, 2025-03-26.
-Implements: initialize, ping, tools/list, tools/call (with progress +
-cancellation), resources/list, resources/read, prompts/list, prompts/get,
-completion/complete.
+Protocol revisions: 2026-07-28 (stateless default), 2025-11-25,
+2025-03-26, 2024-11-05.
+Implements: server/discover, initialize (legacy), ping, tools/list,
+tools/call (with progress + cancellation), resources/list, resources/read,
+prompts/list, prompts/get, completion/complete.
 """
 
 from __future__ import annotations
@@ -18,11 +19,11 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from copy import deepcopy
 from typing import Any, Callable, Dict, List, Optional
 
 from pydantic import ValidationError as PydanticValidationError
 
-from jiro import __version__
 from jiro.ai.agent import Agent
 from jiro.ai.llm import LLM
 from jiro.ai.tools import mcp_tools
@@ -41,6 +42,17 @@ from jiro.scraping.engines import (
     SearchOrchestrator,
 )
 from jiro.search.intent import INTENT_TO_PLATFORM, IntentResult, IntentType
+
+from .protocol import (
+    CAPABILITIES,
+    LIST_TTL_MS,
+    PROTOCOL_VERSION,
+    RESULT_TYPE_COMPLETE,
+    SERVER_VERSION,
+    SUPPORTED_PROTOCOL_VERSIONS,
+)
+from .discover import build_discover_result
+from .extensions import supported_extensions
 
 log = get_logger("jiro.mcp")
 
@@ -139,19 +151,6 @@ def build_handoff_brief(run: Dict[str, Any], *, query: str, role: str) -> Dict[s
     }
 
 
-PROTOCOL_VERSION = "2025-03-26"
-SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"]
-SERVER_VERSION = __version__
-
-CAPABILITIES = {
-    "tools": {"listChanged": True},
-    "resources": {"subscribe": False, "listChanged": False},
-    "prompts": {"listChanged": False},
-    "logging": {},
-    # Streamable-HTTP-only capability; harmless over stdio.
-    "streaming": {"progressNotifications": True, "cancellation": True},
-}
-
 # JSON-RPC error codes used by MCP
 PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
@@ -165,6 +164,30 @@ MIN_QUERY_LENGTH = 1
 # Search types any registered engine actually implements. Kept in sync with
 # ``jiro.scraping.engines.ENGINE_TYPES`` at import time by ``_all_types()``.
 SEARCH_TYPES = ["web", "images", "news", "videos", "shopping", "places"]
+
+INSTRUCTIONS = (
+    "Jiro Search: local-first AI-native web search & scraping platform.\n\n"
+    "CAPABILITIES:\n"
+    "- Search 9 engines: Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Yandex, Baidu\n"
+    "- Scrape any URL to markdown/text/html/json with metadata\n"
+    "- AI-powered research with citations (ai_search)\n"
+    "- Hybrid search combining keyword + semantic + freshness signals\n"
+    "- Structured data extraction with JSON Schema\n"
+    "- Social media scraping: Reddit, HN, YouTube, Bluesky, Twitter, Threads, Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest\n"
+    "- Smart search with intent detection and auto-routing\n"
+    "- Compare results across multiple engines\n"
+    "- Server health monitoring\n"
+    "- Budgeted query graphs with cited evidence packets\n"
+    "- Budgeted context blocks for prompts (get_context)\n"
+    "- Cache management and statistics\n\n"
+    "23 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
+    "social_scrape, social_search, social_batch, smart_search, smart_classify, "
+    "compare_engines, monitor_status, health_check, cache_stats, task_submit, "
+    "task_status, task_cancel, list_engines, list_social_platforms, "
+    "search_graph, plan_search, session_handoff\n\n"
+    "Long calls emit progress notifications when you pass _meta.progressToken.\n"
+    "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins"
+)
 
 _REGISTRY: Any = None
 
@@ -417,10 +440,16 @@ class JiroMCPServer:
         try:
             if method == "initialize":
                 result = self._handle_initialize(params)
+            elif method == "server/discover":
+                result = self._handle_discover()
             elif method == "ping":
                 result = {}
             elif method in ("tools/list", "tools/listChanged"):
-                result = {"tools": mcp_tools()}
+                result = {
+                    "tools": mcp_tools(),
+                    "ttlMs": LIST_TTL_MS,
+                    "cacheScope": "public",
+                }
             elif method == "tools/call":
                 # Run the tool call as a cancellable task so
                 # notifications/cancelled can abort it mid-flight.
@@ -435,12 +464,19 @@ class JiroMCPServer:
                     self._inflight.pop(msg_id, None)
             elif method == "resources/list":
                 result = self._handle_resources_list()
+                result.update({"ttlMs": LIST_TTL_MS, "cacheScope": "public"})
             elif method == "resources/read":
                 result = await self._handle_resources_read(params)
+                result.update({"ttlMs": LIST_TTL_MS, "cacheScope": "public"})
             elif method == "resources/templates/list":
-                result = {"resourceTemplates": []}
+                result = {
+                    "resourceTemplates": [],
+                    "ttlMs": LIST_TTL_MS,
+                    "cacheScope": "public",
+                }
             elif method == "prompts/list":
                 result = self._handle_prompts_list()
+                result.update({"ttlMs": LIST_TTL_MS, "cacheScope": "public"})
             elif method == "prompts/get":
                 result = self._handle_prompts_get(params)
             elif method == "completion/complete":
@@ -479,9 +515,31 @@ class JiroMCPServer:
             log.exception("dispatch failed", extra={"method": method})
             return {"jsonrpc": "2.0", "id": msg_id,
                     "error": {"code": INTERNAL_ERROR, "message": "internal server error"}}
+
+        if isinstance(result, dict):
+            result.setdefault("resultType", RESULT_TYPE_COMPLETE)
+            meta = result.get("_meta")
+            if not isinstance(meta, dict):
+                meta = {}
+                result["_meta"] = meta
+            meta.setdefault(
+                "io.modelcontextprotocol/serverInfo",
+                {"name": "jiro", "version": SERVER_VERSION},
+            )
         return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
     # --------------------------------------------------------- initialize
+    def _capabilities(self) -> Dict[str, Any]:
+        caps = deepcopy(CAPABILITIES)
+        caps["extensions"] = supported_extensions()
+        return caps
+
+    def _handle_discover(self) -> Dict[str, Any]:
+        return build_discover_result(
+            capabilities=self._capabilities(),
+            instructions=INSTRUCTIONS,
+        )
+
     def _handle_initialize(self, params: Dict[str, Any]) -> Dict[str, Any]:
         client_info = params.get("clientInfo", {})
         requested = params.get("protocolVersion", "")
@@ -496,31 +554,9 @@ class JiroMCPServer:
                         "protocol": self._negotiated_version})
         return {
             "protocolVersion": self._negotiated_version,
-            "capabilities": CAPABILITIES,
+            "capabilities": self._capabilities(),
             "serverInfo": {"name": "jiro", "version": SERVER_VERSION},
-            "instructions": (
-                "Jiro Search: local-first AI-native web search & scraping platform.\n\n"
-                "CAPABILITIES:\n"
-                "- Search 9 engines: Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Yandex, Baidu\n"
-                "- Scrape any URL to markdown/text/html/json with metadata\n"
-                "- AI-powered research with citations (ai_search)\n"
-                "- Hybrid search combining keyword + semantic + freshness signals\n"
-                "- Structured data extraction with JSON Schema\n"
-                "- Social media scraping: Reddit, HN, YouTube, Bluesky, Twitter, Threads, Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest\n"
-                "- Smart search with intent detection and auto-routing\n"
-                "- Compare results across multiple engines\n"
-                "- Server health monitoring\n"
-                "- Budgeted query graphs with cited evidence packets\n"
-                "- Budgeted context blocks for prompts (get_context)\n"
-                "- Cache management and statistics\n\n"
-                "23 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
-                "social_scrape, social_search, social_batch, smart_search, smart_classify, "
-                "compare_engines, monitor_status, health_check, cache_stats, task_submit, "
-                "task_status, task_cancel, list_engines, list_social_platforms, "
-                "search_graph, plan_search, session_handoff\n\n"
-                "Long calls emit progress notifications when you pass _meta.progressToken.\n"
-                "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins"
-            ),
+            "instructions": INSTRUCTIONS,
         }
 
     # ------------------------------------------------------- input validation

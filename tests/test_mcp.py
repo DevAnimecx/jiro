@@ -6,7 +6,10 @@ import json
 
 import pytest
 
-from jiro.mcp import JiroMCPServer
+from jiro.mcp import (
+    PROTOCOL_VERSION,
+    JiroMCPServer,
+)
 
 
 @pytest.mark.asyncio
@@ -17,7 +20,7 @@ async def test_initialize(settings):
     assert "tools" in resp["result"]["capabilities"]
     assert "resources" in resp["result"]["capabilities"]
     assert "prompts" in resp["result"]["capabilities"]
-    assert resp["result"]["protocolVersion"] == "2025-03-26"
+    assert resp["result"]["protocolVersion"] == PROTOCOL_VERSION
 
 
 @pytest.mark.asyncio
@@ -38,7 +41,7 @@ async def test_initialize_with_client_info(settings):
 async def test_ping(settings):
     server = JiroMCPServer(settings)
     resp = await server.dispatch({"jsonrpc": "2.0", "id": 1, "method": "ping"})
-    assert resp["result"] == {}
+    assert resp["result"]["resultType"] == "complete"
 
 
 @pytest.mark.asyncio

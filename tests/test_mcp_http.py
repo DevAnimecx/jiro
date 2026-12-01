@@ -22,7 +22,7 @@ from jiro.mcp_http import SessionStore, MCPSession
 async def test_protocol_negotiation_newest(settings):
     server = JiroMCPServer(settings)
     resp = await server.dispatch({"jsonrpc": "2.0", "id": 1, "method": "initialize",
-                                  "params": {"protocolVersion": "2025-03-26"}})
+                                  "params": {"protocolVersion": "2026-07-28"}})
     assert resp["result"]["protocolVersion"] == PROTOCOL_VERSION
     assert PROTOCOL_VERSION in SUPPORTED_PROTOCOL_VERSIONS
 
@@ -240,7 +240,7 @@ class TestStreamableHTTPTransport:
             "/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "ping"},
             headers={"Mcp-Session-Id": sid})
         assert resp.status_code == 200
-        assert resp.json()["result"] == {}
+        assert resp.json()["result"]["resultType"] == "complete"
 
     def test_tools_list_over_http(self, http_client):
         resp = http_client.post("/mcp", json={
