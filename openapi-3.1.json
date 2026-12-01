@@ -4244,6 +4244,134 @@
         }
       }
     },
+    "/mcp/skills": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "List MCP skills and digests",
+        "operationId": "skills_index_mcp_skills_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Skills Index Mcp Skills Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp/skills/manifest": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "MCP skills digest manifest",
+        "operationId": "skills_manifest_mcp_skills_manifest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Skills Manifest Mcp Skills Manifest Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp/skills/{name}": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Read one MCP skill",
+        "operationId": "skill_detail_mcp_skills__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp/skills/{name}/SKILL.md": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Read one MCP skill as markdown",
+        "operationId": "skill_markdown_mcp_skills__name__SKILL_md_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/mcp": {
       "get": {
         "tags": [

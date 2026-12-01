@@ -54,11 +54,40 @@ with no capability map (legacy stdio clients) is treated as unspecified.
 |-----------|---------|-------|
 | `io.modelcontextprotocol/tasks` | `tasks/get`, `tasks/update`, `tasks/cancel` | Backed by the durable task runtime. `tasks/update` accepts MRTR `inputResponses`. |
 | `io.modelcontextprotocol/events` | `events/list`, `events/poll`, `events/stream`, `events/subscribe` | Task lifecycle events. Stateless: subscribe returns a cursor and poll descriptor. `events/stream` is a bounded long-poll. |
-| `io.modelcontextprotocol/skills` | `skills/list`, `skills/get` | Each skill is a `SKILL.md` with a `sha256:<hex>` manifest, also readable at `skill://<name>/SKILL.md`. |
+| `io.modelcontextprotocol/skills` | `skills/list`, `skills/get` | Six `SKILL.md` documents with YAML frontmatter and `sha256:<hex>` manifests, readable at `skill://jiro/<name>`. |
 | `io.modelcontextprotocol/ui` | resources only | Apps are HTML resources under `ui://`, served as `text/html;profile=mcp-app`. |
 
 Skills and apps also appear in `resources/list`; `resources/read` serves their
 content.
+
+### Skills
+
+Jiro ships six skills that teach a client how to use the server well:
+
+| Skill | Advice |
+|-------|--------|
+| `research` | Fan a research question into five sub-queries and use `ai_search`/`search_graph`, not one bare search. |
+| `social` | Run `social_search` on Reddit, X and LinkedIn in parallel, then deduplicate authors. |
+| `stealth` | After a 403 or bot wall, retry once with stealth scraping, then stop. |
+| `freshness` | Use `time_range=day`/`week` and cite publish dates. |
+| `citation` | Cite every claim with a `source_id` or URL from the evidence packet. |
+| `memory` | Check `memory_search` first when the memory capability is advertised. |
+
+Every skill is a `SKILL.md` with YAML frontmatter (`name`, `description`,
+`version`) and a markdown body. The SHA-256 digest covers the whole document,
+so editing a skill changes its manifest and clients re-pull it.
+
+Read them without an MCP session:
+
+```bash
+curl http://localhost:8000/mcp/skills             # list + digests
+curl http://localhost:8000/mcp/skills/manifest    # digests only
+curl http://localhost:8000/mcp/skills/research    # JSON with content
+curl http://localhost:8000/mcp/skills/research/SKILL.md
+```
+
+The same documents are available over JSON-RPC via `skills/list`,
+`skills/get`, and `resources/read` on `skill://jiro/<name>`.
 
 ## Authorization
 

@@ -120,36 +120,36 @@ async def test_discover_advertises_all_extensions(server):
 @pytest.mark.asyncio
 async def test_skills_list_has_manifest_hashes(server):
     result = (await _call(server, "skills/list"))["result"]
-    assert len(result["skills"]) >= 3
+    assert len(result["skills"]) == 6
     assert result["resultType"] == "complete"
     for skill in result["skills"]:
         assert skill["manifest"].startswith("sha256:")
         assert len(skill["manifest"]) == len("sha256:") + 64
-        assert skill["resources"] == [f"skill://{skill['name']}/SKILL.md"]
+        assert skill["resources"][0] == f"skill://jiro/{skill['name']}"
 
 
 @pytest.mark.asyncio
 async def test_skills_get_returns_markdown(server):
-    result = (await _call(server, "skills/get", {"name": "web-research"}))["result"]
-    assert result["name"] == "web-research"
+    result = (await _call(server, "skills/get", {"name": "research"}))["result"]
+    assert result["name"] == "research"
     assert result["mimeType"] == "text/markdown"
-    assert "# Web research" in result["content"]
+    assert "# Research playbook" in result["content"]
 
 
 @pytest.mark.asyncio
 async def test_skills_get_unknown_name_is_invalid_params(server):
     resp = await _call(server, "skills/get", {"name": "nope"})
     assert resp["error"]["code"] == -32602
-    assert "web-research" in resp["error"]["data"]["available"]
+    assert "research" in resp["error"]["data"]["available"]
 
 
 @pytest.mark.asyncio
 async def test_skill_is_readable_as_a_resource(server):
     result = (await _call(server, "resources/read", {
-        "uri": "skill://web-research/SKILL.md"}))["result"]
+        "uri": "skill://jiro/research"}))["result"]
     content = result["contents"][0]
     assert content["mimeType"] == "text/markdown"
-    assert "# Web research" in content["text"]
+    assert "# Research playbook" in content["text"]
     assert content["_meta"]["manifest"].startswith("sha256:")
 
 

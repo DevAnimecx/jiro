@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `skills/list`/`skills/get`, and `ui://` HTML app resources. Extensions
   are advertised in `server/discover` and gated on the client capability
   map.
+- Shipped six MCP skills (`research`, `social`, `stealth`, `freshness`,
+  `citation`, `memory`) as YAML-frontmatter `SKILL.md` documents with
+  SHA-256 manifests, served over `skill://jiro/<name>`, `skills/list`,
+  and read-only `GET /mcp/skills` endpoints.
 - Added MCP OAuth 2026-07-28: protected resource metadata, authorization
   server metadata, CIMD client resolution with SSRF checks, DCR fallback at
   `/oauth/register`, PKCE authorization-code exchange with a built-in

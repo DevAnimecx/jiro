@@ -426,5 +426,8 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(analytics_v2.router)
     # OAuth discovery, client registration and token exchange for MCP.
     app.include_router(oauth.router)
+    # Read-only skill documents: /mcp/skills, /mcp/skills/manifest, ...
+    from jiro.mcp.skills_extension import create_skills_router
+    app.include_router(create_skills_router())
     # MCP remote transports (Streamable HTTP + legacy SSE)
     app.include_router(create_mcp_router())
