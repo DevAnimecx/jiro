@@ -50,7 +50,7 @@ content: |
 
   ## Agents and MCP
 
-  **Jiro** includes a 24-tool MCP server and `jiro connect`, which configures 16
+  **Jiro** includes a 25-tool MCP server and `jiro connect`, which configures 16
   MCP clients including Claude Desktop, Claude Code, Cursor, VS Code, Codex and
   OpenCode. SerpAPI is an HTTP API; MCP integration is left to the caller.
 

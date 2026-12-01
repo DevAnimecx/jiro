@@ -235,6 +235,15 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "max_dom_chars": 20000,         # DOM context sent to an LLM
         "use_llm": True,                # BYOK/Ollama, heuristic fallback
     },
+    "web_query": {
+        # Web-as-database (jiro/query). See docs/web_query.md.
+        "enabled": True,
+        "default_limit": 10,
+        "max_limit": 50,                # hard cap on LIMIT
+        "fetch_top": 3,                 # pages fetched for claim extraction
+        "max_tokens": 1200,             # packet budget
+        "parallel_engines": 3,          # engines fanned out when engine='auto'
+    },
     "memory": {
         # Cognitive memory (jiro/memory). See docs/memory.md.
         "enabled": True,

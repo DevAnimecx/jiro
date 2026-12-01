@@ -8,6 +8,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Web-as-database ("Query the web like SQL").** `web_query` runs a restricted
+  SQL-like query, filters by domain, freshness and the T4 trust graph, and
+  returns sentence-level facts where every fact keeps the URL that supports it.
+  - `jiro/query/parser.py`: tokenizer and parser for
+    `SELECT ... FROM web WHERE ... ORDER BY ... LIMIT ...`. Unknown fields,
+    unsupported `OR`, bad durations and unterminated strings raise a
+    `WebQueryParseError` with a character position and a hint.
+  - `jiro/query/planner.py`: maps `freshness` to the engine `time_range`,
+    pushes domains down as include/exclude filters, and sizes the fetch budget.
+  - `jiro/query/executor.py`: parallel engine searches, URL merge, date/domain/
+    trust filters, optional page fetches, and claim extraction through the
+    existing packet builder.
+  - `jiro/query/schema.py`: typed result models — `facts`, `sources`,
+    `confidence`, `freshness` and `trust`.
+  - `jiro query` CLI: `run`, `parse` (offline validation) and `example`.
+  - `web_query` MCP tool: `web_query(sql) -> {facts, sources, confidence}`.
+  - Packaged confidence combines claim strength, rank, trust, freshness and
+    independent-source support; blocked/undated results are counted in
+    `diagnostics.excluded`.
+  - `tests/test_web_query.py`: 52 tests covering the example query, ten
+    grammar variants, parse-error hints, plan mapping, freshness/trust/domain
+    filtering, ordering, limits, fetch failure fallback, the real trust store
+    and the MCP tool contract.
 - **Self-healing scrapers ("Jiro fixes itself").** A selector that stops
   matching is detected on the next scrape cycle, repaired from the page, tested
   against sample pages, and hot-patched — or rejected with the previous schema

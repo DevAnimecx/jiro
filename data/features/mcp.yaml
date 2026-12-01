@@ -1,10 +1,10 @@
 id: mcp-integration
 title: "MCP Integration"
-description: "24 tools for Claude Desktop, Cursor, VS Code, Codex, OpenCode and any MCP-compatible client, including a query graph and agent-to-agent handoff."
+description: "25 tools for Claude Desktop, Cursor, VS Code, Codex, OpenCode and any MCP-compatible client, including a query graph and agent-to-agent handoff."
 icon: "bot"
 category: "AI Integration"
 highlights:
-  - "24 MCP tools"
+  - "25 MCP tools"
   - "16 client configs"
   - "Query graph & handoff"
   - "One connect command"

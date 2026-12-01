@@ -29,7 +29,7 @@ Protocol versions negotiated: `2025-03-26`, `2024-11-05`.
 
 ## Tools
 
-24 tools. The ones most agents use first:
+25 tools. The ones most agents use first:
 
 | Tool | Description |
 |------|-------------|
@@ -38,6 +38,7 @@ Protocol versions negotiated: `2025-03-26`, `2024-11-05`.
 | `scrape` | URL → markdown / text / html / json |
 | `ai_search` | Agentic research with citations |
 | `search_graph` | Query graph with a cited evidence packet |
+| `web_query` | SQL-like structured query over the web |
 | `social_scrape` | One of 12 social platforms, normalized |
 | `list_engines` | Engines with observed success rates |
 | `research_thread` | Durable research: spawn, steer, pause, resume, collect |

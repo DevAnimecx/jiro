@@ -453,6 +453,20 @@ def mcp_tools() -> List[Dict[str, Any]]:
              "fetch_top": {"type": "integer", "minimum": 0, "maximum": 10, "default": 0},
              "intent": {"type": "string"},
          }, "required": ["query"]}},
+        {"name": "web_query",
+         "description": "Query the web like a database with a restricted SQL dialect. "
+                        "SELECT facts, sources, confidence FROM web WHERE topic = '...' "
+                        "AND freshness < 7d AND trust > 0.8 AND domain NOT IN (...) "
+                        "ORDER BY relevance DESC LIMIT 10. Runs the engine searches, "
+                        "filters by date, domain and the trust graph, and returns "
+                        "sentence-level facts where every fact carries the URL that "
+                        "supports it plus a confidence score. Use this instead of a "
+                        "search+scrape loop when the question is a filterable data query.",
+         "inputSchema": {"type": "object", "properties": {
+             "sql": {"type": "string",
+                     "description": "SQL-like web query, e.g. SELECT facts, sources, confidence FROM web WHERE topic = '...' LIMIT 10",
+                     "minLength": 1, "maxLength": 4000},
+         }, "required": ["sql"]}},
         {"name": "session_handoff",
          "description": "Produce a structured handoff brief for another agent: the goal, the "
                         "evidence ids behind it, what is still open, contradictions found, "

@@ -175,12 +175,13 @@ INSTRUCTIONS = (
     "- Server health monitoring\n"
     "- Budgeted query graphs with cited evidence packets\n"
     "- Budgeted context blocks for prompts (get_context)\n"
+    "- SQL-like structured queries over the web (web_query)\n"
     "- Cache management and statistics\n\n"
-    "24 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
+    "25 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
     "social_scrape, social_search, social_batch, smart_search, smart_classify, "
     "compare_engines, monitor_status, health_check, cache_stats, task_submit, "
     "task_status, task_cancel, research_thread, list_engines, list_social_platforms, "
-    "search_graph, plan_search, session_handoff\n\n"
+    "search_graph, plan_search, web_query, session_handoff\n\n"
     "Long calls emit progress notifications when you pass _meta.progressToken.\n"
     "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins\n"
     "EXTENSIONS: tasks/get, tasks/update, tasks/cancel; events/list, events/poll, "
@@ -319,6 +320,7 @@ class JiroMCPServer:
         self.orchestrator: Optional[SearchOrchestrator] = None
         self.agent: Optional[Agent] = None
         self.graph: Optional[Any] = None
+        self.web_query: Optional[Any] = None
         self.runtime: Optional[Any] = None
         self.threads: Optional[Any] = None
         self.watch: Optional[Any] = None
@@ -346,6 +348,10 @@ class JiroMCPServer:
         from jiro.graph.service import GraphService
 
         self.graph = GraphService(self.settings, self.orchestrator, self.client, self.cache)
+        from jiro.query.service import build_web_query_executor
+
+        self.web_query = build_web_query_executor(
+            self.settings, self.db, self.orchestrator, scraper=self.client)
         llm = LLM(self.settings)
         self.agent = Agent(self.settings, self.orchestrator,
                            self._scrape_for_agent(), llm)
@@ -795,6 +801,14 @@ class JiroMCPServer:
             raise MCPError(INTERNAL_ERROR, "server not fully started")
         return self.graph
 
+    async def _require_web_query(self):
+        if self.web_query is None:
+            raise MCPError(
+                INTERNAL_ERROR,
+                "web_query is disabled; enable web_query.enabled in config",
+            )
+        return self.web_query
+
     @staticmethod
     def _search_summary(payload: Dict[str, Any], requested_engine: str) -> str:
         """Build a human-readable summary that never lies about the engine.
@@ -865,6 +879,8 @@ class JiroMCPServer:
             return await self._tool_search_graph(args, progress)
         elif name == "plan_search":
             return await self._tool_plan_search(args, progress)
+        elif name == "web_query":
+            return await self._tool_web_query(args, progress)
         elif name == "session_handoff":
             return await self._tool_session_handoff(args, progress)
         elif name == "scrape":
@@ -913,6 +929,7 @@ class JiroMCPServer:
                                    {"name": "get_context", "description": "Budgeted, cited context block for a prompt"},
                                    {"name": "search_graph", "description": "Budgeted query graph with cited packet"},
                                    {"name": "plan_search", "description": "Dry-run graph plan and cost estimate"},
+                                   {"name": "web_query", "description": "SQL-like structured query over the web"},
                                    {"name": "scrape", "description": "Scrape URL to markdown/text/html/json"},
                                    {"name": "ai_search", "description": "AI research with citations"},
                                    {"name": "search_hybrid", "description": "Hybrid multi-signal search"},
@@ -1183,6 +1200,59 @@ class JiroMCPServer:
             f"Rationale: {plan.rationale}"
         )
         return self._text_result(payload, summary=summary)
+
+    async def _tool_web_query(self, args: Dict[str, Any],
+                              progress: ProgressReporter) -> Dict[str, Any]:
+        from jiro.query.errors import WebQueryParseError
+
+        executor = await self._require_web_query()
+        sql = args.get("sql", args.get("query"))
+        if sql is None or (isinstance(sql, str) and not sql.strip()):
+            raise MCPError(
+                INVALID_PARAMS,
+                "'sql' is required",
+                data={"field": "sql",
+                      "example": ("SELECT facts, sources, confidence FROM web "
+                                  "WHERE topic = 'your question' LIMIT 10")},
+            )
+        if not isinstance(sql, str):
+            raise MCPError(
+                INVALID_PARAMS,
+                "'sql' must be a string",
+                data={"field": "sql", "received": type(sql).__name__},
+            )
+        if len(sql) > 4000:
+            raise MCPError(
+                INVALID_PARAMS,
+                "'sql' must be at most 4000 characters",
+                data={"field": "sql", "max_length": 4000},
+            )
+        if progress.enabled:
+            progress.report(0.1, total=1.0, message="parsing query")
+        try:
+            result = await executor.run(sql)
+        except WebQueryParseError as exc:
+            # Surface the hint in the error *message* as well as the details:
+            # many MCP clients only show the message to the model.
+            raise MCPError(
+                INVALID_PARAMS, f"{exc.code}: {exc}",
+                data={"error_code": exc.code, "details": exc.details},
+            ) from exc
+        if progress.enabled:
+            progress.report(1.0, total=1.0, message="query complete")
+        payload = result.to_dict()
+        domains = sorted({source["domain"] for source in payload["sources"]
+                          if source.get("domain")})
+        lines = [
+            f"Facts: {len(payload['facts'])} | "
+            f"Sources: {len(payload['sources'])} | "
+            f"Confidence: {payload['confidence']:.3f}",
+        ]
+        if domains:
+            lines.append("Domains: " + ", ".join(domains[:8]))
+        if payload.get("gaps"):
+            lines.append("Gaps: " + ", ".join(payload["gaps"]))
+        return self._text_result(payload, summary="\n".join(lines))
 
     async def _tool_scrape(self, args: Dict[str, Any],
                            progress: ProgressReporter) -> Dict[str, Any]:
