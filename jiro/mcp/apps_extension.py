@@ -72,7 +72,21 @@ _APPS: Dict[str, Dict[str, str]] = {
         "description": "Search the web and list result links.",
         "html": _SEARCH_APP,
     },
+    "dashboard": {
+        "uri": "ui://jiro/dashboard.html",
+        "description": "Engine health, research threads, cache and trust scores.",
+        "html": "",
+    },
 }
+
+
+def _dashboard_html() -> str:
+    from .apps import dashboard_html
+
+    return dashboard_html()
+
+
+_APPS["dashboard"]["html"] = _dashboard_html()
 
 
 def register() -> None:

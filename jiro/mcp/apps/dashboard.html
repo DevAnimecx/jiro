@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jiro Dashboard</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #0b0d10;
+    --panel: #12161b;
+    --panel-2: #171c23;
+    --line: #262d37;
+    --text: #e7ecf3;
+    --muted: #8b97a8;
+    --accent: #7dd3fc;
+    --accent-2: #a7f3d0;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --panel-2: #f1f3f6;
+      --line: #dde2e9;
+      --text: #10141a;
+      --muted: #5c6675;
+      --accent: #0369a1;
+      --accent-2: #047857;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .mark {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center;
+    color: #06121a; font-weight: 800; font-size: 15px;
+  }
+  h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 12px; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 7px 11px;
+    cursor: pointer;
+    transition: border-color .15s ease, transform .1s ease;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06121a; font-weight: 650; }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .metric {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 11px 12px;
+  }
+  .metric .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .metric .value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .metric .hint { color: var(--muted); font-size: 11px; }
+  .grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 12px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px;
+    min-width: 0;
+  }
+  .panel h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--muted);
+    margin: 0 0 9px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .engines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .engine {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 8px;
+    font-size: 12px;
+    min-width: 0;
+  }
+  .engine .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.ok { background: var(--accent-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 18%, transparent); }
+  .dot.bad { background: var(--bad); }
+  .thread { border-top: 1px solid var(--line); padding: 9px 0; display: flex; gap: 9px; align-items: flex-start; }
+  .thread:first-of-type { border-top: 0; padding-top: 0; }
+  .thread .body { flex: 1; min-width: 0; }
+  .thread .q { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thread .meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .pill {
+    display: inline-block; font-size: 10.5px; padding: 1px 7px;
+    border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); background: var(--panel-2);
+  }
+  .pill.running { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .pill.paused { color: var(--warn); }
+  .pill.done { color: var(--accent-2); }
+  .trust-row { display: grid; grid-template-columns: 1fr 52px; gap: 6px; align-items: center; padding: 5px 0; }
+  .trust-domain { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 5px; border-radius: 999px; background: var(--panel-2); overflow: hidden; margin-top: 4px; }
+  .bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .score { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 10px; }
+  input[type="url"], input[type="text"] {
+    flex: 1 1 220px; min-width: 0;
+    font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px;
+  }
+  input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+  .empty { color: var(--muted); font-size: 12px; padding: 8px 0; }
+  .status { margin-top: 10px; color: var(--muted); font-size: 11.5px; min-height: 17px; }
+  .status.error { color: var(--bad); }
+  .status.ok { color: var(--accent-2); }
+  .footer { color: var(--muted); font-size: 11px; margin-top: 12px; display: flex; justify-content: space-between; gap: 8px; }
+  @media (max-width: 640px) {
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid { grid-template-columns: 1fr; }
+    .engines { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark" aria-hidden="true">J</div>
+      <div>
+        <h1>Jiro control room</h1>
+        <div class="sub">Self-hosted &middot; <span id="version">0.6.0</span></div>
+      </div>
+    </div>
+    <button id="refresh" type="button">Refresh</button>
+  </header>
+
+  <section class="metrics" aria-label="Summary">
+    <div class="metric">
+      <div class="label">Engines up</div>
+      <div class="value" id="engines-up">-</div>
+      <div class="hint" id="engines-hint">instantiation check</div>
+    </div>
+    <div class="metric">
+      <div class="label">Active threads</div>
+      <div class="value" id="threads-count">-</div>
+      <div class="hint">last three</div>
+    </div>
+    <div class="metric">
+      <div class="label">Cache hit rate</div>
+      <div class="value" id="cache-rate">-</div>
+      <div class="hint" id="cache-hint">0 hits / 0 requests</div>
+    </div>
+    <div class="metric">
+      <div class="label">Trusted sources</div>
+      <div class="value" id="trust-count">-</div>
+      <div class="hint">top five, 30 days</div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Engine health <span class="sub" id="engines-total"></span></h2>
+      <div class="engines" id="engines"></div>
+    </section>
+    <section class="panel">
+      <h2>Top trust scores <span class="sub">95% interval</span></h2>
+      <div id="trust"><div class="empty">No trust observations yet.</div></div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top: 12px">
+    <h2>Research threads</h2>
+    <div id="threads"><div class="empty">No research threads yet.</div></div>
+    <div class="actions">
+      <input id="watch-target" type="url" placeholder="https://example.com/pricing" aria-label="URL to watch">
+      <button id="add-watch" type="button">Add watch</button>
+      <button id="benchmark" type="button">Run benchmark</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+  </section>
+
+  <div class="footer">
+    <span id="updated">Not loaded</span>
+    <span>Every action is a tools/call, written to the audit chain.</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const enginesEl = $("engines");
+  const threadsEl = $("threads");
+  const trustEl = $("trust");
+
+  function setStatus(text, kind) {
+    const el = $("status");
+    el.textContent = text || "";
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  async function callTool(name, args) {
+    if (!window.mcp || typeof window.mcp.request !== "function") {
+      throw new Error("MCP Apps host bridge not detected");
+    }
+    const response = await window.mcp.request({
+      method: "tools/call",
+      params: { name, arguments: args },
+    });
+    if (response && response.error) {
+      throw new Error(response.error.message || "tool call failed");
+    }
+    const result = (response && response.result) || {};
+    if (result.structuredContent) return result.structuredContent;
+    const text = (result.content || [])
+      .filter((item) => item && item.type === "text")
+      .map((item) => item.text || "")
+      .join("\n");
+    if (!text) return {};
+    try { return JSON.parse(text); } catch { return { text }; }
+  }
+
+  function renderEngines(data) {
+    enginesEl.replaceChildren();
+    const rows = Array.isArray(data.engines) ? data.engines : [];
+    $("engines-up").textContent = rows.length
+      ? String(data.engines_ok ?? rows.filter((row) => row.ok).length) + "/" + rows.length
+      : "-";
+    $("engines-total").textContent = rows.length ? rows.length + " registered" : "";
+    if (!rows.length) {
+      enginesEl.append(el("div", "empty", "No engine registry available."));
+      return;
+    }
+    for (const row of rows) {
+      const cell = el("div", "engine");
+      cell.title = row.detail || (row.ok ? "available" : "unavailable");
+      cell.append(el("span", "dot " + (row.ok ? "ok" : "bad")));
+      cell.append(el("span", "name", row.name));
+      enginesEl.append(cell);
+    }
+  }
+
+  function renderThreads(data) {
+    threadsEl.replaceChildren();
+    const rows = Array.isArray(data.threads) ? data.threads : [];
+    $("threads-count").textContent = String(data.thread_count ?? rows.length);
+    if (!rows.length) {
+      threadsEl.append(el("div", "empty", "No research threads yet."));
+      return;
+    }
+    for (const row of rows) {
+      const item = el("div", "thread");
+      const body = el("div", "body");
+      const status = String(row.status || "unknown").toLowerCase();
+      const question = row.question || row.query || row.id || "untitled thread";
+      body.append(el("div", "q", question));
+      const meta = el("div", "meta");
+      const pill = el("span", "pill " + (status.includes("run") || status === "searching" ? "running" : status), status);
+      meta.append(pill, document.createTextNode("  " + (row.id || "")));
+      body.append(meta);
+      item.append(body);
+      const kill = el("button", "danger", "Kill thread");
+      kill.type = "button";
+      kill.dataset.action = "kill_thread";
+      kill.dataset.thread = row.id || "";
+      kill.disabled = !row.id || status === "cancelled" || status === "completed" || status === "failed";
+      item.append(kill);
+      threadsEl.append(item);
+    }
+  }
+
+  function renderTrust(data) {
+    trustEl.replaceChildren();
+    const rows = Array.isArray(data.trust) ? data.trust : [];
+    $("trust-count").textContent = String(rows.length);
+    if (!rows.length) {
+      trustEl.append(el("div", "empty", "No trust observations yet."));
+      return;
+    }
+    for (const row of rows) {
+      const score = Number(row.score || 0);
+      const wrap = el("div", "trust-row");
+      const left = el("div");
+      left.append(el("div", "trust-domain", row.domain || "unknown"));
+      const bar = el("div", "bar");
+      const fill = el("span");
+      fill.style.width = Math.max(2, Math.min(100, score * 100)).toFixed(1) + "%";
+      bar.append(fill);
+      left.append(bar);
+      const right = el("div", "score", score.toFixed(2));
+      right.title = row.confidence_interval
+        ? "95% interval " + row.confidence_interval.low + "-" + row.confidence_interval.high
+        : "";
+      wrap.append(left, right);
+      trustEl.append(wrap);
+    }
+  }
+
+  function renderCache(data) {
+    const cache = data.cache || {};
+    const rate = Number(cache.hit_rate || 0);
+    $("cache-rate").textContent = (rate * 100).toFixed(0) + "%";
+    $("cache-hint").textContent =
+      (cache.hits || 0) + " hits / " + (cache.requests || 0) + " requests";
+  }
+
+  function render(data) {
+    renderEngines(data);
+    renderThreads(data);
+    renderTrust(data);
+    renderCache(data);
+    if (data.version) $("version").textContent = data.version;
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+  }
+
+  async function refresh() {
+    setStatus("Loading...");
+    try {
+      const data = await callTool("dashboard", { action: "data" });
+      render(data);
+      setStatus("");
+    } catch (error) {
+      setStatus(String(error.message || error), "error");
+    }
+  }
+
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-action]");
+    if (button) {
+      const action = button.dataset.action;
+      if (action === "kill_thread") {
+        const threadId = button.dataset.thread;
+        if (!threadId) return;
+        if (!window.confirm("Cancel thread " + threadId + "?")) return;
+        button.disabled = true;
+        setStatus("Cancelling " + threadId + "...");
+        try {
+          await callTool("dashboard", { action: "kill_thread", thread_id: threadId });
+          setStatus("Cancelled " + threadId, "ok");
+          await refresh();
+        } catch (error) {
+          button.disabled = false;
+          setStatus(String(error.message || error), "error");
+        }
+      }
+      return;
+    }
+    if (event.target.id === "refresh") {
+      await refresh();
+    }
+    if (event.target.id === "add-watch") {
+      const input = $("watch-target");
+      const target = input.value.trim();
+      if (!target) {
+        setStatus("Enter a URL or topic to watch.", "error");
+        return;
+      }
+      event.target.disabled = true;
+      setStatus("Adding watch...");
+      try {
+        const result = await callTool("dashboard", {
+          action: "add_watch", url: target, kind: target.startsWith("http") ? "url" : "topic",
+        });
+        const id = result.watch && result.watch.id ? result.watch.id : "";
+        setStatus("Watching " + target + (id ? " (" + id + ")" : ""), "ok");
+        input.value = "";
+      } catch (error) {
+        setStatus(String(error.message || error), "error");
+      } finally {
+        event.target.disabled = false;
+      }
+    }
+    if (event.target.id === "benchmark") {
+      event.target.disabled = true;
+      setStatus("Running benchmark...");
+      try {
+        const result = await callTool("dashboard", { action: "run_benchmark" });
+        setStatus(
+          result.status === "ok"
+            ? "p50 " + result.p50_ms + " ms over " + result.rounds + " rounds"
+            : (result.reason || result.error || "Benchmark unavailable"),
+          result.status === "ok" ? "ok" : "error",
+        );
+      } catch (error) {
+        setStatus(String(error.message || error), "error");
+      } finally {
+        event.target.disabled = false;
+      }
+    }
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

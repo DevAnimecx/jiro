@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **MCP Apps dashboard ("the agent gets a UI, not a wall of text").** Calling
+  the new `dashboard` tool renders an interactive panel inside MCP Apps hosts.
+  - Engine health (9 indicators), the last three research threads, cache hits
+    and the top five trust scores with 95% intervals.
+  - Buttons are tool calls: `kill_thread` cancels a research thread, `add_watch`
+    registers a URL or topic, `run_benchmark` times engine instantiation.
+  - `jiro/mcp/apps/template.json` declares no network, no storage, no
+    navigation; `dashboard.html` is self-contained.
+  - Every mutation is appended to the audit chain as an `mcp_app` event.
+  - `tests/test_mcp_apps.py`: 24 tests covering the template, the panel, the
+    snapshot, each action and the served resource.
 - **Agent-to-agent delegation ("one Jiro asks another").** Instances register
   each other locally, delegate a task in a named role, and get the answer back
   with provenance.

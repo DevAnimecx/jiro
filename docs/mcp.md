@@ -146,7 +146,7 @@ records the change for rollback. To undo: `jiro setup --uninstall --client curso
 
 ## Tools
 
-25 tools. The core ones:
+26 tools. The core ones:
 
 | Tool | Description |
 |------|-------------|

@@ -1,0 +1,51 @@
+{
+  "name": "Jiro Dashboard",
+  "description": "Engine health, active research threads, cache statistics and top trust scores for this Jiro instance.",
+  "uri": "ui://jiro/dashboard.html",
+  "mimeType": "text/html;profile=mcp-app",
+  "version": "1.0.0",
+  "protocol": "io.modelcontextprotocol/ui",
+  "prefetch": {
+    "tools": ["dashboard"],
+    "arguments": {"action": "data"},
+    "ttlMs": 15000
+  },
+  "permissions": {
+    "network": false,
+    "storage": false,
+    "clipboard": false,
+    "navigation": false
+  },
+  "actions": [
+    {
+      "id": "data",
+      "label": "Refresh",
+      "tool": "dashboard",
+      "arguments": {"action": "data"}
+    },
+    {
+      "id": "kill_thread",
+      "label": "Kill thread",
+      "tool": "dashboard",
+      "arguments": {"action": "kill_thread"}
+    },
+    {
+      "id": "add_watch",
+      "label": "Add watch",
+      "tool": "dashboard",
+      "arguments": {"action": "add_watch"}
+    },
+    {
+      "id": "run_benchmark",
+      "label": "Run benchmark",
+      "tool": "dashboard",
+      "arguments": {"action": "run_benchmark"}
+    }
+  ],
+  "security": {
+    "externalResources": [],
+    "inlineScripts": true,
+    "reviewed": true,
+    "notes": "No network, storage or navigation. Every mutation is a tools/call on the dashboard tool and is written to the audit chain."
+  }
+}

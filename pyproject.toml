@@ -83,6 +83,9 @@ Changelog = "https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md"
 [tool.setuptools.packages.find]
 include = ["jiro*"]
 
+[tool.setuptools.package-data]
+"jiro.mcp.apps" = ["*.html", "*.json"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]

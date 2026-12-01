@@ -6,7 +6,7 @@
 
 **Agentic Search AI.** Self-hosted search, scraping and cited answers for agents.
 
-**9 search engines · 12 social platforms · 25 MCP tools · one MIT-licensed API**
+**9 search engines · 12 social platforms · 26 MCP tools · one MIT-licensed API**
 
 [![CI](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml)
@@ -16,7 +16,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
 [![Container](https://img.shields.io/badge/ghcr.io-jiro-2496ed)](https://github.com/DevAnimecx/jiro/pkgs/container/jiro)
 
-[Quick start](#quick-start) · [Docs](docs/README.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Docs](docs/README.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [MCP Apps](docs/mcp-apps.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -47,7 +47,7 @@ your agent -> Jiro -> Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Ya
 | Social platforms | **12** | Rare |
 | Cited evidence, not just links | **Yes** | No |
 | Scrapers repair themselves | **Yes** | No |
-| MCP server for agents | **25 tools** | Rare |
+| MCP server for agents | **26 tools** | Rare |
 | Data leaves your network | **No** | Yes |
 | Query graphs with gap reporting | **Yes** | No |
 
@@ -198,7 +198,7 @@ Manual config:
 ```
 
 <details>
-<summary><strong>All 25 MCP tools</strong></summary>
+<summary><strong>All 26 MCP tools</strong></summary>
 
 | Tool | What it does |
 |------|--------------|
@@ -226,6 +226,7 @@ Manual config:
 | `search_graph` | Execute a query graph, return the evidence packet |
 | `web_query` | Query the web like a database with SQL-like filters |
 | `research_thread` | Create, steer and collect a persistent research thread |
+| `dashboard` | Interactive MCP Apps panel: engines, threads, cache, trust |
 | `session_handoff` | Package a run as a brief for another agent |
 
 </details>
@@ -277,7 +278,7 @@ jiro/
   scraping/          9 engines, stealth client, 12 social platforms
   runtime/           Durable task execution, leases, recovery
   context.py         Budgeted context assembly (POST /context)
-  mcp.py             MCP server (25 tools)
+  mcp.py             MCP server (26 tools)
   dashboard.py       Local dashboard
 ```
 
@@ -290,7 +291,7 @@ jiro/
 | Search engines | **9** | Google + others | 1 | No search |
 | Social platforms | **12** | No | No | No |
 | Cited evidence packets | **Yes** | No | Partial | No |
-| MCP server | **25 tools** | No | Yes | No |
+| MCP server | **26 tools** | No | Yes | No |
 | Price | **$0** | Usage-based | Usage-based | Usage-based |
 
 More detail: [vs SerpAPI](docs/comparisons/serpapi.md) · [vs ScraperAPI](docs/comparisons/scraperapi.md).

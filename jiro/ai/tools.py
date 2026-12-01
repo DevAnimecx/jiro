@@ -494,6 +494,28 @@ def mcp_tools() -> List[Dict[str, Any]]:
              "graph_id": {"type": "string",
                           "description": "Hand over an existing run instead of starting one"},
          }, "required": ["query"]}},
+        {"name": "dashboard",
+         "description": "Open Jiro's interactive MCP Apps dashboard: engine health, active "
+                        "research threads, cache hit rate and the top trust scores. In hosts "
+                        "that support MCP Apps the tool returns an HTML panel; everywhere else "
+                        "it returns the same data as JSON. Use action='data' to refresh, "
+                        "'kill_thread' with a thread_id, 'add_watch' with a URL, or "
+                        "'run_benchmark' for an instantiation-latency check.",
+         "inputSchema": {"type": "object", "properties": {
+             "action": {"type": "string",
+                        "enum": ["render", "data", "kill_thread", "add_watch",
+                                 "run_benchmark"],
+                        "default": "render",
+                        "description": "render returns the panel; the other actions read or mutate"},
+             "thread_id": {"type": "string",
+                           "description": "Thread to cancel (action=kill_thread)"},
+             "url": {"type": "string",
+                     "description": "URL or topic to watch (action=add_watch)"},
+             "kind": {"type": "string", "enum": ["url", "topic", "social"],
+                      "description": "Watch kind; inferred from the target when omitted"},
+             "interval_seconds": {"type": "integer", "minimum": 60, "maximum": 604800,
+                                  "default": 3600},
+         }}},
     ]
 
 

@@ -177,7 +177,7 @@ INSTRUCTIONS = (
     "- Budgeted context blocks for prompts (get_context)\n"
     "- SQL-like structured queries over the web (web_query)\n"
     "- Cache management and statistics\n\n"
-    "25 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
+    "26 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
     "social_scrape, social_search, social_batch, smart_search, smart_classify, "
     "compare_engines, monitor_status, health_check, cache_stats, task_submit, "
     "task_status, task_cancel, research_thread, list_engines, list_social_platforms, "
@@ -917,6 +917,8 @@ class JiroMCPServer:
             return await self._tool_task_cancel(args, progress)
         elif name == "research_thread":
             return await self._tool_research_thread(args, progress)
+        elif name == "dashboard":
+            return await self._tool_dashboard(args, progress)
         elif name == "list_engines":
             return await self._tool_list_engines(args, progress)
         elif name == "list_social_platforms":
@@ -2163,6 +2165,60 @@ class JiroMCPServer:
             data={"allowed": ["create", "status", "steer", "result", "pause",
                               "resume", "cancel", "list"]},
         )
+
+    async def _tool_dashboard(self, args: Dict[str, Any],
+                              progress: ProgressReporter) -> Dict[str, Any]:
+        """Render the MCP Apps dashboard, or run one of its actions."""
+        from jiro.mcp.apps import (
+            ACTIONS,
+            DASHBOARD_URI,
+            MIME_TYPE,
+            dashboard_html,
+            handle_action,
+            snapshot,
+            template,
+        )
+
+        action = str(args.get("action") or "render").strip().lower()
+        if action == "render":
+            payload = await snapshot(self)
+            return {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Jiro dashboard: engine health, research threads, "
+                                "cache and trust. Render the resource when the host "
+                                "supports MCP Apps.",
+                    },
+                    {
+                        "type": "resource",
+                        "resource": {
+                            "uri": DASHBOARD_URI,
+                            "mimeType": MIME_TYPE,
+                            "text": dashboard_html(),
+                        },
+                    },
+                ],
+                "structuredContent": {
+                    "uri": DASHBOARD_URI,
+                    "mimeType": MIME_TYPE,
+                    "template": template(),
+                    "snapshot": payload,
+                },
+            }
+        if action not in ACTIONS:
+            raise MCPError(
+                INVALID_PARAMS,
+                f"unknown dashboard action: {action}",
+                data={"allowed": ["render", *ACTIONS]},
+            )
+        try:
+            payload = await handle_action(self, action, args)
+        except ValueError as exc:
+            raise MCPError(INVALID_PARAMS, str(exc)) from exc
+        result = self._text_result(payload)
+        result["structuredContent"] = payload
+        return result
 
     def _engine_registry(self):
         """Return the engine registry, importing parsers if needed.

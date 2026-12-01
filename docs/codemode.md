@@ -2,7 +2,7 @@
 
 Code Mode is the interaction model where the agent writes a short program
 against a handful of function stubs instead of receiving every tool schema up
-front. Jiro ships 25 MCP tools; pasting 25 JSON schemas into a prompt is waste.
+front. Jiro ships 26 MCP tools; pasting 26 JSON schemas into a prompt is waste.
 Code Mode turns them into `jiro.search(...)`, `jiro.scrape(...)`,
 `jiro.web_query(...)` and 22 more functions that the agent calls from code.
 

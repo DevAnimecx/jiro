@@ -3,7 +3,7 @@
 Jiro is a **self-hosted, MIT-licensed search API and web scraping platform** for
 AI agents. It aggregates **9 search engines** and **12 social platforms** behind
 one HTTP API, adds a **query graph engine** that returns claims with resolvable
-source ids, and ships a **25-tool MCP server**.
+source ids, and ships a **26-tool MCP server**.
 
 There is no hosted service, no credit system and no account. Everything runs on
 your machine or your server.
@@ -16,6 +16,7 @@ your machine or your server.
 | [MCP Integration](mcp.md) | Connect Claude Desktop, Claude Code, Cursor, OpenCode, Codex, Zed, Cline and more |
 | [Code Mode](codemode.md) | Generate Python/JS stubs and run agent code in the sandbox |
 | [Agent-to-agent](a2a.md) | Register peers, delegate tasks by role, keep provenance |
+| [MCP Apps dashboard](mcp-apps.md) | An interactive panel inside Claude, VS Code and other MCP Apps hosts |
 | [Shaped Context](context.md) | `POST /context`: search, read and fit a token budget |
 | [Web Queries](web_query.md) | `web_query`: SQL-like facts with freshness, trust and domain filters |
 | [Trust Graph](trust.md) | Source reputation, corroboration edges, ranked reports and manual overrides |

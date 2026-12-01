@@ -9,7 +9,7 @@ mDNS is an optional LAN convenience.
 
 ## Roles, not free-form tools
 
-A role is a fixed subset of Jiro's 25 MCP tools:
+A role is a fixed subset of Jiro's 26 MCP tools:
 
 | Role | Tools |
 |------|-------|
