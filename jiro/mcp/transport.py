@@ -43,11 +43,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from jiro.auth import AuthContext, build_auth_context
 from jiro.errors import AuthError, RateLimitError
 from jiro.log import get_logger
-from jiro.mcp.server import (
-    PARSE_ERROR,
-    PROTOCOL_VERSION,
-    JiroMCPServer,
-)
+from jiro.mcp.protocol import PARSE_ERROR, PROTOCOL_VERSION
+from jiro.mcp.server import JiroMCPServer
 
 log = get_logger("jiro.mcp.transport")
 

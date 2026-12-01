@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Legacy `2025-11-25`, `2025-03-26` and `2024-11-05` clients keep the
   session-based Streamable HTTP path. `jiro.mcp_http` remains as a
   re-export shim.
+- Added the MCP extensions: `tasks/get`/`tasks/update`/`tasks/cancel`,
+  `events/list`/`events/poll`/`events/stream`/`events/subscribe`,
+  `skills/list`/`skills/get`, and `ui://` HTML app resources. Extensions
+  are advertised in `server/discover` and gated on the client capability
+  map.
 
 ### Removed
 - `jiro_premium/` and its license-gated feature wrappers.

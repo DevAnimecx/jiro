@@ -20,6 +20,21 @@ APPS = "io.modelcontextprotocol/ui"
 
 ALL_EXTENSIONS = (TASKS, EVENTS, SKILLS, APPS)
 
+#: Extension method -> extension identifier. Used to gate calls on the
+#: capabilities the client declared in ``params._meta``.
+EXTENSION_METHODS: Dict[str, str] = {
+    "tasks/get": TASKS,
+    "tasks/update": TASKS,
+    "tasks/cancel": TASKS,
+    "events/list": EVENTS,
+    "events/poll": EVENTS,
+    "events/stream": EVENTS,
+    "events/subscribe": EVENTS,
+    "skills/list": SKILLS,
+    "skills/get": SKILLS,
+}
+
+
 _IMPLEMENTED: Dict[str, Dict[str, Any]] = {}
 
 
@@ -55,3 +70,18 @@ def supports(name: str) -> bool:
 
 def implemented() -> Iterable[str]:
     return tuple(_IMPLEMENTED)
+
+
+def declared_extensions(meta: Mapping[str, Any] | None) -> set[str] | None:
+    """Extensions the client explicitly declared for this request.
+
+    Returns ``None`` when the request carries no client capability map, which
+    means "unspecified" (a legacy stdio client) rather than "supports none".
+    An explicit map with no ``extensions`` key returns an empty set.
+    """
+    if not isinstance(meta, Mapping):
+        return None
+    capabilities = meta.get("io.modelcontextprotocol/clientCapabilities")
+    if not isinstance(capabilities, Mapping):
+        return None
+    return client_extensions(capabilities)

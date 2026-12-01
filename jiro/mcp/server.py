@@ -45,14 +45,17 @@ from jiro.search.intent import INTENT_TO_PLATFORM, IntentResult, IntentType
 
 from .protocol import (
     CAPABILITIES,
+    INTERNAL_ERROR,
+    INVALID_PARAMS,
     LIST_TTL_MS,
+    METHOD_NOT_FOUND,
     PROTOCOL_VERSION,
     RESULT_TYPE_COMPLETE,
     SERVER_VERSION,
     SUPPORTED_PROTOCOL_VERSIONS,
 )
 from .discover import build_discover_result
-from .extensions import supported_extensions
+from .extensions import EXTENSION_METHODS, supported_extensions
 
 log = get_logger("jiro.mcp")
 
@@ -151,13 +154,6 @@ def build_handoff_brief(run: Dict[str, Any], *, query: str, role: str) -> Dict[s
     }
 
 
-# JSON-RPC error codes used by MCP
-PARSE_ERROR = -32700
-INVALID_REQUEST = -32600
-METHOD_NOT_FOUND = -32601
-INVALID_PARAMS = -32602
-INTERNAL_ERROR = -32603
-
 MAX_QUERY_LENGTH = 500
 MIN_QUERY_LENGTH = 1
 
@@ -186,7 +182,9 @@ INSTRUCTIONS = (
     "task_status, task_cancel, list_engines, list_social_platforms, "
     "search_graph, plan_search, session_handoff\n\n"
     "Long calls emit progress notifications when you pass _meta.progressToken.\n"
-    "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins"
+    "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins\n"
+    "EXTENSIONS: tasks/get, tasks/update, tasks/cancel; events/list, events/poll, "
+    "events/stream, events/subscribe; skills/list, skills/get; ui:// HTML apps.\n"
 )
 
 _REGISTRY: Any = None
@@ -321,6 +319,9 @@ class JiroMCPServer:
         self.orchestrator: Optional[SearchOrchestrator] = None
         self.agent: Optional[Agent] = None
         self.graph: Optional[Any] = None
+        self.runtime: Optional[Any] = None
+        # Durable tasks submitted over MCP live in one owner namespace.
+        self.task_owner = "mcp"
         self._negotiated_version: str = PROTOCOL_VERSION
         # request_id -> task handle for in-flight cancellation
         self._inflight: Dict[Any, asyncio.Task] = {}
@@ -363,7 +364,6 @@ class JiroMCPServer:
         self.runtime = await TaskRuntime.create(
             self.settings, self.db, task_registry, metrics=make_metrics_sink())
         await self.runtime.start()
-        self.task_owner = "mcp"
 
         log.info("mcp server ready", extra={"protocol": PROTOCOL_VERSION})
 
@@ -481,6 +481,9 @@ class JiroMCPServer:
                 result = self._handle_prompts_get(params)
             elif method == "completion/complete":
                 result = self._handle_completion(params)
+            elif method in EXTENSION_METHODS:
+                from .extension_handlers import handle_extension
+                result = await handle_extension(self, method, params)
             elif method == "logging/setLevel":
                 result = {}
             else:
@@ -2004,7 +2007,10 @@ class JiroMCPServer:
 
     # --------------------------------------------------------- resources
     def _handle_resources_list(self) -> Dict[str, Any]:
-        return {"resources": [
+        from .apps_extension import app_resources
+        from .skills_extension import skill_resources
+
+        resources = [
             {
                 "uri": "jiro://engines",
                 "name": "Supported engines",
@@ -2029,7 +2035,8 @@ class JiroMCPServer:
                 "description": "Installed search, engine, and datasource plugins",
                 "mimeType": "application/json",
             },
-        ]}
+        ]
+        return {"resources": resources + skill_resources() + app_resources()}
 
     async def _handle_resources_read(self, params: Dict[str, Any]) -> Dict[str, Any]:
         uri = params.get("uri", "")
@@ -2069,6 +2076,16 @@ class JiroMCPServer:
             }
             return {"contents": [{"uri": uri, "mimeType": "application/json",
                                   "text": json.dumps({"plugins": plugins}, indent=2)}]}
+        if uri.startswith("skill://"):
+            from .skills_extension import read_skill
+            result = read_skill(uri)
+            if result is not None:
+                return result
+        if uri.startswith("ui://"):
+            from .apps_extension import read_app
+            result = read_app(uri)
+            if result is not None:
+                return result
         raise MCPError(INVALID_PARAMS, f"resource not found: {uri}")
 
     # --------------------------------------------------------- prompts

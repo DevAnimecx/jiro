@@ -23,6 +23,13 @@ SUPPORTED_PROTOCOL_VERSIONS = [
 
 SERVER_VERSION = __version__
 
+# JSON-RPC error codes used by MCP.
+PARSE_ERROR = -32700
+INVALID_REQUEST = -32600
+METHOD_NOT_FOUND = -32601
+INVALID_PARAMS = -32602
+INTERNAL_ERROR = -32603
+
 RESULT_TYPE_COMPLETE = "complete"
 
 #: Cached discovery metadata. Tools and resources change on deploy, not per

@@ -42,6 +42,24 @@ Content-Type: application/json
   `resultType: "complete"`.
 - `GET /mcp` and `DELETE /mcp` return `405` on the stateless path.
 
+## Extensions
+
+The server advertises four extensions in `server/discover`. A client opts in
+per request through
+`params._meta.io.modelcontextprotocol/clientCapabilities.extensions`; if that
+map is present and omits an extension, its methods return `-32601`. A request
+with no capability map (legacy stdio clients) is treated as unspecified.
+
+| Extension | Methods | Notes |
+|-----------|---------|-------|
+| `io.modelcontextprotocol/tasks` | `tasks/get`, `tasks/update`, `tasks/cancel` | Backed by the durable task runtime. `tasks/update` accepts MRTR `inputResponses`. |
+| `io.modelcontextprotocol/events` | `events/list`, `events/poll`, `events/stream`, `events/subscribe` | Task lifecycle events. Stateless: subscribe returns a cursor and poll descriptor. `events/stream` is a bounded long-poll. |
+| `io.modelcontextprotocol/skills` | `skills/list`, `skills/get` | Each skill is a `SKILL.md` with a `sha256:<hex>` manifest, also readable at `skill://<name>/SKILL.md`. |
+| `io.modelcontextprotocol/ui` | resources only | Apps are HTML resources under `ui://`, served as `text/html;profile=mcp-app`. |
+
+Skills and apps also appear in `resources/list`; `resources/read` serves their
+content.
+
 ## Setup
 
 ```bash
