@@ -376,6 +376,36 @@ def mcp_tools() -> List[Dict[str, Any]]:
          "inputSchema": {"type": "object", "properties": {
              "task_id": {"type": "string", "description": "Task id from task_submit"}},
              "required": ["task_id"]}},
+        {"name": "research_thread",
+         "description": "Create, inspect and steer a persistent research thread. "
+                        "A thread plans sub-queries, runs them in parallel, reads "
+                        "the sources, and synthesises a cited answer. It survives "
+                        "a restart and can be steered while it runs. Creation "
+                        "returns both a threadId and a taskId; poll the taskId "
+                        "with tasks/get or task_status and cancel it with "
+                        "tasks/cancel. Example: "
+                        "{'action': 'create', 'question': 'Research top 5 competitors'}.",
+         "inputSchema": {"type": "object", "properties": {
+             "action": {"type": "string",
+                        "enum": ["create", "status", "steer", "result", "pause",
+                                 "resume", "cancel", "list"],
+                        "default": "create"},
+             "question": {"type": "string", "minLength": 1, "maxLength": 2000,
+                          "description": "The research question (create)"},
+             "thread_id": {"type": "string",
+                           "description": "Thread id (every action except create/list)"},
+             "instruction": {"type": "string", "maxLength": 8000,
+                             "description": "Mid-flight instruction (steer)"},
+             "steering_action": {"type": "string",
+                                 "enum": ["auto", "add_source", "add_query",
+                                          "narrow", "stop", "pause", "cancel", "note"],
+                                 "description": "Optional explicit intent (steer)"},
+             "token_budget": {"type": "integer", "minimum": 1000,
+                              "maximum": 1000000,
+                              "description": "Answer token ceiling (create)"},
+             "limit": {"type": "integer", "minimum": 1, "maximum": 200,
+                       "default": 50, "description": "Page size (list)"}},
+             "required": ["action"]}},
         {"name": "list_engines",
          "description": "List all available search engines with supported types (web, images, news, videos, shopping, places) and capabilities. "
                         "Use to discover what search types each engine supports. "

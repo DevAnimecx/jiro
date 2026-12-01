@@ -576,6 +576,83 @@ CREATE TABLE IF NOT EXISTS research_reports (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_research_reports_unique
     ON research_reports(research_id);
 
+-- Persistent research threads (jiro/threads). Additive: no existing table is
+-- touched. A thread is the steerable, resumable wrapper around one research
+-- question; its plan, subtask DAG and partial results survive a restart.
+CREATE TABLE IF NOT EXISTS research_threads (
+    id                TEXT PRIMARY KEY,
+    owner_key_id      TEXT,
+    question          TEXT NOT NULL,
+    request           TEXT NOT NULL DEFAULT '{}',
+    -- queued | planning | executing | validating | synthesizing | completed
+    -- | paused | cancelled | failed
+    state             TEXT NOT NULL DEFAULT 'queued',
+    stage             TEXT NOT NULL DEFAULT 'plan',
+    plan              TEXT,
+    result            TEXT,
+    error_code        TEXT,
+    error_message     TEXT,
+    token_budget      INTEGER NOT NULL DEFAULT 20000,
+    tokens_used       INTEGER NOT NULL DEFAULT 0,
+    runtime_task_id   TEXT,
+    resume_on_start   INTEGER NOT NULL DEFAULT 0,
+    pause_requested   INTEGER NOT NULL DEFAULT 0,
+    cancel_requested  INTEGER NOT NULL DEFAULT 0,
+    stop_requested    INTEGER NOT NULL DEFAULT 0,
+    lease_owner       TEXT,
+    lease_expires_at  REAL,
+    created_at        REAL NOT NULL,
+    updated_at        REAL NOT NULL,
+    started_at        REAL,
+    completed_at      REAL
+);
+CREATE INDEX IF NOT EXISTS idx_research_threads_owner
+    ON research_threads(owner_key_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_research_threads_state
+    ON research_threads(state, updated_at);
+CREATE INDEX IF NOT EXISTS idx_research_threads_task
+    ON research_threads(runtime_task_id);
+
+-- One row per subtask. ``query`` nodes carry search text, ``fetch`` nodes carry
+-- a URL. A node is committed done only after its result is stored, so a crash
+-- retries the in-flight node rather than the whole thread.
+CREATE TABLE IF NOT EXISTS research_thread_nodes (
+    id              TEXT PRIMARY KEY,
+    thread_id       TEXT NOT NULL,
+    kind            TEXT NOT NULL,                 -- query | fetch
+    ordinal         INTEGER NOT NULL DEFAULT 0,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    text            TEXT NOT NULL DEFAULT '',
+    payload         TEXT NOT NULL DEFAULT '{}',
+    result          TEXT,
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    error           TEXT,
+    created_at      REAL NOT NULL,
+    updated_at      REAL NOT NULL,
+    FOREIGN KEY (thread_id) REFERENCES research_threads(id)
+);
+CREATE INDEX IF NOT EXISTS idx_thread_nodes_thread
+    ON research_thread_nodes(thread_id, kind, ordinal);
+CREATE INDEX IF NOT EXISTS idx_thread_nodes_status
+    ON research_thread_nodes(thread_id, status);
+
+-- Mid-flight instructions. ``value`` holds the normalised argument (a URL, a
+-- qualifier, a query) so a stored instruction can be replayed without
+-- re-parsing the prose.
+CREATE TABLE IF NOT EXISTS research_thread_steering (
+    id              TEXT PRIMARY KEY,
+    thread_id       TEXT NOT NULL,
+    instruction     TEXT NOT NULL,
+    action          TEXT NOT NULL DEFAULT 'auto',
+    value           TEXT NOT NULL DEFAULT '',
+    applied         INTEGER NOT NULL DEFAULT 0,
+    created_at      REAL NOT NULL,
+    applied_at      REAL,
+    FOREIGN KEY (thread_id) REFERENCES research_threads(id)
+);
+CREATE INDEX IF NOT EXISTS idx_thread_steering_pending
+    ON research_thread_steering(thread_id, applied, created_at);
+
 CREATE TABLE IF NOT EXISTS cookies (
     engine     TEXT NOT NULL,
     name       TEXT NOT NULL,

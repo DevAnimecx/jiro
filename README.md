@@ -6,7 +6,7 @@
 
 **Agentic Search AI.** Self-hosted search, scraping and cited answers for agents.
 
-**9 search engines · 12 social platforms · 23 MCP tools · one MIT-licensed API**
+**9 search engines · 12 social platforms · 24 MCP tools · one MIT-licensed API**
 
 [![CI](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml)
@@ -46,7 +46,7 @@ your agent -> Jiro -> Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Ya
 | Search engines | **9** | Usually 1-3 |
 | Social platforms | **12** | Rare |
 | Cited evidence, not just links | **Yes** | No |
-| MCP server for agents | **23 tools** | Rare |
+| MCP server for agents | **24 tools** | Rare |
 | Data leaves your network | **No** | Yes |
 | Query graphs with gap reporting | **Yes** | No |
 
@@ -197,7 +197,7 @@ Manual config:
 ```
 
 <details>
-<summary><strong>All 23 MCP tools</strong></summary>
+<summary><strong>All 24 MCP tools</strong></summary>
 
 | Tool | What it does |
 |------|--------------|
@@ -274,7 +274,7 @@ jiro/
   scraping/          9 engines, stealth client, 12 social platforms
   runtime/           Durable task execution, leases, recovery
   context.py         Budgeted context assembly (POST /context)
-  mcp.py             MCP server (23 tools)
+  mcp.py             MCP server (24 tools)
   dashboard.py       Local dashboard
 ```
 
@@ -287,7 +287,7 @@ jiro/
 | Search engines | **9** | Google + others | 1 | No search |
 | Social platforms | **12** | No | No | No |
 | Cited evidence packets | **Yes** | No | Partial | No |
-| MCP server | **23 tools** | No | Yes | No |
+| MCP server | **24 tools** | No | Yes | No |
 | Price | **$0** | Usage-based | Usage-based | Usage-based |
 
 More detail: [vs SerpAPI](docs/comparisons/serpapi.md) · [vs ScraperAPI](docs/comparisons/scraperapi.md).
@@ -318,7 +318,7 @@ to other engines. Add a residential proxy if Google reliability matters to you.
 
 **How is this different from SerpAPI?**
 SerpAPI returns links from Google and friends. Jiro searches 9 engines, reads the pages, and returns
-claims with resolvable source ids, plus social scraping and a 23-tool MCP server, all self-hosted.
+claims with resolvable source ids, plus social scraping and a 24-tool MCP server, all self-hosted.
 
 **Which Python versions are supported?**
 Python 3.11 and newer.

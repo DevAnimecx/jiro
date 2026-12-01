@@ -19,7 +19,7 @@
 - Searches Google, Bing, Brave, DuckDuckGo, Yandex, Baidu, YouTube, Amazon and eBay.
 - Scrapes Reddit, X/Twitter, YouTube, LinkedIn, TikTok, Instagram, Facebook, Threads, Hacker News, Bluesky, Telegram and Pinterest.
 - Returns structured SERPs, markdown page text, budgeted cited context (`POST /context`) and query-graph evidence packets (`/v1/graph/*`).
-- Exposes 23 MCP tools and configures 16 MCP clients with `jiro connect`.
+- Exposes 24 MCP tools and configures 16 MCP clients with `jiro connect`.
 - Runs as a Python package, Docker container or Helm chart.
 
 ## Install

@@ -107,6 +107,25 @@ memory:
     max_content_chars: 200000
     retention_days: 0               # 0 keeps URL snapshots indefinitely
 
+threads:
+  enabled: true
+  auto_start: true                  # submit on create; false only persists
+  resume_on_start: true             # resume unfinished threads at startup
+  assume_exclusive_on_start: true   # false when several processes share one DB
+  max_concurrent_queries: 4
+  max_concurrent_fetches: 4
+  max_results_per_query: 8
+  max_sources: 12
+  max_nodes: 40
+  lease_ttl_seconds: 120            # a second driver waits at most this long
+  default_token_budget: 20000
+  max_token_budget: 200000
+  max_instruction_chars: 2000
+  max_pending_steering: 20
+  max_answer_chars: 20000
+  stage_timeout_seconds: 90
+  sweep_interval_seconds: 30        # 0 disables the in-process resume sweep
+
 logging:
   level: info
   file: ""                      # e.g. ~/.jiro/jiro.log

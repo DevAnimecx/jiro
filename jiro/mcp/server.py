@@ -176,10 +176,10 @@ INSTRUCTIONS = (
     "- Budgeted query graphs with cited evidence packets\n"
     "- Budgeted context blocks for prompts (get_context)\n"
     "- Cache management and statistics\n\n"
-    "23 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
+    "24 TOOLS: search, get_context, scrape, ai_search, search_hybrid, search_structured, "
     "social_scrape, social_search, social_batch, smart_search, smart_classify, "
     "compare_engines, monitor_status, health_check, cache_stats, task_submit, "
-    "task_status, task_cancel, list_engines, list_social_platforms, "
+    "task_status, task_cancel, research_thread, list_engines, list_social_platforms, "
     "search_graph, plan_search, session_handoff\n\n"
     "Long calls emit progress notifications when you pass _meta.progressToken.\n"
     "Resources: jiro://engines, jiro://compliance, jiro://social_platforms, jiro://plugins\n"
@@ -320,6 +320,7 @@ class JiroMCPServer:
         self.agent: Optional[Agent] = None
         self.graph: Optional[Any] = None
         self.runtime: Optional[Any] = None
+        self.threads: Optional[Any] = None
         # Durable tasks submitted over MCP live in one owner namespace.
         self.task_owner = "mcp"
         self._negotiated_version: str = PROTOCOL_VERSION
@@ -358,12 +359,31 @@ class JiroMCPServer:
         from jiro.runtime import HandlerRegistry, TaskRuntime
         from jiro.runtime.builtin import register_builtin_handlers
         from jiro.runtime.metrics import make_metrics_sink
+        from jiro.threads.app import (
+            build_thread_manager,
+            prepare_thread_manager,
+            register_thread_handlers,
+        )
+
+        thread_manager = build_thread_manager(
+            self.settings, self.db, orchestrator=self.orchestrator,
+            client=self.client)
+        if thread_manager is not None:
+            try:
+                await prepare_thread_manager(thread_manager)
+            except Exception:
+                thread_manager = None
+        self.threads = thread_manager
 
         task_registry = HandlerRegistry()
         register_builtin_handlers(task_registry, services=self)
+        register_thread_handlers(task_registry, manager=thread_manager)
         self.runtime = await TaskRuntime.create(
             self.settings, self.db, task_registry, metrics=make_metrics_sink())
         await self.runtime.start()
+        if self.threads is not None:
+            self.threads.bind_runtime(self.runtime)
+            await self.threads.startup()
 
         log.info("mcp server ready", extra={"protocol": PROTOCOL_VERSION})
 
@@ -851,6 +871,8 @@ class JiroMCPServer:
             return await self._tool_task_status(args, progress)
         elif name == "task_cancel":
             return await self._tool_task_cancel(args, progress)
+        elif name == "research_thread":
+            return await self._tool_research_thread(args, progress)
         elif name == "list_engines":
             return await self._tool_list_engines(args, progress)
         elif name == "list_social_platforms":
@@ -879,6 +901,7 @@ class JiroMCPServer:
                                    {"name": "task_submit", "description": "Submit a durable background task"},
                                    {"name": "task_status", "description": "Check a durable task's state and result"},
                                    {"name": "task_cancel", "description": "Cancel a durable task"},
+                                   {"name": "research_thread", "description": "Create, steer and collect a persistent research thread"},
                                    {"name": "list_engines", "description": "List all search engines"},
                                    {"name": "list_social_platforms", "description": "List social platforms"},
                                ]
@@ -1916,19 +1939,132 @@ class JiroMCPServer:
         record = await runtime.get(task_id, owner_key_id=self.task_owner)
         status = record.to_result() if include_result else record.to_status()
         status.pop("result", None) if not include_result else None
+        thread = await self._thread_snapshot(record)
+        if thread is not None:
+            status["thread"] = thread
+            status["thread_id"] = thread.get("thread_id")
         return self._text_result(status)
+
+    async def _thread_snapshot(self, record: Any) -> Optional[Dict[str, Any]]:
+        """Thread status for a ``research.thread`` task, if applicable."""
+        from jiro.threads.app import THREAD_TASK_TYPE
+
+        if record.type != THREAD_TASK_TYPE or self.threads is None:
+            return None
+        thread_id = (record.input or {}).get("thread_id")
+        if not thread_id:
+            return None
+        try:
+            return await self.threads.status(
+                thread_id, owner_key_id=record.owner_key_id)
+        except Exception as exc:  # pragma: no cover - status is best effort
+            log.debug("thread snapshot failed", extra={
+                "task_id": record.id, "error": str(exc)[:200]})
+            return None
+
+    async def _cancel_thread_for(self, record: Any) -> None:
+        """Make a thread terminal before cancelling its runtime task."""
+        from jiro.threads.app import THREAD_TASK_TYPE
+
+        if record.type != THREAD_TASK_TYPE or self.threads is None:
+            return
+        thread_id = (record.input or {}).get("thread_id")
+        if not thread_id:
+            return
+        try:
+            await self.threads.cancel(
+                thread_id, owner_key_id=record.owner_key_id)
+        except Exception as exc:  # pragma: no cover - cancellation is best effort
+            log.warning("thread cancel failed", extra={
+                "task_id": record.id, "error": str(exc)[:200]})
 
     async def _tool_task_cancel(self, args: Dict[str, Any],
                                 progress: ProgressReporter) -> Dict[str, Any]:
         """Cancel a task this MCP session submitted."""
         runtime = self._require_runtime()
         task_id = self._require_query(args, "task_id")
-        record = await runtime.cancel(task_id, owner_key_id=self.task_owner)
-        status = record.to_status()
-        if not record.is_terminal:
+        record = await runtime.get(task_id, owner_key_id=self.task_owner)
+        await self._cancel_thread_for(record)
+        fresh = await runtime.get(task_id, owner_key_id=self.task_owner)
+        if not fresh.is_terminal and not fresh.cancel_requested:
+            fresh = await runtime.cancel(task_id, owner_key_id=self.task_owner)
+        status = fresh.to_status()
+        thread = await self._thread_snapshot(fresh)
+        if thread is not None:
+            status["thread"] = thread
+            status["thread_id"] = thread.get("thread_id")
+        if not fresh.is_terminal:
             status["hint"] = ("cancellation requested; the task stops once its "
                               "handler unwinds")
         return self._text_result(status)
+
+    async def _tool_research_thread(self, args: Dict[str, Any],
+                                    progress: ProgressReporter) -> Dict[str, Any]:
+        """Create, inspect and steer a persistent research thread."""
+        if self.threads is None:
+            raise MCPError(
+                INTERNAL_ERROR,
+                "research threads are disabled on this server",
+                data={"hint": "set threads.enabled: true and restart"},
+            )
+        action = str(args.get("action") or "create").strip().lower()
+        owner = self.task_owner
+
+        if action == "create":
+            question = self._require_query(args, "question")
+            budget = None
+            if args.get("token_budget") is not None:
+                budget = self._validate_int(
+                    args, "token_budget", 20_000, 1_000, 1_000_000)
+            record = await self.threads.create(
+                question, owner_key_id=owner, token_budget=budget)
+            status = await self.threads.status(record.id, owner_key_id=owner)
+            status["taskId"] = record.runtime_task_id
+            status["threadId"] = record.id
+            status["hint"] = (
+                "poll tasks/get with taskId, steer with tasks/update, cancel "
+                "with tasks/cancel; research_thread action=status works too")
+            return self._text_result(status)
+
+        if action == "list":
+            limit = self._validate_int(args, "limit", 50, 1, 200)
+            records = await self.threads.list(owner_key_id=owner, limit=limit)
+            return self._text_result({
+                "count": len(records),
+                "threads": [item.to_status() for item in records],
+            })
+
+        thread_id = self._require_query(args, "thread_id", "threadId")
+
+        if action == "status":
+            return self._text_result(await self.threads.status(
+                thread_id, owner_key_id=owner))
+        if action == "result":
+            return self._text_result(await self.threads.result(
+                thread_id, owner_key_id=owner))
+        if action == "steer":
+            instruction = self._require_query(args, "instruction")
+            steering_action = args.get("steering_action")
+            if steering_action is not None and not isinstance(steering_action, str):
+                raise MCPError(INVALID_PARAMS,
+                               "'steering_action' must be a string")
+            payload = await self.threads.steer(
+                thread_id, instruction, owner_key_id=owner,
+                action=steering_action)
+            payload["thread"] = await self.threads.status(
+                thread_id, owner_key_id=owner)
+            return self._text_result(payload)
+        if action in ("pause", "resume", "cancel"):
+            await getattr(self.threads, action)(
+                thread_id, owner_key_id=owner)
+            return self._text_result(await self.threads.status(
+                thread_id, owner_key_id=owner))
+
+        raise MCPError(
+            INVALID_PARAMS, f"unknown research_thread action: {action}",
+            data={"allowed": ["create", "status", "steer", "result", "pause",
+                              "resume", "cancel", "list"]},
+        )
 
     def _engine_registry(self):
         """Return the engine registry, importing parsers if needed.

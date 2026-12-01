@@ -134,6 +134,7 @@ select = ["E4", "E7", "E9", "F"]
 "tests/test_memory_security.py" = ["F401", "F811"]
 "tests/test_memory_integration.py" = ["F401", "F811"]
 "tests/test_memory_nexus.py" = ["F401", "F811"]
+"tests/test_threads.py" = ["F401", "F811"]
 
 [tool.mypy]
 python_version = "3.11"

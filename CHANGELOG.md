@@ -8,6 +8,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Persistent research threads ("Agent Manager").** A thread is a durable,
+  steerable, resumable research question — no Celery, no Redis, no external
+  queue.
+  - `jiro/threads/manager.py`: plan → execute (parallel sub-queries) →
+    validate → synthesize → complete, with a lease so two processes cannot
+    drive one thread.
+  - `jiro/threads/state.py`: three additive tables —
+    `research_threads`, `research_thread_nodes`, `research_thread_steering`.
+  - `jiro/threads/resume.py`: startup sweep that requeues unfinished threads
+    and continues from the last completed node.
+  - `jiro/threads/steer.py`: deterministic mid-flight grammar for
+    `add source`, `add query`, `narrow`, `stop`, `pause` and `cancel`.
+  - `jiro thread` CLI: `spawn`, `status`, `steer`, `kill` (pause by default,
+    `--hard` to cancel), `resume`, `result`, `list`.
+  - `research_thread` MCP tool, plus thread-aware `tasks/get`,
+    `tasks/update` (steering) and `tasks/cancel`.
+  - `/threads` REST router: create, list, status, result, steer, pause,
+    resume, cancel.
+  - `tests/test_threads.py`: 31 tests covering spawn → poll → steer → complete,
+    pause → restart → resume without re-running searches, five concurrent
+    isolated threads, lease contention, ownership, the parser and the MCP
+    Tasks extension.
 - **Agent memory layer ("Jiro Remembers").** Built-in, local, single-file
   memory — no Mem0, Zep, Letta, Postgres or Redis.
   - `jiro/memory/trust.py`: rolling per-domain trust with a Beta posterior and

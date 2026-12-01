@@ -1,6 +1,6 @@
 # jiro-cli — Search API & Web Scraping CLI
 
-> 9 search engines, 12 social platforms, 23 MCP tools, one self-hosted API.
+> 9 search engines, 12 social platforms, 24 MCP tools, one self-hosted API.
 
 [![npm](https://img.shields.io/npm/v/jiro-cli.svg)](https://www.npmjs.com/package/jiro-cli)
 [![License](https://img.shields.io/npm/l/jiro-cli.svg)](https://opensource.org/licenses/MIT)
@@ -16,7 +16,7 @@ agentic research and a compliance layer. There is no cloud tier and no account.
 - **12 social platforms**: Reddit, HN, YouTube, Bluesky, Twitter, Threads,
   Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
 - **Shaped context**: `POST /context` fits web text to a token budget
-- **MCP server**: 23 tools, configured with one command (`jiro connect`)
+- **MCP server**: 24 tools, configured with one command (`jiro connect`)
 - **MIT**: every feature, no paid tier
 
 ## Installation
@@ -154,7 +154,7 @@ curl -X POST http://localhost:8000/v1/smart \
 
 ## MCP Tools
 
-23 tools, including:
+24 tools, including:
 
 | Tool | Description |
 |------|-------------|
@@ -170,6 +170,7 @@ curl -X POST http://localhost:8000/v1/smart \
 | `compare_engines` | Compare engine results |
 | `search_graph` | Run a query graph with cited evidence |
 | `monitor_status` | Server health metrics |
+| `research_thread` | Durable research: spawn, steer, pause, resume, collect |
 
 ## Pricing
 

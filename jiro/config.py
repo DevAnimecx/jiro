@@ -189,6 +189,29 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         # becomes reclaimable once it lapses. 0 disables the sweep.
         "reconcile_interval_seconds": 30,
     },
+    "threads": {
+        # Persistent research threads (jiro/threads). See docs/threads.md.
+        "enabled": True,
+        "auto_start": True,             # submit on create, instead of only persisting
+        "resume_on_start": True,        # sweep unfinished threads at startup
+        # Single-process installs can treat a lease from another instance as
+        # stale on startup. Set false when several processes share one DB and
+        # let the lease expire instead.
+        "assume_exclusive_on_start": True,
+        "max_concurrent_queries": 4,
+        "max_concurrent_fetches": 4,
+        "max_results_per_query": 8,
+        "max_sources": 12,
+        "max_nodes": 40,
+        "lease_ttl_seconds": 120.0,
+        "default_token_budget": 20000,
+        "max_token_budget": 200000,
+        "max_instruction_chars": 2000,
+        "max_pending_steering": 20,
+        "max_answer_chars": 20000,
+        "stage_timeout_seconds": 90.0,
+        "sweep_interval_seconds": 30.0,  # 0 disables the in-process resume sweep
+    },
     "memory": {
         # Cognitive memory (jiro/memory). See docs/memory.md.
         "enabled": True,

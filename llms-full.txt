@@ -41,7 +41,7 @@ jiro keys create --name ci
   Amazon, eBay.
 - 12 social platforms: Reddit, X/Twitter, YouTube, LinkedIn, TikTok, Instagram,
   Facebook, Threads, Hacker News, Bluesky, Telegram, Pinterest.
-- 23 MCP tools for Claude Desktop, Claude Code, Cursor, OpenCode, Codex, VS Code,
+- 24 MCP tools for Claude Desktop, Claude Code, Cursor, OpenCode, Codex, VS Code,
   Zed, Cline and other MCP clients.
 - 16 MCP client configurations via `jiro connect`.
 - 81 HTTP routes.
@@ -123,11 +123,11 @@ Manual configuration:
 }
 ```
 
-The 23 tools are: search, get_context, scrape, smart_classify, compare_engines,
+The 24 tools are: search, get_context, scrape, smart_classify, compare_engines,
 list_engines, list_social_platforms, monitor_status, health_check, cache_stats,
 task_submit, task_status, task_cancel, plan_search, ai_search, search_hybrid,
 search_structured, social_scrape, social_search, social_batch, smart_search,
-search_graph, session_handoff.
+search_graph, session_handoff, research_thread.
 
 ## AEO, GEO and AIO
 

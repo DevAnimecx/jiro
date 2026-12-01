@@ -146,7 +146,7 @@ records the change for rollback. To undo: `jiro setup --uninstall --client curso
 
 ## Tools
 
-23 tools. The core ones:
+24 tools. The core ones:
 
 | Tool | Description |
 |------|-------------|
@@ -157,6 +157,7 @@ records the change for rollback. To undo: `jiro setup --uninstall --client curso
 | `search_graph` | Execute a query graph, return the evidence packet |
 | `social_scrape` | One of 12 social platforms, normalized output |
 | `list_engines` | Engines with their observed success rate |
+| `research_thread` | Durable research: spawn, steer, pause, resume, collect |
 
 ## Prompts
 

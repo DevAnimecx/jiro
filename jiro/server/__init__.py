@@ -151,6 +151,25 @@ def create_app(settings: Optional[Settings] = None,
         app.state.memory_dreamer = memory_service.dreamer if memory_service else None
         app.state.memory_recorder = memory_service.recorder if memory_service else None
 
+        # --- persistent research threads -------------------------------------
+        # Built before the runtime so the ``research.thread`` handler is
+        # registered before recovery runs, and bound to the runtime afterwards.
+        from jiro.threads.app import (
+            build_thread_manager,
+            prepare_thread_manager,
+            register_thread_handlers,
+            thread_sweep_loop,
+        )
+
+        thread_manager = build_thread_manager(
+            settings, db, orchestrator=orchestrator, client=scraper_client)
+        if thread_manager is not None:
+            try:
+                await prepare_thread_manager(thread_manager)
+            except Exception:
+                thread_manager = None
+        app.state.threads = thread_manager
+
         # --- durable task runtime -------------------------------------------
         # Started after the collaborators the built-in handlers need exist, and
         # stopped before the database closes so in-flight attempts can still
@@ -163,6 +182,7 @@ def create_app(settings: Optional[Settings] = None,
         register_builtin_handlers(task_registry, services=app.state)
         register_memory_handlers(
             task_registry, service=memory_service.service if memory_service else None)
+        register_thread_handlers(task_registry, manager=thread_manager)
         runtime = await TaskRuntime.create(
             settings, db, task_registry, metrics=make_metrics_sink(),
             on_terminal=episode_hook(memory_service.bridge
@@ -181,6 +201,18 @@ def create_app(settings: Optional[Settings] = None,
             "recovered": recovery.total_changed,
             "task_types": task_registry.type_names(),
         })
+
+        thread_sweep_task = None
+        if thread_manager is not None:
+            thread_manager.bind_runtime(runtime)
+            resumed = await thread_manager.startup()
+            thread_sweep_task = asyncio.create_task(thread_sweep_loop(
+                thread_manager,
+                interval=thread_manager.config.sweep_interval_seconds))
+            log.info("research threads ready", extra={
+                "resumed": len(resumed),
+                "sweep_seconds": thread_manager.config.sweep_interval_seconds,
+            })
         if memory_service is not None:
             await memory_service.outbox.start()
             await memory_service.start_background()
@@ -224,6 +256,14 @@ def create_app(settings: Optional[Settings] = None,
         try:
             yield
         finally:
+            # Stop the sweep first so it cannot submit work while the runtime
+            # is shutting down, then let in-flight thread handlers unwind.
+            if thread_sweep_task is not None:
+                thread_sweep_task.cancel()
+                try:
+                    await thread_sweep_task
+                except asyncio.CancelledError:
+                    pass
             # Stop the runtime first: its workers still need a live database to
             # record the outcome of anything they are finishing, and the memory
             # outbox still needs to drain what those outcomes queued.
@@ -436,6 +476,9 @@ def _mount_routers(app: FastAPI) -> None:
     # Memory: search, trust, temporal diff, dream, forget.
     from jiro.memory.api import router as memory_router
     app.include_router(memory_router)
+    # Research threads: spawn, steer, pause, resume, collect.
+    from jiro.threads.api import router as threads_router
+    app.include_router(threads_router)
     # OAuth discovery, client registration and token exchange for MCP.
     app.include_router(oauth.router)
     # Read-only skill documents: /mcp/skills, /mcp/skills/manifest, ...

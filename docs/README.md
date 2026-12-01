@@ -3,7 +3,7 @@
 Jiro is a **self-hosted, MIT-licensed search API and web scraping platform** for
 AI agents. It aggregates **9 search engines** and **12 social platforms** behind
 one HTTP API, adds a **query graph engine** that returns claims with resolvable
-source ids, and ships a **23-tool MCP server**.
+source ids, and ships a **24-tool MCP server**.
 
 There is no hosted service, no credit system and no account. Everything runs on
 your machine or your server.
@@ -15,6 +15,7 @@ your machine or your server.
 | [Install and quick start](../README.md#quick-start) | `pip install jirosearch`, `jiro serve`, first request |
 | [MCP Integration](mcp.md) | Connect Claude Desktop, Claude Code, Cursor, OpenCode, Codex, Zed, Cline and more |
 | [Shaped Context](context.md) | `POST /context`: search, read and fit a token budget |
+| [Research Threads](threads.md) | Durable, steerable, resumable research: CLI, REST and MCP Tasks |
 | [Answer Engine Visibility](answer-engine-visibility.md) | AEO, GEO and AIO: measure brand mentions and citations across engines |
 | [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker and the canary |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |
