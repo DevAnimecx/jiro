@@ -1,17 +1,32 @@
-# Jiro Search API — example configuration (PRD §14.1)
-# Copy to ~/.jiro/config.yaml (or point JIRO_CONFIG at it).
-# Secrets use ${ENV_VAR} interpolation and are never logged.
+# Jiro example configuration
+#
+# Copy to ~/.jiro/config.yaml (or point JIRO_CONFIG at it). Every key below is
+# optional; the defaults are shown. Secrets use ${ENV_VAR} interpolation and are
+# never written back or logged.
+#
+# Precedence: built-in defaults < this file < environment variables
+# (JIRO_SECTION__KEY, with __ as the separator).
 
 server:
-  host: 127.0.0.1
+  host: 127.0.0.1               # loopback by default; put TLS in front before exposing
   port: 8000
-  workers: 1
+  workers: 1                    # one writer is the supported SQLite shape
+  insecure: false               # must be true to bind non-loopback without auth
   cors:
     enabled: false
-    origins: ["*"]            # e.g. ["http://localhost:3000", "https://example.com"]
+    origins: []                 # e.g. ["http://localhost:3000"]
     allow_credentials: false
     allow_methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
     allow_headers: ["*"]
+
+db:
+  path: ~/.jiro/jiro.db         # memory, trust, threads, watches, cache
+
+cache:
+  type: sqlite                  # sqlite | memory
+  ttl_seconds: 3600
+  max_size_mb: 1024
+  semantic: false               # fuzzy query reuse via embeddings (needs llm key)
 
 scraping:
   default_engine: google        # google | bing | brave | duckduckgo | youtube | amazon | ebay | yandex | baidu | auto
@@ -21,7 +36,7 @@ scraping:
   retries: 3
   user_agent_rotation: true
   max_results: 20
-  browser_fallback: false       # render blocked/JS pages with Playwright (lazy)
+  browser_fallback: false       # render blocked/JS pages with Playwright (lazy, browser extra)
   proxy:                        # BYOK proxy — provider preset or URL list
     enabled: false
     provider: ""                # brightdata | oxylabs | scraperapi | zenrows | smartproxy
@@ -36,16 +51,36 @@ scraping:
     enabled: false
     provider: capsolver
     api_key: ${CAPSOLVER_API_KEY}
-
-
-cache:
-  type: sqlite                  # sqlite | memory
-  ttl_seconds: 3600
-  max_size_mb: 1024
-  semantic: false               # fuzzy query reuse via embeddings (needs llm key)
-
-db:
-  path: ~/.jiro/jiro.db
+  stealth:
+    enabled: true
+    delay_between_requests: true
+    referer_chain_simulation: true
+    rotate_profile_per_request: true
+  robots_txt:
+    enabled: true
+    strict_mode: false          # true = refuse a URL disallowed by robots.txt
+    user_agent: "JiroBot/1.0 (+https://github.com/DevAnimecx/jiro)"
+    cache_ttl_seconds: 3600
+  request_validation:
+    max_query_length: 500
+    max_batch_size: 10
+    max_num_results: 100
+  hybrid:
+    enabled: true               # requires the semantic extra for embeddings
+    rrf_k: 60
+    rerank_top_n: 20
+    semantic_weight: 0.4
+    keyword_weight: 0.6
+  filters:
+    default_time_range: null
+    default_max_results: 10
+    safe_search: true
+  answer:
+    max_sources: 5
+    max_snippet_chars: 600
+  highlights:
+    max_characters: 500
+    max_per_result: 3
 
 llm:
   provider: openai              # openai | anthropic | gemini | openrouter | ollama
@@ -58,17 +93,55 @@ llm:
 auth:
   enabled: false                # true for team deployments
   jwt_secret: ${JIRO_JWT_SECRET}
+  jwt_algorithm: HS256          # RS256 needs jwt_private_key / jwt_public_key
+  jwt_key_id: jiro-default
+  jwt_private_key: ""
+  jwt_public_key: ""
   jwt_ttl_minutes: 720
   rate_limit_rpm: 60
+  api_key_header: X-API-Key
+  allow_query_param: false      # keys in URLs leak into logs
+  oidc: {}                      # provider config; see docs/mcp.md
   oauth:
     clients: {}                 # pre-registered MCP client ids; CIMD/DCR otherwise
   ema:
     provider: ""                # auth.oidc provider name for ID-JAG exchange
+  rbac:
+    enabled: true
+    default_role: editor        # admin | editor | viewer
+  session:
+    enabled: true
+    cleanup_interval_seconds: 3600
 
 agent:
   max_steps: 5
   max_sources: 8
   max_snippets_per_source: 3
+  llm_provider: ""              # override llm.provider for the agent only
+  llm_model: ""
+  deadline_seconds: 0           # 0 = no wall-clock deadline
+  content_budget_chars: 200000
+
+graph:
+  enabled: true
+  default_deadline_ms: 0        # 0 = derive from observed engine latency
+  max_deadline_ms: 60000
+  search_timeout_ms: 20000
+  default_max_tokens: 1200
+  max_tokens: 4000
+  fetch_top: 0
+  fetch_concurrency: 6
+  cache_ttl_seconds: 900
+  max_concurrency: 6
+
+web_query:
+  enabled: true
+  default_limit: 10
+  max_limit: 50
+  fetch_top: 3
+  max_tokens: 1200
+  parallel_engines: 3
+  record_trust: true
 
 memory:
   enabled: true
@@ -81,13 +154,25 @@ memory:
   episodic_retention_days: 90
   semantic_retention_days: 0        # 0 = keep indefinitely
   procedural_retention_days: 0
+  max_content_bytes: 65536
   max_memories_per_scope: 2000
   default_retrieval_limit: 10
   max_retrieval_limit: 100
+  context_budget_chars: 2000
+  max_context_memories: 20
+  recency_half_life_seconds: 604800
   promotion_min_evaluations: 2
+  retrieval:
+    weights:
+      text: 0.55
+      recency: 0.15
+      importance: 0.1
+      verification: 0.12
+      scope: 0.08
   embedding:
     enabled: false
     backend: auto                   # auto | onnx | hash | sentence-transformers
+    model: ""
     model_path: ""                  # empty = ~/.jiro/models/all-MiniLM-L6-v2.onnx
     dimensions: 384
     fail_open: true                 # provider failure falls back to lexical
@@ -148,10 +233,89 @@ heal:
   max_dom_chars: 20000              # DOM context sent to an LLM, if enabled
   use_llm: true                     # BYOK/Ollama first, heuristic fallback
 
+runtime:
+  enabled: true
+  db_path: ""                       # "" = the main db.path
+  max_concurrency: 4
+  poll_interval_seconds: 0.5
+  lease_ttl_seconds: 3900
+  default_attempt_timeout_seconds: 60
+  max_attempt_timeout_seconds: 3600
+  default_max_attempts: 3
+  max_max_attempts: 10
+  retry_backoff_base_seconds: 1.0
+  retry_backoff_max_seconds: 60.0
+  retry_jitter_ratio: 0.2
+  shutdown_grace_seconds: 15
+  max_result_bytes: 262144
+  event_retention_days: 7
+  reconcile_interval_seconds: 30
+
+a2a:
+  enabled: true
+  name: Jiro
+  description: Self-hosted agentic search, scraping and research.
+  instance: ""                      # stable id for this peer; generated if empty
+  roles: [researcher, social, compliance, monitoring]
+  timeout_seconds: 60
+  max_depth: 2                      # delegation depth; prevents loops
+
+dashboard:
+  enabled: true                     # mount the local HTML dashboard
+
+health:
+  canary:
+    enabled: true
+    interval_seconds: 900
+    timeout_seconds: 15
+    initial_delay_seconds: 60
+    query: jiro
+  circuit_breaker:
+    failure_threshold: 5
+    cooldown_seconds: 300
+    window: 50
+
+audit:
+  enabled: true
+  log_file: ~/.jiro/audit.log
+  buffer_size: 100
+  flush_interval_seconds: 5
+
+compliance:
+  dsar_enabled: true
+  retention_days: 365
+  auto_purge_enabled: false         # opt in; deletion is irreversible
+
+security:
+  encryption_enabled: false
+  encryption_key: ${JIRO_ENCRYPTION_KEY}
+  encryption_algorithm: aes-256-gcm
+  encrypted_fields:
+    api_keys: [key_hash]
+    usage: [query]
+    oidc_identities: [email]
+
+params:
+  root: ~/.jiro/params
+  default_max_tokens: 1200
+
+social:
+  twitter:
+    auth_token: ""
+    backend: auto                   # auto | nitter | syndication
+    nitter_url: https://nitter.net
+  instagram:
+    sessionid: ""
+  facebook:
+    sessionid: ""
+    c_user: ""
+  tiktok:
+    use_browser: true
+
 logging:
   level: info
-  file: ""                      # e.g. ~/.jiro/jiro.log
+  file: ""                          # e.g. ~/.jiro/jiro.log
 
 privacy:
-  log_queries: false            # never store query text unless you opt in
+  log_queries: false                # never store query text unless you opt in
   log_payloads: false
