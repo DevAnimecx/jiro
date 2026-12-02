@@ -1,14 +1,11 @@
-"""Web UI Dashboard for Jiro v0.3.
+"""Web UI Dashboard for Jiro.
 
-Provides a modern web dashboard with:
-- Real-time search with hybrid/structured options
-- Social media scraper interface
-- Intent classifier demo
-- Plugin registry browser
-- Engine comparison view
-- Usage metrics and monitoring
+A local, single-page panel for search, social scraping, the intent classifier,
+plugins, engine comparison and metrics.
 
-Uses Alpine.js for interactivity and Tailwind CSS for styling.
+The primary agent UI is the MCP Apps dashboard (`dashboard` tool, served from
+`ui://jiro/dashboard.html`). This Starlette app is for humans who want a page
+in a browser without an MCP host.
 """
 
 from __future__ import annotations
@@ -626,6 +623,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     </script>
 </body>
 </html>"""
+
+# The HTML is a plain string, so the version is stamped once here rather than
+# hand-edited in three places on every release (it had drifted to 0.4.0).
+DASHBOARD_HTML = (
+    DASHBOARD_HTML.replace("v0.4.0", f"v{__version__}")
+    .replace("Jiro v0.3", f"Jiro v{__version__}")
+)
 
 
 def create_dashboard_app(api_base_url: str = "http://localhost:8000") -> Starlette:
