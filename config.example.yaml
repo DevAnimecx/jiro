@@ -40,7 +40,6 @@ scraping:
 
 cache:
   type: sqlite                  # sqlite | memory
-  path: ~/.jiro/cache.db
   ttl_seconds: 3600
   max_size_mb: 1024
   semantic: false               # fuzzy query reuse via embeddings (needs llm key)

@@ -2065,19 +2065,26 @@ async def _cli_social_timeline(username, platform, limit, json_output, config):
 def cache_clear(
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    """Clear all cached search results."""
+    """Clear cached search results from the SQLite database."""
     from pathlib import Path
     from jiro.cli_ui import console as _c, success, warning, dim
+    from jiro.db import Database
 
     settings = Settings.load(config)
     cleared = []
 
     if settings.cache_type == "sqlite":
-        db_path = Path(settings.db_path).expanduser()
-        cache_path = db_path.parent / "cache.db"
-        if cache_path.exists():
-            cache_path.unlink()
-            cleared.append(str(cache_path))
+        async def _clear() -> int:
+            db = Database(settings.db_path)
+            await db.connect()
+            try:
+                return await db.cache_clear()
+            finally:
+                await db.close()
+
+        removed = asyncio.run(_clear())
+        if removed:
+            cleared.append(f"{removed} cache entries in {settings.db_path}")
 
     # Also clear any learning data
     learning_path = Path("~/.jiro/social_learning.json").expanduser()
@@ -2086,11 +2093,11 @@ def cache_clear(
         cleared.append(str(learning_path))
 
     if cleared:
-        _c.print(success(f"Cleared {len(cleared)} cache files:"))
-        for p in cleared:
-            _c.print(dim(f"  {p}"))
+        _c.print(success(f"Cleared {len(cleared)} cache locations:"))
+        for entry in cleared:
+            _c.print(dim(f"  {entry}"))
     else:
-        _c.print(warning("No cache files to clear."))
+        _c.print(warning("Nothing to clear."))
 
 
 @app.command(help="View Jiro logs.")

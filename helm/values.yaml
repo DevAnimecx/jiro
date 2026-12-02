@@ -30,7 +30,6 @@ config:
     JIRO_SERVER__HOST: "0.0.0.0"
     JIRO_SERVER__PORT: "8000"
     JIRO_DB__PATH: "/data/jiro/jiro.db"
-    JIRO_CACHE__PATH: "/data/jiro/cache.db"
     JIRO_CACHE__TYPE: "sqlite"
     # Auth off is explicit for a single-replica install. Enable it, set
     # auth.jwt_secret, and set JIRO_ADMIN_KEY to seed an admin key when none

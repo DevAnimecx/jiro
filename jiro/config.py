@@ -126,7 +126,6 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     },
     "cache": {
         "type": "sqlite",           # sqlite | memory
-        "path": "~/.jiro/cache.db",
         "ttl_seconds": 3600,
         "max_size_mb": 1024,
         "semantic": False,          # semantic cache (needs embeddings via llm key)
@@ -626,10 +625,6 @@ class Settings:
     @property
     def cache_type(self) -> str:
         return self.raw["cache"].get("type", "sqlite")
-
-    @property
-    def cache_path(self) -> str:
-        return str(Path(self.raw["cache"].get("path", "~/.jiro/cache.db")).expanduser())
 
     @property
     def cache_ttl(self) -> int:
