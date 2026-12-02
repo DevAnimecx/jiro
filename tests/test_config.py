@@ -16,6 +16,15 @@ def test_defaults():
     assert "google" in s.engines
 
 
+def test_removed_cache_backends_fall_back_to_sqlite():
+    """A leftover ``redis`` value must not produce a backend-less cache."""
+    s = Settings()
+    s.raw["cache"]["type"] = "redis"
+    assert s.cache_type == "sqlite"
+    s.raw["cache"]["type"] = " Memory "
+    assert s.cache_type == "memory"
+
+
 def test_env_interpolation(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-123")
     raw = interpolate_env({"llm": {"api_key": "${OPENAI_API_KEY}"}})

@@ -624,7 +624,14 @@ class Settings:
     # -- cache --------------------------------------------------------------
     @property
     def cache_type(self) -> str:
-        return self.raw["cache"].get("type", "sqlite")
+        """``sqlite`` or ``memory``.
+
+        Unknown values (notably the removed ``redis``) fall back to SQLite
+        instead of silently building a cache with no backend, which would make
+        every request look like a miss and write nothing.
+        """
+        value = str(self.raw["cache"].get("type", "sqlite")).strip().lower()
+        return value if value in ("sqlite", "memory") else "sqlite"
 
     @property
     def cache_ttl(self) -> int:
