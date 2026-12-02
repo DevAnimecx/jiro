@@ -26,6 +26,10 @@ services:
       - "3000:3000"
     environment:
       - JIRO_API_URL=http://jiro:8000
+      # The dashboard itself has no auth; it forwards the API key. Binding
+      # 0.0.0.0 is what makes the published port reachable inside the network.
+      - JIRO_DASHBOARD_HOST=0.0.0.0
+      - JIRO_DASHBOARD_PORT=3000
     command: python -m jiro.dashboard
     depends_on:
       - jiro

@@ -93,3 +93,18 @@ def test_proxy_rejects_a_non_json_body(monkeypatch) -> None:
             headers={"Content-Type": "application/json"},
         )
     assert response.status_code == 400
+
+
+def test_compose_dashboard_is_reachable_inside_the_network() -> None:
+    """The dashboard defaults to loopback; the published port needs 0.0.0.0."""
+    import yaml
+    from pathlib import Path
+
+    compose = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(
+            encoding="utf-8"
+        )
+    )
+    env = compose["services"]["dashboard"]["environment"]
+    assert "JIRO_DASHBOARD_HOST=0.0.0.0" in env
+    assert compose["services"]["dashboard"]["depends_on"] == ["jiro"]
