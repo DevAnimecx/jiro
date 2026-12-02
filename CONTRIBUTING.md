@@ -7,8 +7,38 @@ Thank you for your interest in contributing to Jiro Search! This guide covers ho
 1. **Fork the repository**
 2. **Create a feature branch**: `git checkout -b feat/my-engine`
 3. **Make your changes**
-4. **Run tests**: `pytest -m "not network"`
+4. **Run tests**: `python -m pytest -q -m "not network and not integration"`
 5. **Submit a PR**
+
+Python 3.11+ is required. The full offline suite takes a few minutes; network
+tests are opt-in with `-m network`.
+
+## Project layout
+
+| Area | Package | Notes |
+|------|---------|-------|
+| HTTP API | `jiro/server/` | FastAPI routers and dependencies |
+| Engines | `jiro/scraping/` | 9 engines, 12 social platforms, parsers, health |
+| Research | `jiro/graph/`, `jiro/agent/` | Query graph and one-command research |
+| Memory | `jiro/memory/`, `jiro/trust/` | Episodes, facts, snapshots, trust |
+| Agent surface | `jiro/mcp/`, `jiro/codemode/`, `jiro/a2a/` | MCP, Code Mode, delegation |
+| State | `jiro/db.py` | One SQLite file, additive migrations |
+| Benchmark | `jiro/bench/` | 100 published queries |
+
+## Rules the tests enforce
+
+These are product constraints, not preferences:
+
+1. **No cloud.** No Firebase, Stripe, Supabase, billing or hosted tier. A test
+   fails if those imports return.
+2. **SQLite only.** No Redis, no Postgres, no external queue.
+3. **BYOK or local models.** No hardcoded keys; every LLM feature has a
+   deterministic offline path.
+4. **No silent fallback.** Engine substitution, truncation and unresolved claims
+   are reported in the response.
+5. **Citations are fetched pages.** A model cannot invent a source id.
+6. **Stateless MCP.** No handshake, no `Mcp-Session-Id` on the default path.
+7. **Docs stay linked.** `python scripts/check_docs_links.py` must pass.
 
 ## Engine Plugin Development
 
@@ -120,21 +150,23 @@ jiro plugins validate myengine --config myengine-config.json
 pip install -e ".[dev]"
 
 # Run checks
-ruff check .
-ruff format .
-pytest -m "not network"
+ruff check jiro tests
+ruff format --check jiro tests
+pytest -q -m "not network and not integration"
+python scripts/check_docs_links.py
 ```
 
 ## Pull Request Guidelines
 
 ### Before Submitting
 
-- [ ] Tests pass (`pytest -m "not network"`)
-- [ ] Code formatted (`ruff format .`)
-- [ ] No lint errors (`ruff check .`)
+- [ ] Tests pass (`pytest -q -m "not network and not integration"`)
+- [ ] Code formatted (`ruff format --check jiro tests`)
+- [ ] No lint errors (`ruff check jiro tests`)
 - [ ] Type hints added for new functions
 - [ ] Docstrings for public APIs
-- [ ] CHANGELOG.md updated (if applicable)
+- [ ] Docs updated, and `python scripts/check_docs_links.py` passes
+- [ ] CHANGELOG.md updated under `[Unreleased]` (or the release entry)
 
 ### PR Title Format
 
