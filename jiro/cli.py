@@ -1531,6 +1531,41 @@ def status(
     asyncio.run(_run_status(json_output))
 
 
+def _storage_summary(db_path: str) -> dict[str, int]:
+    """Read-only row counts for the 0.6 surfaces.
+
+    A missing table is normal on a database created by an older release, so it
+    counts as zero instead of failing the whole status command.
+    """
+    import sqlite3
+    from pathlib import Path
+
+    queries = {
+        "memories": "SELECT COUNT(*) FROM memories",
+        "facts": "SELECT COUNT(*) FROM memory_facts",
+        "threads": "SELECT COUNT(*) FROM research_threads",
+        "watch_rules": "SELECT COUNT(*) FROM watch_rules",
+        "watches": "SELECT COUNT(*) FROM watch_rules WHERE enabled = 1",
+        "trust_domains": "SELECT COUNT(*) FROM memory_domain_trust",
+        "cache_entries": "SELECT COUNT(*) FROM cache",
+    }
+    counts: dict[str, int] = {}
+    try:
+        uri = f"{Path(db_path).resolve().as_uri()}?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=2)
+    except Exception:
+        return counts
+    try:
+        for name, sql in queries.items():
+            try:
+                counts[name] = int(conn.execute(sql).fetchone()[0])
+            except sqlite3.Error:
+                counts[name] = 0
+    finally:
+        conn.close()
+    return counts
+
+
 async def _run_status(json_output: bool = False) -> None:
     """Check system status."""
     from pathlib import Path
@@ -1551,23 +1586,44 @@ async def _run_status(json_output: bool = False) -> None:
     checks.append(("Version", True, __version__))
 
     # Config check
+    settings = None
     try:
-        Settings.load()
+        settings = Settings.load()
         checks.append(("Config", True, "Loaded"))
     except Exception as e:
         checks.append(("Config", False, str(e)))
 
-    # Database check
-    try:
-        Settings.load()
-        db_path = Path("~/.jiro/jiro.db").expanduser()
-        if db_path.exists():
-            size_mb = db_path.stat().st_size / (1024 * 1024)
-            checks.append(("Database", True, f"{size_mb:.1f} MB"))
-        else:
-            checks.append(("Database", True, "Not created yet"))
-    except Exception as e:
-        checks.append(("Database", False, str(e)))
+    # Database check: use the configured path, not a guessed ~/.jiro/jiro.db
+    # (the Docker image sets db.path=/data/jiro/jiro.db, so the old check
+    # reported "Not created yet" on a healthy container).
+    storage: dict[str, int] = {}
+    if settings is None:
+        checks.append(("Database", False, "Config did not load"))
+    else:
+        try:
+            db_path = Path(settings.db_path).expanduser()
+            if db_path.exists():
+                size_mb = db_path.stat().st_size / (1024 * 1024)
+                checks.append(("Database", True, f"{size_mb:.1f} MB at {db_path}"))
+                storage = _storage_summary(str(db_path))
+            else:
+                checks.append(("Database", True, f"Not created yet ({db_path})"))
+        except Exception as e:
+            checks.append(("Database", False, str(e)))
+
+    if storage:
+        checks.append((
+            "Memory", True,
+            f"{storage.get('memories', 0)} memories, "
+            f"{storage.get('facts', 0)} facts",
+        ))
+        checks.append(("Threads", True, f"{storage.get('threads', 0)} threads"))
+        checks.append((
+            "Watches", True,
+            f"{storage.get('watches', 0)} enabled / {storage.get('watch_rules', 0)} rules",
+        ))
+        checks.append(("Trust", True, f"{storage.get('trust_domains', 0)} domains"))
+        checks.append(("Cache", True, f"{storage.get('cache_entries', 0)} entries"))
 
     # MCP check
     try:
@@ -1602,6 +1658,7 @@ async def _run_status(json_output: bool = False) -> None:
         passed = sum(1 for _, s, _ in checks if s)
         print(json.dumps({
             "version": __version__,
+            "storage": storage,
             "components": [{"name": n, "ok": s, "details": d} for n, s, d in checks],
             "healthy": passed == len(checks),
             "passed": passed,
