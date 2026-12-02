@@ -101,6 +101,7 @@ async def test_tools_list_search_engines(settings):
 
 
 @pytest.mark.asyncio
+@pytest.mark.network
 async def test_tools_call_search(settings):
     server = JiroMCPServer(settings)
     await server.start()
@@ -131,6 +132,7 @@ async def test_tools_call_search(settings):
 
 
 @pytest.mark.asyncio
+@pytest.mark.network
 async def test_tools_call_scrape(settings):
     server = JiroMCPServer(settings)
     await server.start()
