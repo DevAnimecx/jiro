@@ -10,8 +10,12 @@ in a browser without an MCP host.
 
 from __future__ import annotations
 
+import os
+from typing import Any
 
+import httpx
 from starlette.applications import Starlette
+from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
@@ -632,6 +636,54 @@ DASHBOARD_HTML = (
 )
 
 
+async def _post_json(url: str, body: Any, headers: dict[str, str]) -> httpx.Response:
+    """One place the dashboard talks to the API, so tests can intercept it."""
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        return await client.post(url, json=body, headers=headers)
+
+
+def _forward_headers(request: Request) -> dict[str, str]:
+    """Forward the caller's key, or the one the dashboard was started with.
+
+    Without this, a dashboard pointed at an auth-enabled API returned 401 for
+    every search even though the same key worked from curl.
+    """
+    key = request.headers.get("x-api-key", "") or os.environ.get("JIRO_API_KEY", "")
+    headers = {"X-API-Key": key} if key else {}
+    authorization = request.headers.get("authorization", "")
+    if authorization:
+        headers["Authorization"] = authorization
+    return headers
+
+
+async def _proxy(request: Request, path: str, api_base_url: str) -> JSONResponse:
+    """Forward a dashboard call to the API and preserve its status code.
+
+    The old handlers assumed every response was JSON with status 200, so an
+    upstream 429 or 502 surfaced as a browser parse error with no detail.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"detail": "request body must be JSON"}, status_code=400)
+
+    try:
+        response = await _post_json(
+            f"{api_base_url}{path}", body, _forward_headers(request)
+        )
+    except httpx.HTTPError as exc:
+        return JSONResponse(
+            {"detail": f"Jiro API unreachable at {api_base_url}: {exc}"},
+            status_code=502,
+        )
+
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {"detail": response.text[:1000] or "empty response from API"}
+    return JSONResponse(payload, status_code=response.status_code)
+
+
 def create_dashboard_app(api_base_url: str = "http://localhost:8000") -> Starlette:
     """Create the dashboard Starlette app."""
 
@@ -656,39 +708,19 @@ def create_dashboard_app(api_base_url: str = "http://localhost:8000") -> Starlet
         return JSONResponse(plugins)
 
     async def api_search(request):
-        import httpx
-        body = await request.json()
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/search", json=body)
-            return JSONResponse(resp.json())
+        return await _proxy(request, "/search", api_base_url)
 
     async def api_social(request):
-        import httpx
-        body = await request.json()
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/social", json=body)
-            return JSONResponse(resp.json())
+        return await _proxy(request, "/social", api_base_url)
 
     async def api_smart_classify(request):
-        import httpx
-        body = await request.json()
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/v1/smart/classify", json=body)
-            return JSONResponse(resp.json())
+        return await _proxy(request, "/v1/smart/classify", api_base_url)
 
     async def api_batch_search(request):
-        import httpx
-        body = await request.json()
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/search/batch", json=body)
-            return JSONResponse(resp.json())
+        return await _proxy(request, "/search/batch", api_base_url)
 
     async def api_batch_scrape(request):
-        import httpx
-        body = await request.json()
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{api_base_url}/scrape/batch", json=body)
-            return JSONResponse(resp.json())
+        return await _proxy(request, "/scrape/batch", api_base_url)
 
     routes = [
         Route("/", homepage),
@@ -712,5 +744,8 @@ if __name__ == "__main__":
 
     api_base = os.environ.get("JIRO_API_URL", "http://localhost:8000")
     port = int(os.environ.get("JIRO_DASHBOARD_PORT", "3000"))
+    # The dashboard has no auth of its own; it forwards the API key. Keep it on
+    # loopback unless the operator explicitly exposes it.
+    host = os.environ.get("JIRO_DASHBOARD_HOST", "127.0.0.1")
     app = create_dashboard_app(api_base)
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(app, host=host, port=port)
