@@ -11,7 +11,7 @@ This file is a factual snapshot. The repository and its docs are canonical.
 ## Identity
 
 - Name: Jiro
-- Version: 0.6.0, codename "The Agentic Era"
+- Version: 0.6.1, codename "The Agentic Era"
 - Tagline: Agentic Search AI
 - Maintainer: Blackvault Technology
 - Repository: https://github.com/DevAnimecx/jiro

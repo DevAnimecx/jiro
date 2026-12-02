@@ -1,4 +1,4 @@
-# Jiro v0.6 vs. Crawl4AI vs. Firecrawl on the same 100 queries
+# Jiro v0.6.1 vs. Crawl4AI vs. Firecrawl on the same 100 queries
 
 This file exists so the comparison is reproducible, not so it can be quoted out
 of context. **Only the Jiro column has been measured by this repository.** The
@@ -6,7 +6,7 @@ other two columns are the commands to produce a number, not a number.
 
 ## What is actually being compared
 
-| | Jiro 0.6 | Crawl4AI | Firecrawl |
+| | Jiro 0.6.1 | Crawl4AI | Firecrawl |
 |---|:---:|:---:|:---:|
 | Search across engines | Yes (9 engines, fallback) | No (crawl only) | Yes |
 | Self-hosted | Yes | Yes | No (hosted API) |

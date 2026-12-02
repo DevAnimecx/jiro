@@ -44,7 +44,7 @@ function checkJiroInstalled() {
 function installJiro() {
   console.log(chalk.yellow('Jiro is not installed. Installing...'));
   try {
-    execSync(`${getPythonCmd()} -m pip install "jirosearch>=0.6.0"`, { stdio: 'inherit' });
+    execSync(`${getPythonCmd()} -m pip install "jirosearch>=0.6.1"`, { stdio: 'inherit' });
     console.log(chalk.green('✓ Jiro installed successfully'));
     return true;
   } catch (error) {

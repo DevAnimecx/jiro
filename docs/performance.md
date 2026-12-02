@@ -29,8 +29,8 @@ python -m ruff check jiro
 The image gate runs after `docker build`:
 
 ```bash
-docker build -t jirosearch:0.6.0 .
-python scripts/check_image_size.py --image jirosearch:0.6.0 --limit-mb 500
+docker build -t jirosearch:0.6.1 .
+python scripts/check_image_size.py --image jirosearch:0.6.1 --limit-mb 500
 ```
 
 Exit code `1` means the image is over budget; `2` means Docker or the image is

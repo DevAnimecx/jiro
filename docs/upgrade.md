@@ -1,7 +1,10 @@
-# Upgrade to 0.6
+# Upgrade to 0.6.1
 
-0.6 is additive for data and breaking for a few configuration and protocol
+0.6.1 is additive for data and breaking for a few configuration and protocol
 assumptions. Read the four items below before you upgrade a box you care about.
+
+Already on 0.6.0? `pip install --upgrade jirosearch==0.6.1` is a drop-in,
+CLI-only upgrade. Skip the rest of this guide.
 
 ## 1. Back up the database
 
@@ -15,8 +18,8 @@ sqlite3 ~/.jiro/jiro.db ".backup '$HOME/jiro-backup-$(date +%F).db'"
 ## 2. Upgrade
 
 ```bash
-pip install --upgrade jirosearch==0.6.0
-jiro --version          # jiro v0.6.0
+pip install --upgrade jirosearch==0.6.1
+jiro --version          # jiro v0.6.1
 jiro serve              # additive migrations run on startup
 ```
 
@@ -26,7 +29,7 @@ patches, A2A peers and the benchmark cache.
 
 ## 3. Configuration changes
 
-| Setting | 0.5.x | 0.6.0 | Action |
+| Setting | 0.5.x | 0.6.1 | Action |
 |---------|-------|-------|--------|
 | `cache.type` | `sqlite`, `memory`, `redis` | `sqlite`, `memory` | Change `redis` to `sqlite` |
 | `cache.path` | Separate cache file | Removed | Delete the key; cache lives in `db.path` |
@@ -84,7 +87,7 @@ shape. `/search` gains `engine_requested`, `engine_substituted` and
 
 ```bash
 docker compose down
-docker compose pull        # or: docker build -t jirosearch:0.6.0 .
+docker compose pull        # or: docker build -t jirosearch:0.6.1 .
 docker compose up -d
 ```
 

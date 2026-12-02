@@ -1,3 +1,46 @@
+# Jiro 0.6.1 — The CLI, rebuilt
+
+**Released: December 2, 2026 · Self-hosted only · MIT · Free**
+
+0.6.1 is a focused UX release. The command line now feels like a product, not a
+flag list: a home screen, a default search command, an interactive prompt with
+history and completion, result cards you can scan, and clipboard/browser
+handoffs. The API, database and MCP surfaces are unchanged.
+
+```bash
+pip install --upgrade jirosearch==0.6.1
+jiro
+```
+
+## What changed
+
+- **`jiro`** — home screen with server status, four next steps and a grouped
+  command palette.
+- **`jiro search "..."`** — no `web` subcommand needed; flags work before or
+  after the query.
+- **`jiro search`** — interactive prompt with history, completion and a live
+  toolbar (`/engine`, `/num`, `/json`, `/open`, `/copy`).
+- **Result cards** — engine, cache, latency, clickable titles, domains,
+  snippets and the top URL.
+- **`--copy` / `--open`** — send the top result to the clipboard or a browser.
+- **`jiro engines`** — every engine, its result types and notes (`--json` too).
+- **`jiro scrape`** — the same cards, spinners and error panels, plus
+  `--copy`/`--open`.
+- **`jiro serve --open`** — a serving panel with API, docs, MCP and health URLs.
+- **Clean installs** — `prompt-toolkit` is declared, so the full prompt works
+  after `pip install`.
+
+## Upgrade
+
+```bash
+pip install --upgrade jirosearch==0.6.1
+jiro --version   # jiro v0.6.1
+```
+
+No API, schema or config changes. 0.6.0 databases open as-is.
+
+---
+
 # Jiro 0.6.0 — The Agentic Era
 
 **Released: December 2, 2026 · Self-hosted only · MIT · Free**

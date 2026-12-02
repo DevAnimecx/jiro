@@ -3,7 +3,6 @@ date: "2026-12-02"
 title: "The Agentic Era"
 subtitle: "One command answers a question with a cited table. Answers are remembered, sources are watched, scrapers repair themselves, and the MCP server has no session. Still one SQLite file in one sub-500 MB image."
 tags:
-  - Latest
   - Feature
   - Agent
   - MCP

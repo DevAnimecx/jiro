@@ -2,8 +2,8 @@
 """Fail if a built Jiro image is larger than the release budget.
 
 Usage:
-    python scripts/check_image_size.py --image jirosearch:0.6.0
-    python scripts/check_image_size.py --image jirosearch:0.6.0 --limit-mb 500
+    python scripts/check_image_size.py --image jirosearch:0.6.1
+    python scripts/check_image_size.py --image jirosearch:0.6.1 --limit-mb 500
 
 Exit codes:
     0  image is within budget

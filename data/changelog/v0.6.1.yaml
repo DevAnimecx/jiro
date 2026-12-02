@@ -1,0 +1,29 @@
+version: "0.6.1"
+date: "2026-12-02"
+title: "The CLI, rebuilt"
+subtitle: "A home screen, a default search command, an interactive prompt with history and completion, scannable result cards and clipboard/browser handoffs. No API or database changes."
+tags:
+  - Latest
+  - UX
+  - CLI
+changes:
+  - type: feature
+    text: "jiro with no arguments shows a home screen: brand, server status, four next steps and a grouped command palette"
+  - type: feature
+    text: "jiro search \"...\" works without the web subcommand; flags can come before or after the query"
+  - type: feature
+    text: "jiro search with no query opens an interactive prompt with persistent history, completion and a live toolbar"
+  - type: feature
+    text: "Search results render as scannable cards with engine, cache, latency, clickable titles, domains, snippets and the top URL"
+  - type: feature
+    text: "jiro search --copy/--open and jiro scrape --copy/--open hand results to the clipboard or a browser"
+  - type: feature
+    text: "jiro engines lists every engine, its result types and notes, with --json for scripts"
+  - type: feature
+    text: "jiro serve --open prints API, docs, MCP and health URLs and opens /docs"
+  - type: fix
+    text: "Unknown engines exit 2 with the available list instead of returning an empty successful result set"
+  - type: fix
+    text: "Piped input no longer crashes the interactive prompt on Windows when prompt_toolkit has no console screen buffer"
+install: "pip install jirosearch==0.6.1"
+github: "https://github.com/DevAnimecx/jiro/releases/tag/v0.6.1"

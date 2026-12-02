@@ -8,7 +8,7 @@
 
 **9 search engines · 12 social platforms · 26 MCP tools · one MIT-licensed API**
 
-**v0.6 "The Agentic Era"** - one command, a cited answer, memory that keeps it.
+**v0.6.1 "The Agentic Era"** - one command, a cited answer, memory that keeps it.
 
 [![CI](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml)
@@ -58,8 +58,11 @@ What just happened: `agent` → discover → plan → parallel search → fetch 
 deterministic extraction → optional BYOK/Ollama synthesis → episodic + semantic
 memory → trust evidence. See [docs/agent.md](docs/agent.md).
 
-## What is new in 0.6
+## What is new in 0.6.1
 
+- **A CLI you can live in** - a home screen, `jiro search "..."` without the
+  `web` subcommand, an interactive prompt with history and completion,
+  scannable result cards, `--copy`/`--open`, and `jiro engines`.
 - **`jiro agent`** - one question becomes a cited comparison table, a saved
   Markdown/JSON report, and a memory episode.
 - **Memory** - episodes, facts, URL snapshots, engine statistics and per-domain

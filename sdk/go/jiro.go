@@ -33,7 +33,7 @@ import (
 )
 
 // Version is the SDK version.
-const Version = "0.6.0"
+const Version = "0.6.1"
 
 // Client represents a Jiro API client.
 type Client struct {

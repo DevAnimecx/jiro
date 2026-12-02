@@ -42,7 +42,7 @@ jiro agent "compare sqlite and postgres for a small app"
 
 ## Facts
 
-- Version: 0.6.0 "The Agentic Era"
+- Version: 0.6.1 "The Agentic Era"
 - License: MIT
 - Python: 3.11+
 - Price: $0. No tiers, credits, accounts, license server or hosted service.

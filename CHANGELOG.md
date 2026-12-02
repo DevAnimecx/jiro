@@ -5,6 +5,59 @@ All notable changes to Jiro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-02
+
+**The CLI, rebuilt.** A focused UX release: the command line now has a home
+screen, a default search command, a real interactive prompt, clipboard and
+browser handoffs, and one visual language for every result. No API, database or
+config changes; drop-in upgrade from 0.6.0.
+
+### Added
+- **A home screen, not a help dump.** `jiro` with no arguments shows the brand,
+  server status, four next steps and a grouped command palette.
+- **`jiro search "..."` works without `web`.** A bare query routes to search;
+  flags can come before or after the query. `jiro search` alone opens the
+  interactive prompt.
+- **Interactive search with prompt_toolkit.** Persistent history in
+  `~/.jiro/search_history`, word completion for commands and engines, a live
+  toolbar for engine/num/json/open/copy, and `/engine`, `/num`, `/json`,
+  `/open`, `/copy`, `/clear`, `/help`, `/quit`.
+- **Results built for scanning.** Engine badge, cached badge, latency,
+  clickable titles, domains, snippets and the top URL. `--copy` and `--open`
+  hand the top result to the clipboard or browser; the next `jiro scrape`
+  command is printed for you.
+- **`jiro engines`.** Lists every registered engine, the result types it
+  supports and notes; `--json` for scripts.
+- **`jiro scrape --copy/--open` and spinners.** Search-then-read and direct
+  reads share the same progress and error panels.
+- **`jiro serve --open`.** Prints a serving panel with API, docs, MCP and health
+  URLs, then opens `/docs` when asked.
+- **Narrow-terminal home screen.** Falls back to the compact mark under 80
+  columns.
+- **`prompt-toolkit` is now a declared dependency**, so a clean install gets the
+  full interactive prompt instead of the plain-input fallback.
+
+### Changed
+- **One design system.** `jiro/cli_ui.py` now owns the palette, wordmark, status
+  lines, panels, result cards, progress, clipboard, browser and home screen.
+- **Errors are panels with a next step.** Unknown engines, failed searches,
+  empty scrapes and unreadable pages explain the fix instead of printing a raw
+  exception.
+- **README and docs are CLI-first.** `pip install jirosearch` is followed by
+  `jiro`, `jiro search` and `jiro agent`; the HTTP API is still one command away.
+
+### Fixed
+- `jiro search` no longer falls through to an empty result set on an unknown
+  engine; it exits 2 with the available list.
+- Piped input no longer crashes the interactive prompt on Windows when
+  prompt_toolkit cannot find a console screen buffer.
+
+### Upgrade
+```bash
+pip install --upgrade jirosearch==0.6.1
+jiro --version   # jiro v0.6.1
+```
+
 ## [0.6.0] - 2026-12-02
 
 **"The Agentic Era."** Fifteen changes that turn a search API into an agent

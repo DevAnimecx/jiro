@@ -39,11 +39,17 @@ def main() -> int:
         ("helm/values.yaml tag", _search("helm/values.yaml", r'^\s+tag:\s*"([^"]+)"')),
         ("sdk/javascript/jiro-sdk.js", _search("sdk/javascript/jiro-sdk.js", r"const VERSION = '([^']+)'")),
         ("sdk/python/setup.py", _search("sdk/python/setup.py", r'version="([^"]+)"')),
+        ("sdk/python/jiro_sdk.py", _search("sdk/python/jiro_sdk.py", r'^__version__\s*=\s*"([^"]+)"')),
+        ("sdk/go/jiro.go", _search("sdk/go/jiro.go", r'const Version = "([^"]+)"')),
         ("npm/package.json", json.loads(_read("npm/package.json"))["version"]),
         ("sdk/javascript/package.json", json.loads(_read("sdk/javascript/package.json"))["version"]),
         ("npm/bin/jiro.js", _search("npm/bin/jiro.js", r"jirosearch>=([0-9.]+)")),
         ("CITATION.cff", _search("CITATION.cff", r"^version:\s*([^\s]+)")),
         ("openapi-3.1.json", json.loads(_read("openapi-3.1.json"))["info"]["version"]),
+        ("jiro/mcp/apps/dashboard.html", _search("jiro/mcp/apps/dashboard.html", r'<span id="version">([^<]+)</span>')),
+        ("llms.txt", _search("llms.txt", r"^- Version:\s*([0-9.]+)")),
+        ("llms-full.txt", _search("llms-full.txt", r"^- Version:\s*([0-9.]+)")),
+        ("README.md", _search("README.md", r'^\*\*v([0-9.]+) "The Agentic Era"\*\*')),
     ]
 
     if f"Jiro {version}" not in _read("data/site/meta.yaml"):

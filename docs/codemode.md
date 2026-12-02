@@ -13,7 +13,7 @@ exactly the same tools as every other MCP client.
 ## Step 1 - install and start Jiro
 
 ```bash
-pip install jirosearch==0.6.0
+pip install jirosearch==0.6.1
 jiro serve
 ```
 

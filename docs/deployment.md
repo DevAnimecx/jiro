@@ -16,14 +16,14 @@ shape, not a temporary limit.
 ## Docker
 
 ```bash
-docker build -t jirosearch:0.6.0 .
+docker build -t jirosearch:0.6.1 .
 docker run -d --name jiro \
   -p 8000:8000 \
   -v jiro-data:/data \
   -e JIRO_AUTH__ENABLED=true \
   -e JIRO_AUTH__JWT_SECRET="$(openssl rand -hex 32)" \
   -e JIRO_ADMIN_KEY="jsk_$(openssl rand -hex 32)" \
-  jirosearch:0.6.0
+  jirosearch:0.6.1
 ```
 
 - The container runs as uid 10001 (`jiro`). A bind mount must be writable by it:

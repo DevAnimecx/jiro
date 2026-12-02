@@ -4,7 +4,7 @@ Jiro is MIT and self-hosted only. There is no cloud edition, no credit system
 and no license server. Every feature listed here ships in the same package that
 `pip install jirosearch` gives you.
 
-## Where the project is (0.6.0)
+## Where the project is (0.6.1)
 
 | Area | Status |
 |------|--------|

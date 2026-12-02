@@ -124,11 +124,11 @@ Scopes, JWT issuance and OAuth 2.1 are covered in [mcp.md](mcp.md) and
 ## Docker
 
 ```bash
-docker build -t jirosearch:0.6.0 .
+docker build -t jirosearch:0.6.1 .
 docker run -d --name jiro -p 8000:8000 \
   -v jiro-data:/data \
   -e JIRO_SERVER__INSECURE=true \
-  jirosearch:0.6.0
+  jirosearch:0.6.1
 ```
 
 The image is Alpine, runs as uid 10001 (`jiro`), ships no browser and is gated
