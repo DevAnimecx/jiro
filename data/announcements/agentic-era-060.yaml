@@ -1,0 +1,9 @@
+id: agentic-era-060
+title: "Jiro 0.6 - The Agentic Era"
+description: "One command, a cited answer, and memory that keeps it. Self-hosted, MIT, no cloud."
+badge: "RELEASE"
+badgeColor: "green"
+link: "/blog/agentic-era"
+active: true
+priority: 1
+expiresAt: "2027-06-30"

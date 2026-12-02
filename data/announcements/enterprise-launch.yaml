@@ -4,6 +4,6 @@ description: "Every engine, scraper and MCP tool in one MIT-licensed package"
 badge: "RELEASE"
 badgeColor: "orange"
 link: "/docs/getting-started"
-active: true
-priority: 2
+active: false
+priority: 5
 expiresAt: "2027-06-30"

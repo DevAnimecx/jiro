@@ -2,8 +2,8 @@ apiVersion: v2
 name: jiro-search
 description: Jiro Search API - local-first, AI-native web search and scraping (self-hosted SerpAPI alternative)
 type: application
-version: 0.5.1
-appVersion: "0.5.1"
+version: 0.6.0
+appVersion: "0.6.0"
 keywords:
   - search
   - scraping
