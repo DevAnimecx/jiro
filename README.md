@@ -58,6 +58,24 @@ What just happened: `agent` → discover → plan → parallel search → fetch 
 deterministic extraction → optional BYOK/Ollama synthesis → episodic + semantic
 memory → trust evidence. See [docs/agent.md](docs/agent.md).
 
+## What is new in 0.6
+
+- **`jiro agent`** - one question becomes a cited comparison table, a saved
+  Markdown/JSON report, and a memory episode.
+- **Memory** - episodes, facts, URL snapshots, engine statistics and per-domain
+  trust in the same SQLite file. Repeat questions are cheap; changes are visible.
+- **Threads and watches** - durable, steerable research plus URL/topic/social
+  monitoring with diffs and alerts.
+- **Self-healing scrapers** - detect a broken selector, validate a repair against
+  sample pages, hot-patch or roll back.
+- **Stateless MCP** - `2026-07-28`, no handshake, no `Mcp-Session-Id`, six skills,
+  an MCP Apps dashboard, and agent-to-agent delegation by role.
+- **Smaller and measured** - Alpine non-root image gated under 500 MB, latency
+  budgets in CI, and `jiro bench` with 100 published queries.
+
+Full list: [RELEASE_NOTES.md](RELEASE_NOTES.md) and
+[CHANGELOG.md](CHANGELOG.md).
+
 ---
 
 ## What is Jiro?
@@ -320,6 +338,9 @@ jiro bench --json --out bench.json
 └────────────────┴───────────┘
 ```
 
+The numbers above show the shape of the report, not a published result; run it
+on your network and keep the JSON.
+
 Pass 1 forces a fresh search; pass 2 measures the SQLite cache. The query set is
 published at `benchmarks/standard/queries.json`. There is no invented
 Crawl4AI/Firecrawl row: `benchmarks/standard/comparison.md` explains why and how
@@ -348,14 +369,22 @@ watches all live in one SQLite file: no Redis, no Postgres, no sidecar.
 jiro/
   agent/             One-command research: plan, extract, render, remember
   bench/             100-query benchmark harness (jiro bench)
+  memory/            Episodic, semantic, temporal, procedural, trust
+  threads/           Durable research threads with steering and resume
+  watch/             URL/topic/social watches, diffs, alerts
+  heal/              Self-healing scrapers with validation and rollback
+  trust/             Trust graph, signals, overrides
+  query/             SQL-like web queries (web_query)
+  a2a/               Agent-to-agent delegation and peer registry
+  codemode/          Python/JS stubs and the language-level sandbox
   server/routers/    FastAPI endpoints (115 routes)
   graph/             Query graph: planner, executor, operators, evidence packets
   search/            Hybrid ranking, query expansion, reranking
   scraping/          9 engines, stealth client, 12 social platforms
   runtime/           Durable task execution, leases, recovery
   context.py         Budgeted context assembly (POST /context)
-  mcp.py             MCP server (26 tools)
-  dashboard.py       Local dashboard
+  mcp/               MCP server: 26 tools, skills, apps, extensions
+  dashboard.py       Local dashboard for humans
 ```
 
 ## Comparisons
@@ -370,7 +399,7 @@ jiro/
 | MCP server | **26 tools** | No | Yes | No |
 | Price | **$0** | Usage-based | Usage-based | Usage-based |
 
-More detail: [vs SerpAPI](docs/comparisons/serpapi.md) · [vs ScraperAPI](docs/comparisons/scraperapi.md).
+More detail: [vs SerpAPI](docs/comparisons/serpapi.md) · [vs Tavily](docs/comparisons/tavily.md) · [vs Firecrawl](docs/comparisons/firecrawl.md) · [vs Crawl4AI](docs/comparisons/crawl4ai.md) · [vs ScraperAPI](docs/comparisons/scraperapi.md).
 
 ## FAQ
 
