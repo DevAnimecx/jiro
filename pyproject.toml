@@ -51,6 +51,7 @@ dependencies = [
     "PyJWT>=2.8",
     "aiosqlite>=0.20",
     "numpy>=1.26",
+    "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]

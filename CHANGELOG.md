@@ -58,6 +58,9 @@ delegation, and a smaller container to run it all in.
 - **Clean installs survive selectolax 1.x.** `jiro/heal/extract.py` now imports
   the lexbor backend, so a wheel installed with the latest selectolax starts
   instead of raising `ImportError: Modest backend is deprecated`.
+- **OAuth form posts declare their parser.** `python-multipart` is now a
+  runtime dependency, so the OAuth endpoints parse form bodies instead of
+  returning 500 in a clean install.
 - **Performance budgets and a smaller container.** The default deployment is
   one process, one SQLite file and one Alpine image.
   - `tests/test_performance.py`: cache hits p95 < 50 ms, 100 concurrent searches
