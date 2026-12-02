@@ -176,6 +176,12 @@ class TestCancelEndpoint:
         response = client.post(f"/tasks/{created['id']}/cancel")
         assert response.status_code == 200, response.text
         body = response.json()
+        # The task may start between submit and cancel. Cancellation is
+        # cooperative, so a running task reports ``running`` until its handler
+        # unwinds; wait for the terminal state instead of assuming the race.
+        assert body["state"] in ("queued", "running", "cancelled", "succeeded")
+        if body["state"] in ("queued", "running"):
+            body = _wait_for_state(client, created["id"], {"cancelled", "succeeded"})
         assert body["state"] in ("cancelled", "succeeded")
         if body["state"] == "cancelled":
             assert body["completed_at"] is not None
