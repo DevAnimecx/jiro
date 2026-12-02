@@ -1,0 +1,50 @@
+version: "0.6.0"
+date: "2026-12-02"
+title: "The Agentic Era"
+subtitle: "One command answers a question with a cited table. Answers are remembered, sources are watched, scrapers repair themselves, and the MCP server has no session. Still one SQLite file in one sub-500 MB image."
+tags:
+  - Latest
+  - Feature
+  - Agent
+  - MCP
+changes:
+  - type: feature
+    text: "jiro agent: recall, discover, plan, parallel search and fetch, deterministic extraction, validation, synthesis, saved report, memory and trust in one command"
+  - type: feature
+    text: "Memory layer: episodic, semantic, temporal, procedural and per-domain trust, all in SQLite; sqlite-vec when present, pure-Python cosine otherwise"
+  - type: feature
+    text: "Durable research threads with steering, pause/resume and a lease so two processes cannot drive one thread"
+  - type: feature
+    text: "Watches for URLs, topics and social accounts, with text diffs, MCP events and webhook alerts"
+  - type: feature
+    text: "Self-healing scrapers: detect, propose, validate against sample pages, hot-patch or roll back"
+  - type: feature
+    text: "Web-as-database: SELECT ... FROM web WHERE ... with domain, freshness and trust filters; every fact keeps its URL"
+  - type: feature
+    text: "Trust graph with corroboration and contradiction edges, four signals, 95% intervals and manual overrides"
+  - type: feature
+    text: "Code Mode: generated Python/JS stubs, a narrow JSON-RPC bridge and a language-level sandbox with step and time budgets"
+  - type: feature
+    text: "Agent-to-agent delegation: SQLite peer registry, optional mDNS, four role allowlists and provenance on every result"
+  - type: feature
+    text: "MCP Apps dashboard: engine health, threads, cache and trust rendered inside the host; every button is a tools/call"
+  - type: feature
+    text: "MCP 2026-07-28 by default: stateless, no handshake, no Mcp-Session-Id, per-request _meta and server/discover"
+  - type: feature
+    text: "Six MCP skills served over skill://jiro/<name>, plus tasks, events and apps extensions"
+  - type: feature
+    text: "jiro bench: 100 published queries, two passes, p50/p95/p99, cache-hit rate, average citations and a domain-match accuracy signal"
+  - type: perf
+    text: "Performance gates: cache hits p95 < 50 ms, 100 concurrent searches p99 < 10 s, fetched-page overhead p95 < 2 s"
+  - type: perf
+    text: "Alpine multi-stage image, non-root uid 10001, no browser by default, gated under 500 MB in CI"
+  - type: fix
+    text: "Bing parser recovers the destination from <cite> when the title anchor has no href, so citations are no longer empty"
+  - type: fix
+    text: "Local dashboard reports the real version, forwards the API key and preserves upstream error status codes"
+  - type: security
+    text: "Redis and Postgres code paths removed entirely; cache.type is sqlite or memory, and a leftover redis value falls back to SQLite"
+  - type: security
+    text: "Cloud, billing and license-tier code removed; a test fails if firebase_admin, stripe, supabase or jiro_cloud returns"
+install: "pip install jirosearch==0.6.0"
+github: "https://github.com/DevAnimecx/jiro/releases/tag/v0.6.0"

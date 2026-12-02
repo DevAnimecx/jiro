@@ -1,0 +1,11 @@
+id: durable-memory
+title: "Durable Memory"
+description: "Episodes, semantic facts, URL snapshots, engine statistics and per-domain trust live in the same SQLite file as the cache. Ask once, ask again cheaply, and see what changed."
+icon: "database"
+category: "Agent"
+highlights:
+  - "Episodic and semantic memory"
+  - "Temporal URL snapshots and diffs"
+  - "Per-domain trust with Beta posteriors"
+  - "Hard delete with verification"
+order: 2

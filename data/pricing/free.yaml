@@ -8,7 +8,9 @@ description: "Every engine, scraper, MCP tool and evidence packet in one MIT-lic
 features:
   - "9 search engines"
   - "12 social platforms"
-  - "25 MCP tools"
+  - "26 MCP tools, stateless 2026-07-28"
+  - "One-command cited research"
+  - "Durable memory, watches and trust"
   - "Cited evidence packets"
   - "Unlimited API keys you create"
   - "No account, no credits, no tiers"

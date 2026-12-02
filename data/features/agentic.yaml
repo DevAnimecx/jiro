@@ -1,0 +1,11 @@
+id: agent-research
+title: "One-Command Research"
+description: "jiro agent turns a question into a cited comparison table: it discovers entities, searches and reads sources in parallel, quotes a value per cell, flags disagreements, saves the report and remembers the run. No model required."
+icon: "sparkles"
+category: "Agent"
+highlights:
+  - "Cited table from one question"
+  - "Deterministic path, model optional"
+  - "Saved Markdown and JSON report"
+  - "Repeat questions return in under a second"
+order: 1
