@@ -55,6 +55,9 @@ delegation, and a smaller container to run it all in.
   anchor without an `href` and puts the destination in the visible `<cite>`.
   Those results used to have an empty `link`, which made every downstream
   citation useless; the parser now reconstructs the URL from the cite label.
+- **Clean installs survive selectolax 1.x.** `jiro/heal/extract.py` now imports
+  the lexbor backend, so a wheel installed with the latest selectolax starts
+  instead of raising `ImportError: Modest backend is deprecated`.
 - **Performance budgets and a smaller container.** The default deployment is
   one process, one SQLite file and one Alpine image.
   - `tests/test_performance.py`: cache hits p95 < 50 ms, 100 concurrent searches
