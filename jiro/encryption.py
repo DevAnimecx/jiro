@@ -3,8 +3,7 @@
 Provides:
 - AES-256-GCM encryption for sensitive database fields
 - Key derivation from configurable secret
-- Transparent encrypt/decrypt for DB operations
-- Support for SQLite (application-level) and PostgreSQL (pgcrypto)
+- Transparent encrypt/decrypt for SQLite columns
 """
 
 from __future__ import annotations
@@ -30,10 +29,7 @@ class EncryptionError(Exception):
 class EncryptionManager:
     """Manages encryption at rest for sensitive data.
     
-    Supports:
-    - AES-256-GCM for application-level encryption
-    - SQLCipher for transparent SQLite encryption
-    - pgcrypto for PostgreSQL column-level encryption
+    Supports AES-256-GCM for application-level encryption of SQLite columns.
     """
     
     def __init__(self, settings: Settings) -> None:

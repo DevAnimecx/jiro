@@ -11,8 +11,10 @@ the scraper can skip unhealthy proxies (circuit-style).
 
 from __future__ import annotations
 
+import random
 import time
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 from jiro.config import Settings
 
@@ -38,6 +40,9 @@ class ProxyManager:
         self._index = 0
         cfg = self.settings.proxy
         self._strategy = cfg.get("rotation_strategy", "round_robin")
+        self._failure_threshold = max(1, int(cfg.get("failure_threshold", 3)))
+        self._cooldown_seconds = max(1, int(cfg.get("cooldown_seconds", 120)))
+        self._list_cache: Optional[Tuple[str, float, Tuple[str, ...]]] = None
         # Cost tracking
         self._costs: Dict[str, List[float]] = {}
         self._latencies: Dict[str, List[float]] = {}
@@ -49,7 +54,12 @@ class ProxyManager:
         return bool(cfg.get("enabled", False))
 
     def configured_urls(self) -> List[str]:
-        """Raw proxy URLs from config (provider preset or explicit list)."""
+        """Raw proxy URLs from config, a list file, or a provider preset.
+
+        ``proxy.list_file`` points at a newline-separated list (``#`` comments
+        allowed). Jiro never downloads a list on its own: the operator decides
+        which endpoints to trust.
+        """
         cfg = self.settings.proxy
         provider = (cfg.get("provider") or "").strip().lower()
         api_key = (cfg.get("api_key") or "").strip()
@@ -59,7 +69,32 @@ class ProxyManager:
             urls.append(PROVIDER_TEMPLATES[provider].format(api_key=api_key))
         if url:
             urls.extend(u.strip() for u in url.split(",") if u.strip())
-        return urls
+        urls.extend(self._list_file_urls(str(cfg.get("list_file") or "")))
+        # Preserve order, drop duplicates.
+        return list(dict.fromkeys(urls))
+
+    def _list_file_urls(self, path_text: str) -> List[str]:
+        if not path_text:
+            return []
+        path = Path(path_text).expanduser()
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            return []
+        key = str(path)
+        if (self._list_cache is not None and self._list_cache[0] == key
+                and self._list_cache[1] == mtime):
+            return list(self._list_cache[2])
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return []
+        urls = tuple(
+            line.strip() for line in lines
+            if line.strip() and not line.lstrip().startswith("#")
+        )
+        self._list_cache = (key, mtime, urls)
+        return list(urls)
 
     def healthy_urls(self) -> List[str]:
         now = time.time()
@@ -76,7 +111,7 @@ class ProxyManager:
         if not urls:
             return None
         if self._strategy == "random":
-            return urls[hash(str(time.time())) % len(urls)]
+            return random.choice(urls)
         if self._strategy == "least_failures":
             return min(urls, key=lambda u: self._failures.get(u, 0))
         # round_robin (default)
@@ -86,12 +121,53 @@ class ProxyManager:
 
     def record_failure(self, url: str) -> None:
         self._failures[url] = self._failures.get(url, 0) + 1
-        if self._failures[url] >= 3:
-            self._cooldown_until[url] = time.time() + 120
+        if self._failures[url] >= self._failure_threshold:
+            self._cooldown_until[url] = time.time() + self._cooldown_seconds
 
     def record_success(self, url: str) -> None:
         self._failures.pop(url, None)
         self._cooldown_until.pop(url, None)
+
+    async def check_health(self, *, probe_url: str = "https://example.com",
+                           timeout: float = 8.0) -> Dict[str, Any]:
+        """Probe every configured proxy and update the circuit state.
+
+        This is opt-in: call it from an operator command or a scheduled job.
+        The default scrape path does not pay for a probe per request.
+        """
+        import httpx
+
+        results: Dict[str, Any] = {}
+        for url in self.configured_urls():
+            started = time.perf_counter()
+            try:
+                async with httpx.AsyncClient(
+                    proxy=url, timeout=timeout, follow_redirects=False
+                ) as client:
+                    response = await client.get(probe_url)
+                elapsed = (time.perf_counter() - started) * 1000
+                ok = response.status_code < 400
+            except Exception as exc:
+                elapsed = (time.perf_counter() - started) * 1000
+                ok = False
+                results[self._redact(url)] = {
+                    "ok": False,
+                    "error": str(exc)[:200],
+                    "latency_ms": round(elapsed, 1),
+                }
+                self.record_failure(url)
+                continue
+            if ok:
+                self.record_success(url)
+                self.record_cost(url, 0.0, elapsed)
+            else:
+                self.record_failure(url)
+            results[self._redact(url)] = {
+                "ok": ok,
+                "status_code": response.status_code,
+                "latency_ms": round(elapsed, 1),
+            }
+        return results
 
     def record_cost(self, url: str, cost: float, latency_ms: float) -> None:
         """Track proxy cost and latency."""
@@ -138,6 +214,12 @@ class ProxyManager:
             "healthy": len(self.healthy_urls()),
             "rotation_strategy": self._strategy,
             "health_check": self.settings.proxy.get("health_check", False),
+            "failure_threshold": self._failure_threshold,
+            "cooldown_seconds": self._cooldown_seconds,
+            "cooling_down": [
+                self._redact(url) for url, until in self._cooldown_until.items()
+                if until >= time.time()
+            ],
             "cost": self.cost_info(),
         }
 

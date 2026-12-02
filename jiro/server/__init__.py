@@ -70,17 +70,9 @@ def create_app(settings: Optional[Settings] = None,
         # -- resources ------------------------------------------------------
         db = Database(settings.db_path)
         await db.connect()
-        redis_cache = None
-        if settings.cache_type == "redis":
-            from jiro.redis_cache import RedisCache
-            redis_cache = RedisCache(
-                settings.get("cache.url", "redis://localhost:6379/0"),
-                ttl=settings.cache_ttl,
-            )
         cache = CacheManager(
             db if settings.cache_type == "sqlite" else None,
             memory=settings.cache_type == "memory",
-            redis=redis_cache,
             ttl=settings.cache_ttl,
         )
         scraper_client = ScrapingClient(settings)

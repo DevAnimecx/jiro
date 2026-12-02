@@ -336,23 +336,6 @@ def test_captcha_ready_when_configured(settings):
     assert solver.ready is True
 
 
-# --------------------------------------------------------------------------
-# Redis cache backend (fakeredis)
-# --------------------------------------------------------------------------
-@pytest.mark.asyncio
-async def test_redis_cache_backend():
-    fakeredis = pytest.importorskip("fakeredis.aioredis")
-
-    from jiro.redis_cache import RedisCache
-
-    rc = RedisCache(ttl=60)
-    rc._client = fakeredis.FakeRedis(decode_responses=True)
-    await rc.put("k1", {"a": 1}, 60)
-    assert await rc.get("k1", 60) == {"a": 1}
-    stats = await rc.stats()
-    assert stats["backend"] == "redis"
-
-
 def test_ops_proxy_status(client):
     r = client.get("/proxy/status")
     assert r.status_code == 200

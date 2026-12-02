@@ -1,34 +1,56 @@
-FROM python:3.11-slim
+# Jiro runtime image: Alpine, no Chromium, target < 500 MB.
+#
+# Wheels are built in a throwaway stage so the runtime image never ships a
+# compiler. Playwright/Camoufox and any JS rendering are deliberately absent:
+# the default scraper is HTTP-first, which is what keeps the image small and the
+# cold start short. Add a browser in a derived image if you need JS rendering.
+FROM python:3.11-alpine AS builder
 
-WORKDIR /app
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
+# Only needed when a dependency has no musllinux wheel for this architecture.
+RUN apk add --no-cache build-base libffi-dev openssl-dev
 
-# Copy project metadata first (better layer caching), then install from pyproject
+WORKDIR /build
 COPY pyproject.toml README.md ./
 COPY jiro/ ./jiro/
 COPY scripts/ ./scripts/
-RUN pip install --no-cache-dir .
+RUN pip wheel --wheel-dir /wheels .
 
-# Create data directory
-RUN mkdir -p /data
+FROM python:3.11-alpine AS runtime
 
-# Nested names: JIRO_SECTION__KEY. Flat names like JIRO_DB_PATH are ignored.
-ENV JIRO_DB__PATH=/data/jiro.db
-ENV JIRO_SERVER__HOST=0.0.0.0
-ENV JIRO_SERVER__PORT=8000
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    JIRO_DB__PATH=/data/jiro.db \
+    JIRO_SERVER__HOST=0.0.0.0 \
+    JIRO_SERVER__PORT=8000 \
+    JIRO_SERVER__INSECURE=true
+
+# libstdc++ is required by the numpy/selectolax wheels; ca-certificates by the
+# HTTP clients. No gcc, no Chromium, no node.
+RUN apk add --no-cache ca-certificates libstdc++ \
+    && addgroup -S -g 10001 jiro \
+    && adduser -S -D -H -u 10001 -G jiro jiro \
+    && mkdir -p /data /app \
+    && chown -R jiro:jiro /data /app
+
+WORKDIR /app
+
+COPY --from=builder /wheels /wheels
+RUN pip install --no-cache-dir --no-index --find-links=/wheels jirosearch \
+    && rm -rf /wheels
+
 # Single-user container default: auth is off, so the non-loopback startup guard
 # needs an explicit opt-in. Enable auth and set JIRO_AUTH__JWT_SECRET before
 # sharing the container.
-ENV JIRO_SERVER__INSECURE=true
+USER jiro
 
 EXPOSE 8000
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import httpx; httpx.get('http://localhost:8000/health')" || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)" || exit 1
 
-CMD ["python", "-m", "uvicorn", "jiro.server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["jiro", "serve"]

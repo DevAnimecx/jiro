@@ -41,9 +41,8 @@ config:
   #   envFromSecret: "jiro-secrets"
   envFromSecret: ""
 
-# A shared Redis cache is supported through config.env:
-#   JIRO_CACHE__TYPE: redis
-#   JIRO_CACHE__URL: redis://host:6379/0
+# Cache and state live in the SQLite file on the persistent volume. There is no
+# Redis/Postgres sidecar to configure.
 
 ingress:
   enabled: false

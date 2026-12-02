@@ -16,6 +16,7 @@ and no license server. Every feature listed here ships in the same package that
 | Agent CLI | `jiro agent`: one command, cited comparison table, saved report, memory cache |
 | Context | `POST /context` with token budgets, freshness and domain filters |
 | Ops | Per-engine health, demoting breaker, scheduled canary, audit log |
+| Deployment | Alpine non-root image, < 500 MB gate, one SQLite file, no Redis/Postgres |
 | Measurement | `examples/aeo_visibility.py` for AEO/GEO share-of-voice sweeps |
 
 ## Shipped in 0.5.x

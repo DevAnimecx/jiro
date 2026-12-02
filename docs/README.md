@@ -26,6 +26,7 @@ your machine or your server.
 | [Self-Healing Scrapers](heal.md) | Detect a broken selector, repair it, validate and hot-patch |
 | [Answer Engine Visibility](answer-engine-visibility.md) | AEO, GEO and AIO: measure brand mentions and citations across engines |
 | [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker and the canary |
+| [Performance and container](performance.md) | Latency budgets, SQLite cache, proxy circuit breaker, < 500 MB image gate |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |
 | [Roadmap](ROADMAP.md) | What ships next, and what is deliberately not planned |
 | [vs SerpAPI](comparisons/serpapi.md) | Feature and pricing comparison |

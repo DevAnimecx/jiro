@@ -53,11 +53,6 @@ class AuthManager:
         self.settings = settings
         self.db = db
         self._windows: Dict[str, List[float]] = {}
-        self._redis = None
-        self._redis_url = (
-            settings.get("cache.url", "redis://localhost:6379/0")
-            if settings.cache_type == "redis" else None
-        )
         self.jwt_algorithm = settings.get("auth.jwt_algorithm", "HS256") or "HS256"
         self._session_manager = SessionManager(settings, db)
         self._oidc_authenticator = None
@@ -306,49 +301,7 @@ class AuthManager:
 
     async def check_rate_limit_async(self, bucket: str,
                                      rpm: Optional[int] = None) -> None:
-        limit = rpm if rpm is not None else self.settings.rate_limit_rpm
-        if limit <= 0:
-            return
-        if self._redis_url:
-            await self._redis_sliding_window(bucket, limit)
-            return
         self.check_rate_limit(bucket, rpm)
-
-    async def _redis_sliding_window(self, bucket: str, limit: int) -> None:
-        client = await self._get_redis()
-        if client is None:
-            self.check_rate_limit(bucket, limit)
-            return
-        key = f"jiro:ratelimit:{bucket}"
-        now = time.time()
-        try:
-            async with client.pipeline() as pipe:
-                pipe.zremrangebyscore(key, 0, now - 60)
-                pipe.zcard(key)
-                pipe.zadd(key, {str(now): now})
-                pipe.expire(key, 65)
-                results = await pipe.execute()
-            count = results[1]
-            if count >= limit:
-                raise RateLimitError(
-                    f"rate limit exceeded: {limit} requests per minute",
-                    details={"bucket": bucket, "limit": limit},
-                )
-        except RateLimitError:
-            raise
-        except Exception:
-            self.check_rate_limit(bucket, limit)
-
-    async def _get_redis(self):
-        if self._redis is not None:
-            return self._redis
-        try:
-            import redis.asyncio as aioredis
-            self._redis = aioredis.from_url(self._redis_url, decode_responses=False)
-            return self._redis
-        except Exception:
-            self._redis = None
-            return None
 
     def reset_rate_limits(self) -> None:
         self._windows.clear()

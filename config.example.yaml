@@ -27,7 +27,10 @@ scraping:
     provider: ""                # brightdata | oxylabs | scraperapi | zenrows | smartproxy
     api_key: ${BRIGHTDATA_API_KEY}
     url: ""                     # or explicit: http://user:pass@host:port,socks5://h:1080
-    health_check: false         # enable proxy connectivity check endpoint
+    list_file: ""               # newline-separated endpoints you control (never auto-downloaded)
+    health_check: false         # opt-in ProxyManager.check_health() probe
+    failure_threshold: 3        # consecutive failures before cooldown
+    cooldown_seconds: 120
     rotation_strategy: round_robin  # round_robin | random | least_failures
   captcha:                      # BYOK CAPTCHA solver (2captcha | capsolver)
     enabled: false
@@ -36,9 +39,8 @@ scraping:
 
 
 cache:
-  type: sqlite                  # sqlite | memory | redis
+  type: sqlite                  # sqlite | memory
   path: ~/.jiro/cache.db
-  url: redis://localhost:6379/0 # used when type: redis
   ttl_seconds: 3600
   max_size_mb: 1024
   semantic: false               # fuzzy query reuse via embeddings (needs llm key)

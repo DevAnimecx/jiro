@@ -54,17 +54,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.15,<0.18", "fakeredis>=2.23",
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.15,<0.18",
        "hypothesis>=6.100", "cryptography>=42", "lxml>=5.0"]
 browser = ["playwright>=1.44"]
-redis = ["redis>=5.0"]
 recipes = ["lxml>=5.0"]
 semantic = ["onnxruntime>=1.17", "tokenizers>=0.15"]
 openai = ["openai>=1.0"]
 anthropic = ["anthropic>=0.39"]
 langchain = ["langchain-core>=0.3"]
 llamaindex = ["llama-index-core>=0.12"]
-all = ["playwright>=1.44", "redis>=5.0", "lxml>=5.0",
+all = ["playwright>=1.44", "lxml>=5.0",
        "onnxruntime>=1.17", "tokenizers>=0.15",
        "openai>=1.0", "anthropic>=0.39",
        "langchain-core>=0.3", "llama-index-core>=0.12"]

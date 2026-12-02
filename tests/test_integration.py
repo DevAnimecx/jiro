@@ -7,7 +7,6 @@ import asyncio
 
 # Testcontainers imports (optional - only if docker available)
 try:
-    from testcontainers.redis import RedisContainer
     from testcontainers.generic import GenericContainer
     TESTCONTAINERS_AVAILABLE = True
 except ImportError:
@@ -24,25 +23,17 @@ class TestContainers:
     """Test containers for integration testing."""
 
     @pytest.fixture(scope="session")
-    def redis_container(self) -> RedisContainer:
-        """Redis container for testing."""
-        container = RedisContainer("redis:7-alpine")
-        container.start()
-        yield container
-        container.stop()
-
-    @pytest.fixture(scope="session")
-    def jiro_container(self, redis_container) -> GenericContainer:
+    def jiro_container(self) -> GenericContainer:
         """Jiro Search container for end-to-end testing."""
         container = GenericContainer("python:3.12-slim") \
-            .with_env("JIRO_CACHE__TYPE", "redis") \
-            .with_env("JIRO_CACHE__URL", f"redis://{redis_container.get_container_host_ip()}:{redis_container.get_exposed_port(6379)}") \
+            .with_env("JIRO_CACHE__TYPE", "sqlite") \
             .with_env("JIRO_DB__PATH", "/data/jiro.db") \
             .with_env("JIRO_AUTH__ENABLED", "false") \
+            .with_env("JIRO_SERVER__INSECURE", "true") \
             .with_env("JIRO_SCRAPING__DEFAULT_ENGINE", "duckduckgo") \
             .with_env("JIRO_SCRAPING__ENGINES", '["duckduckgo", "bing"]') \
             .with_exposed_ports(8000) \
-            .with_command("pip install jiro-search && jiro serve --host 0.0.0.0 --insecure")
+            .with_command("pip install jirosearch && jiro serve --host 0.0.0.0 --insecure")
         container.start()
         yield container
         container.stop()
@@ -52,8 +43,8 @@ class TestFullStackIntegration:
     """Full-stack integration tests with real containers."""
 
     @pytest.mark.asyncio
-    async def test_search_with_redis_cache(self, jiro_container):
-        """Test search with Redis cache backend."""
+    async def test_search_with_sqlite_cache(self, jiro_container):
+        """Test search with the single-file SQLite cache backend."""
         import httpx
 
         host = jiro_container.get_container_host_ip()

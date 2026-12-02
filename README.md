@@ -285,6 +285,10 @@ The container image is published to
 `ghcr.io/devanimecx/jiro`. The compose file and Helm chart are in this repository. There is no
 hosted option and no license server.
 
+The image is Alpine, runs as a non-root user, ships no browser and is gated
+below 500 MB (`scripts/check_image_size.py`). Cache, memory, trust, threads and
+watches all live in one SQLite file: no Redis, no Postgres, no sidecar.
+
 ## Architecture
 
 ```text

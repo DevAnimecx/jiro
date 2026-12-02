@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-30
 
 ### Added
+- **Performance budgets and a smaller container.** The default deployment is
+  one process, one SQLite file and one Alpine image.
+  - `tests/test_performance.py`: cache hits p95 < 50 ms, 100 concurrent searches
+    p99 < 10 s, fetched-page overhead p95 < 2 s, all offline against a real
+    SQLite database.
+  - `scripts/check_image_size.py` fails CI when the built image exceeds 500 MB.
+  - `Dockerfile`: Alpine, multi-stage wheel build, non-root `jiro` user, no
+    compiler in the runtime layer, no Chromium/Playwright/Camoufox.
+  - Proxy rotation gained `list_file`, configurable failure threshold/cooldown
+    and an opt-in `check_health()` probe on top of the existing circuit breaker.
+  - Removed the remaining Redis/Postgres code paths (`redis_cache.py`,
+    `cache_advanced.py`, Redis session/rate-limit branches) so "SQLite only" is
+    true in code, not just in the docs. `docs/performance.md` records the
+    budgets and the honest limits.
 - **`jiro agent` - one-command autonomous research.** One question produces a
   cited comparison table, a prose answer, a saved report and durable memory.
   - `jiro/agent/`: recall, discovery, planning, parallel search, page reading,

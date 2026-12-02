@@ -54,7 +54,10 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "url": "",
             "provider": "",
             "api_key": "",
+            "list_file": "",            # newline-separated endpoints; never auto-downloaded
             "health_check": False,
+            "failure_threshold": 3,     # consecutive failures before cooldown
+            "cooldown_seconds": 120,
             "rotation_strategy": "round_robin",  # round_robin | random | least_failures
         },
         "captcha": {"enabled": False, "provider": "capsolver", "api_key": ""},
@@ -122,9 +125,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         },
     },
     "cache": {
-        "type": "sqlite",           # sqlite | memory | redis
+        "type": "sqlite",           # sqlite | memory
         "path": "~/.jiro/cache.db",
-        "url": "redis://localhost:6379/0",
         "ttl_seconds": 3600,
         "max_size_mb": 1024,
         "semantic": False,          # semantic cache (needs embeddings via llm key)
@@ -156,10 +158,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "default_max_tokens": 1200,
     },
     "db": {
-        "type": "sqlite",           # sqlite | postgresql
+        # The only backend. One file, WAL mode, no server to run.
         "path": "~/.jiro/jiro.db",
-        "url": "",                  # SECURITY: Required for postgresql - no default credentials
-        "pool_size": 10,
     },
     "runtime": {
         # Durable task runtime (jiro/runtime). See docs/runtime.md.
@@ -714,18 +714,6 @@ class Settings:
         return bool(self.raw.get("dashboard", {}).get("enabled", True))
 
     # -- db -------------------------------------------------------------------
-    @property
-    def db_type(self) -> str:
-        return self.raw.get("db", {}).get("type", "sqlite")
-
-    @property
-    def db_url(self) -> str:
-        return self.raw.get("db", {}).get("url", "")
-
-    @property
-    def db_pool_size(self) -> int:
-        return int(self.raw.get("db", {}).get("pool_size", 10))
-
     @property
     def logging(self) -> Dict[str, Any]:
         return self.raw.get("logging", {})
