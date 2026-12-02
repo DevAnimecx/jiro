@@ -112,6 +112,20 @@ your agent -> Jiro -> Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Ya
 
 ```bash
 pip install jirosearch
+
+jiro                                   # home screen: status and next steps
+jiro search "latest AI research"       # 9 engines, one command
+jiro search                            # interactive: history, completion, live toolbar
+jiro agent "compare vector databases"  # cited report, saved to memory
+```
+
+Search output is a scannable card with clickable links. Add `--copy` to put the top
+URL on your clipboard, `--open` to open it, or `--json` for scripts. `jiro engines`
+lists every engine and the result types it supports.
+
+Prefer HTTP? Start the server and call the API:
+
+```bash
 jiro serve
 ```
 

@@ -48,6 +48,7 @@ dependencies = [
     "PyYAML>=6.0",
     "typer>=0.12",
     "rich>=13.0",
+    "prompt-toolkit>=3.0.43",
     "PyJWT>=2.8",
     "aiosqlite>=0.20",
     "numpy>=1.26",

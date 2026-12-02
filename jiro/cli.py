@@ -10,7 +10,7 @@ import subprocess
 import sys
 import warnings
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 import typer
 import uvicorn
@@ -18,6 +18,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.progress import Progress, TextColumn
 from rich.table import Table
+from typer.core import TyperGroup
 
 from jiro import __version__
 from jiro.agent.cli import agent_app
@@ -86,7 +87,40 @@ def _quiet_settings(settings: Settings) -> Settings:
     settings.raw["auth"]["enabled"] = False
     return settings
 
-search_app = typer.Typer(help="Search the web from the CLI.", no_args_is_help=True)
+class DefaultSearchGroup(TyperGroup):
+    """``jiro search "query"`` runs ``search web`` without the subcommand.
+
+    ``jiro search`` with no arguments drops into the interactive prompt, which
+    is the fastest path for someone who has not learned the flags yet.
+    """
+
+    def parse_args(self, ctx: Any, args: Any) -> Any:
+        # Flags before the query (``jiro search --engine bing "q"``) belong to
+        # ``web``. Without this the group would try to parse them itself.
+        if args and str(args[0]).startswith("-") and args[0] not in ("--help",):
+            args = ["web", *args]
+        return super().parse_args(ctx, args)
+
+    def resolve_command(self, ctx: Any, args: Any) -> Any:
+        try:
+            return super().resolve_command(ctx, args)
+        except Exception:
+            return "web", self.commands["web"], args
+
+
+search_app = typer.Typer(
+    cls=DefaultSearchGroup,
+    help="Search the web. Run with no arguments for interactive mode.",
+    no_args_is_help=False,
+    invoke_without_command=True,
+)
+
+
+@search_app.callback(invoke_without_command=True)
+def _search_root(ctx: typer.Context) -> None:
+    """Drop into interactive search when no subcommand is given."""
+    if ctx.invoked_subcommand is None:
+        _interactive_search("google", "web", 10, "us", "en", False, 3, False, None)
 
 
 keys_app = typer.Typer(help="Manage API keys.", no_args_is_help=True)
@@ -157,11 +191,12 @@ def version_callback(value: bool) -> None:
 HELP_EPILOG = (
     "Examples:\n"
     '  jiro search "best SaaS tools"          Search the web\n'
-    "  jiro scrape https://example.com        Scrape a URL\n"
-    '  jiro scrape "free SaaS directories"    Search + scrape top result\n'
-    '  jiro ai ask "compare React vs Vue"     AI research with citations\n'
-    "  jiro ai setup --provider openai -k sk-...  Configure AI provider\n"
-    "  jiro doctor                             Diagnose issues"
+    "  jiro search                            Interactive search\n"
+    "  jiro scrape https://example.com        Read a page\n"
+    '  jiro agent "EU AI Act labeling"        Cited research report\n'
+    "  jiro serve                             API + MCP on :8000\n"
+    "  jiro connect                           Wire into Claude, Cursor, Codex\n"
+    "  jiro doctor                            Diagnose issues"
 )
 
 
@@ -199,8 +234,9 @@ def main(
                                   is_eager=True, help="Show version."),
 ) -> None:
     if ctx.invoked_subcommand is None and not version:
-        from jiro.cli_ui import console as ui_console, make_logo
-        ui_console.print(make_logo())
+        from jiro.cli_ui import console as ui_console, home_screen
+        ui_console.print()
+        ui_console.print(home_screen())
         ui_console.print()
 
 
@@ -213,6 +249,7 @@ def serve(
     port: int = typer.Option(None, help="Bind port (default: from config)"),
     workers: int = typer.Option(None, help="Number of workers"),
     reload: bool = typer.Option(False, "--reload", help="Auto-reload on code changes"),
+    open_docs: bool = typer.Option(False, "--open", "-o", help="Open the API docs in a browser"),
     insecure: bool = typer.Option(
         False, "--insecure",
         help="Allow binding to 0.0.0.0 with auth DISABLED (dangerous; only for sandboxes)",
@@ -235,16 +272,24 @@ def serve(
     os.environ["JIRO_SERVER__PORT"] = str(_port)
     if config:
         os.environ["JIRO_CONFIG"] = config
-    from jiro.cli_ui import console as ui_console, success, rule, dim, make_mini_logo
-    from rich.align import Align
+    from jiro.cli_ui import console as ui_console, serve_panel
     ui_console.print()
-    ui_console.print(Align.center(make_mini_logo()), style="bold")
+    ui_console.print(serve_panel(
+        _host,
+        _port,
+        auth_enabled=settings.auth_enabled,
+        db_path=settings.db_path,
+    ))
     ui_console.print()
-    ui_console.print(rule(f"Serving v{__version__}"))
-    ui_console.print()
-    ui_console.print(success(f"Listening on [bold white]http://{_host}:{_port}[/]"))
-    ui_console.print(dim(f"  Docs: http://{_host}:{_port}/docs"))
-    ui_console.print()
+    if open_docs:
+        import threading
+        import webbrowser
+
+        display_host = "127.0.0.1" if _host in ("0.0.0.0", "::", "") else _host
+        threading.Timer(
+            1.5, lambda: webbrowser.open(f"http://{display_host}:{_port}/docs")
+        ).start()
+
     uvicorn.run(
         "jiro.server:create_app",
         factory=True,
@@ -260,17 +305,19 @@ def serve(
 # --------------------------------------------------------------------------
 # search
 # --------------------------------------------------------------------------
-@search_app.command("web", help="Web search (JSON output).")
+@search_app.command("web", help="Search the web.")
 def search_web(
     q: str = typer.Argument(None, help="Search query (leave empty for interactive mode)"),
-    engine: str = typer.Option("google", "--engine", "-e"),
-    type: str = typer.Option("web", "--type", "-t"),
-    num: int = typer.Option(10, "--num", "-n"),
+    engine: str = typer.Option("google", "--engine", "-e", help="google, bing, duckduckgo, brave, …"),
+    type: str = typer.Option("web", "--type", "-t", help="web, images, news, videos, shopping"),
+    num: int = typer.Option(10, "--num", "-n", help="Results to return"),
     location: str = typer.Option("us", "--location", "-l"),
     language: str = typer.Option("en", "--language"),
-    parallel: bool = typer.Option(False, "--parallel", "-p", help="Search multiple engines in parallel (v0.2.13)"),
-    num_engines: int = typer.Option(3, "--num-engines", help="Number of engines for parallel search (max 5)"),
+    parallel: bool = typer.Option(False, "--parallel", "-p", help="Search several engines at once"),
+    num_engines: int = typer.Option(3, "--num-engines", help="Engines for --parallel (max 5)"),
     interactive: bool = typer.Option(False, "--interactive", "-i", help="Interactive search mode"),
+    copy: bool = typer.Option(False, "--copy", help="Copy the top result URL to the clipboard"),
+    open_result: bool = typer.Option(False, "--open", "-o", help="Open the top result in a browser"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
@@ -281,9 +328,11 @@ def search_web(
     registry = _build_registry()
     known = registry.names()
     if engine not in known:
-        from jiro.cli_ui import error as _err
-        console.print(_err(
-            f"Unknown engine '{engine}'. Available: {', '.join(known)}"
+        from jiro.cli_ui import error_panel
+        console.print(error_panel(
+            f"Unknown engine '{engine}'.",
+            hint=f"Available: {', '.join(known)}\nRun `jiro engines` for capabilities.",
+            title="Unknown engine",
         ))
         raise typer.Exit(EXIT_USAGE)
 
@@ -291,87 +340,214 @@ def search_web(
         _interactive_search(engine, type, num, location, language, parallel, num_engines, json_output, config)
     else:
         asyncio.run(_cli_search(q, engine, type, num, location, language,
-                                parallel, num_engines, json_output, config))
+                                parallel, num_engines, json_output, config,
+                                copy=copy, open_result=open_result))
 
 
 def _interactive_search(engine, type, num, location, language, parallel, num_engines, json_output, config):
-    """Interactive search loop."""
-    from jiro.cli_ui import console as _c, accent, dim
-    _c.print(accent("Jiro Interactive Search") + dim(" (type 'quit' or 'exit' to stop)\n"))
-    
+    """Interactive search loop with history, completion and a live toolbar."""
+    from jiro.cli_ui import (
+        console as _c, dim, interactive_help, prompt_query, make_logo_compact,
+        success, warning,
+    )
+
+    _c.print()
+    _c.print(make_logo_compact())
+    _c.print()
+    _c.print(interactive_help())
+    _c.print()
+
+    open_next = False
+    copy_next = False
+
+    def toolbar() -> str:
+        bits = [f" engine {engine} ", f" num {num} "]
+        if json_output:
+            bits.append(" json ")
+        if open_next:
+            bits.append(" open ")
+        if copy_next:
+            bits.append(" copy ")
+        bits.append(" /help ")
+        return "·".join(bits)
+
     while True:
         try:
-            q = _c.input(accent("Search > "))
-        except (EOFError, KeyboardInterrupt):
+            raw = prompt_query(engine, num, toolbar=toolbar)
+        except KeyboardInterrupt:
+            # Ctrl+C clears the current line instead of killing the session.
             _c.print()
-            _c.print(dim("Goodbye!"))
+            continue
+        except EOFError:
+            _c.print()
+            _c.print(dim("  bye."))
             break
-        
-        q = q.strip()
+
+        q = raw.strip()
         if not q:
             continue
-        if q.lower() in ("quit", "exit", "q"):
-            _c.print(dim("Goodbye!"))
+        low = q.lower()
+        if low in ("quit", "exit", "q", "/quit", "/exit"):
+            _c.print(dim("  bye."))
             break
-        
-        asyncio.run(_cli_search(q, engine, type, num, location, language,
-                                parallel, num_engines, json_output, config))
-        _c.print()  # Empty line between results
+        if low in ("help", "/help", "?"):
+            _c.print(interactive_help())
+            continue
+        if low == "/clear":
+            _c.clear()
+            continue
+        if low == "/json":
+            json_output = not json_output
+            _c.print(success(f"JSON output {'on' if json_output else 'off'}"))
+            continue
+        if low == "/open":
+            open_next = not open_next
+            _c.print(success(f"Open top result {'on' if open_next else 'off'}"))
+            continue
+        if low == "/copy":
+            copy_next = not copy_next
+            _c.print(success(f"Copy top URL {'on' if copy_next else 'off'}"))
+            continue
+        if low.startswith("/engine"):
+            parts = q.split(maxsplit=1)
+            if len(parts) == 2:
+                candidate = parts[1].strip().lower()
+                from jiro.scraping.engines import _build_registry
+                if candidate in _build_registry().names():
+                    engine = candidate
+                    _c.print(success(f"Engine → {engine}"))
+                else:
+                    _c.print(warning(f"Unknown engine '{candidate}'"))
+            else:
+                _c.print(dim("  usage: /engine bing"))
+            continue
+        if low.startswith("/num"):
+            parts = q.split(maxsplit=1)
+            if len(parts) == 2 and parts[1].isdigit():
+                num = max(1, min(50, int(parts[1])))
+                _c.print(success(f"Results per query → {num}"))
+            else:
+                _c.print(dim("  usage: /num 5"))
+            continue
+
+        try:
+            asyncio.run(_cli_search(
+                q, engine, type, num, location, language, parallel, num_engines,
+                json_output, config, copy=copy_next, open_result=open_next,
+            ))
+        except typer.Exit:
+            # A substituted engine exits 3; keep the session alive.
+            pass
+        _c.print()
 
 
-async def _cli_search(q, engine, type, num, location, language, parallel, num_engines, json_output, config):
-    from jiro.cli_ui import search_result_card, console
+async def _cli_search(
+    q,
+    engine,
+    type,
+    num,
+    location,
+    language,
+    parallel,
+    num_engines,
+    json_output,
+    config,
+    copy: bool = False,
+    open_result: bool = False,
+):
+    from jiro.cli_ui import (
+        search_result_card, console, error_panel, search_progress,
+        copy_to_clipboard, open_url, success, warning, dim, CYAN,
+    )
     warnings.filterwarnings("ignore")
     from jiro.server import create_app
     from starlette.testclient import TestClient
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        resp = client.get("/search.json", params={
-            "q": q, "engine": engine, "type": type, "num": num,
-            "location": location, "language": language,
-            "parallel": parallel, "num_engines": num_engines,
-        })
-        data = resp.json()
-        meta = data.get("search_metadata", {})
-        substituted = bool(meta.get("engine_substituted"))
+    try:
+        with search_progress(engine, q):
+            with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
+                resp = client.get("/search.json", params={
+                    "q": q, "engine": engine, "type": type, "num": num,
+                    "location": location, "language": language,
+                    "parallel": parallel, "num_engines": num_engines,
+                })
+                data = resp.json()
+    except Exception as exc:
+        console.print(error_panel(
+            f"Search failed: {exc}",
+            hint="Run `jiro doctor` if this keeps happening.",
+        ))
+        raise typer.Exit(EXIT_FAILURE)
 
-        if json_output:
-            # Write straight to stdout: Rich word-wraps long lines and would
-            # insert real newlines inside JSON string values, producing output
-            # that no longer parses.
-            sys.stdout.write(json.dumps(data, indent=2, default=str) + "\n")
-        else:
-            results = data.get("organic_results", [])
-            card = search_result_card(
-                q, results,
-                engine=meta.get("engine", engine),
-                cached=meta.get("cached", False),
-                time_taken=meta.get("total_time_taken", 0),
-            )
-            console.print()
-            console.print(card)
+    if resp.status_code >= 400:
+        detail = data.get("detail") or data.get("error") or resp.text
+        console.print(error_panel(
+            f"{engine}: {detail}",
+            hint="Try another engine. `jiro engines` lists them all.",
+        ))
+        raise typer.Exit(EXIT_FAILURE)
 
-        if substituted:
-            # Results are real but from a different index than requested. Say so
-            # loudly and exit non-zero so callers cannot mistake this for a
-            # successful search of the engine they asked for.
-            #
-            # With --json the warning goes to stderr: stdout carries the JSON
-            # payload and nothing else, or consumers cannot parse it.
-            from jiro.cli_ui import warning, dim
-            requested = meta.get("engine_requested", engine)
-            served = meta.get("engine", "?")
-            reasons = meta.get("skipped_engines") or []
-            warn_console = Console(stderr=True) if json_output else console
-            warn_console.print(warning(
-                f"'{requested}' unavailable - these results came from '{served}', "
-                f"a different index than requested."
-            ))
-            for skip in reasons:
-                if skip.get("engine") == requested and skip.get("error"):
-                    warn_console.print(dim(f"  {requested}: {skip['error']}"))
-            raise typer.Exit(EXIT_SUBSTITUTED)
-        return
+    meta = data.get("search_metadata", {})
+    substituted = bool(meta.get("engine_substituted"))
+    results = data.get("organic_results", [])
+
+    if json_output:
+        # Write straight to stdout: Rich word-wraps long lines and would
+        # insert real newlines inside JSON string values, producing output
+        # that no longer parses.
+        sys.stdout.write(json.dumps(data, indent=2, default=str) + "\n")
+    else:
+        card = search_result_card(
+            q, results,
+            engine=meta.get("engine", engine),
+            cached=meta.get("cached", False),
+            time_taken=meta.get("total_time_taken", 0),
+        )
+        console.print()
+        console.print(card)
+
+        top = next(
+            (
+                str(item.get("link") or item.get("url"))
+                for item in results
+                if item.get("link") or item.get("url")
+            ),
+            "",
+        )
+        if copy:
+            if copy_to_clipboard(top):
+                console.print(success("Copied the top result URL"))
+            else:
+                console.print(warning("Could not reach a clipboard on this system"))
+        if open_result:
+            if open_url(top):
+                console.print(success("Opened the top result"))
+            else:
+                console.print(warning("Could not open a browser"))
+
+        if top and not json_output:
+            console.print(dim("  read the top result:"))
+            console.print(f"  jiro scrape {top}", style=f"bold {CYAN}")
+
+    if substituted:
+        # Results are real but from a different index than requested. Say so
+        # loudly and exit non-zero so callers cannot mistake this for a
+        # successful search of the engine they asked for.
+        #
+        # With --json the warning goes to stderr: stdout carries the JSON
+        # payload and nothing else, or consumers cannot parse it.
+        requested = meta.get("engine_requested", engine)
+        served = meta.get("engine", "?")
+        reasons = meta.get("skipped_engines") or []
+        warn_console = Console(stderr=True) if json_output else console
+        warn_console.print(warning(
+            f"'{requested}' unavailable - these results came from '{served}', "
+            f"a different index than requested."
+        ))
+        for skip in reasons:
+            if skip.get("engine") == requested and skip.get("error"):
+                warn_console.print(dim(f"  {requested}: {skip['error']}"))
+        raise typer.Exit(EXIT_SUBSTITUTED)
 
 
 def _safe_print(text: str) -> str:
@@ -394,6 +570,62 @@ def _is_url(text: str) -> bool:
 
 
 # --------------------------------------------------------------------------
+# engines
+# --------------------------------------------------------------------------
+@app.command("engines", help="List search engines and what each one supports.")
+def engines_command(
+    json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
+) -> None:
+    from jiro.scraping.engines import (
+        _build_registry, ENGINE_DESCRIPTIONS, ENGINE_TYPES,
+    )
+    from jiro.cli_ui import console, rule, dim, Table, box, ORANGE, CYAN, DIM, YELLOW
+
+    names = _build_registry().names()
+
+    if json_output:
+        print(json.dumps({
+            "default": "google",
+            "engines": [
+                {
+                    "name": name,
+                    "types": ENGINE_TYPES.get(name, ["web"]),
+                    "description": ENGINE_DESCRIPTIONS.get(name, ""),
+                }
+                for name in names
+            ],
+        }, indent=2))
+        return
+
+    table = Table(
+        box=box.SIMPLE,
+        show_header=True,
+        header_style=f"bold {ORANGE}",
+        padding=(0, 1),
+    )
+    table.add_column("Engine", style="bold white", no_wrap=True)
+    table.add_column("Types", style=CYAN)
+    table.add_column("Notes", style=f"dim {DIM}")
+
+    from rich.text import Text
+    for name in names:
+        label = Text(name)
+        if name == "google":
+            label.append("  default", style=f"bold {YELLOW}")
+        table.add_row(
+            label,
+            ", ".join(ENGINE_TYPES.get(name, ["web"])),
+            ENGINE_DESCRIPTIONS.get(name, ""),
+        )
+
+    console.print()
+    console.print(rule("Search engines"))
+    console.print(table)
+    console.print(dim('  jiro search "..." --engine bing --num 5'))
+    console.print()
+
+
+# --------------------------------------------------------------------------
 # scrape
 # --------------------------------------------------------------------------
 @app.command(help="Scrape a URL or search the web and scrape the top result.")
@@ -402,6 +634,8 @@ def scrape(
     format: str = typer.Option("markdown", "--format", "-f",
                                help="Output format: markdown, text, html, json"),
     full: bool = typer.Option(False, "--full", help="Show full content (no truncation)"),
+    copy: bool = typer.Option(False, "--copy", help="Copy the page URL to the clipboard"),
+    open_result: bool = typer.Option(False, "--open", "-o", help="Open the page in a browser"),
     config: str = typer.Option(None, "--config", "-c"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
 ) -> None:
@@ -417,94 +651,158 @@ def scrape(
     """
     from jiro.server import create_app
     from starlette.testclient import TestClient
+    from jiro.cli_ui import (
+        error_panel, work_progress, copy_to_clipboard, open_url, success, warning,
+    )
 
     # An empty input is a mistake, not a search for nothing: without this guard
     # it silently becomes a search query (and then a confusing error downstream).
     if not url.strip():
-        from jiro.cli_ui import error as _err
-        console.print(_err("No URL given. Pass a URL to scrape, e.g. jiro scrape https://example.com"))
+        console.print(error_panel(
+            "No URL given.",
+            hint="Pass a URL to scrape, e.g. jiro scrape https://example.com",
+            title="Nothing to read",
+        ))
         raise typer.Exit(EXIT_USAGE)
 
     # Auto-prepend https:// if no scheme is provided but looks like a domain
     if not _is_url(url):
         # Treat as search query - search first, then scrape top result
-        from jiro.cli_ui import dim
-        console.print(dim(f"Searching for '{url}'..."))
-        asyncio.run(_scrape_search_query(url, format, config, full=full))
+        asyncio.run(_scrape_search_query(
+            url, format, config, full=full, copy=copy, open_result=open_result,
+        ))
         return
 
     if not url.startswith(("http://", "https://")):
         url = f"https://{url}"
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        resp = client.post("/scrape", json={"url": url, "format": format})
-        data = resp.json()
-        if json_output:
-            print(json.dumps(data, indent=2, default=str))
-            return
-        if resp.status_code != 200:
-            from jiro.cli_ui import error
-            console.print(error(data.get('error', resp.text)))
-            raise typer.Exit(1)
-        from jiro.cli_ui import scrape_result_card
-        card = scrape_result_card(
-            _safe_print(data.get("title", "")),
-            data.get("url", ""),
-            _safe_print(data.get("content", "")),
+    try:
+        with work_progress(f"Reading {url}"):
+            with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
+                resp = client.post("/scrape", json={"url": url, "format": format})
+                data = resp.json()
+    except Exception as exc:
+        console.print(error_panel(f"Could not read {url}: {exc}", hint="Run `jiro doctor`."))
+        raise typer.Exit(EXIT_FAILURE)
+
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
+    if resp.status_code != 200:
+        console.print(error_panel(
+            str(data.get("error") or data.get("detail") or resp.text),
+            hint="The page may block scrapers. Try another URL.",
+        ))
+        raise typer.Exit(EXIT_FAILURE)
+
+    from jiro.cli_ui import scrape_result_card
+    card = scrape_result_card(
+        _safe_print(data.get("title", "")),
+        data.get("url", ""),
+        _safe_print(data.get("content", "")),
+    )
+    console.print()
+    console.print(card)
+    console.print()
+
+    final_url = data.get("url") or url
+    if copy:
+        console.print(
+            success("Copied the page URL")
+            if copy_to_clipboard(final_url)
+            else warning("Could not reach a clipboard on this system")
         )
-        console.print()
-        console.print(card)
-        console.print()
+    if open_result:
+        console.print(
+            success("Opened the page")
+            if open_url(final_url)
+            else warning("Could not open a browser")
+        )
 
 
-async def _scrape_search_query(query: str, format: str, config: str, full: bool = False) -> None:
+async def _scrape_search_query(
+    query: str,
+    format: str,
+    config: str,
+    full: bool = False,
+    copy: bool = False,
+    open_result: bool = False,
+) -> None:
     """Search for a query and scrape the first result."""
     from jiro.server import create_app
     from starlette.testclient import TestClient
+    from jiro.cli_ui import (
+        error_panel, work_progress, copy_to_clipboard, open_url, success, warning,
+    )
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        # First, search for the query
-        resp = client.get("/search.json", params={
-            "q": query, "engine": "google", "type": "web", "num": 1,
-            "location": "us", "language": "en",
-        })
-        data = resp.json()
-        results = data.get("organic_results", [])
-        if not results:
-            from jiro.cli_ui import error
-            console.print(error(f"No results found for '{query}'"))
-            raise typer.Exit(1)
+    try:
+        with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
+            with work_progress(f"Searching for '{query}'"):
+                resp = client.get("/search.json", params={
+                    "q": query, "engine": "google", "type": "web", "num": 1,
+                    "location": "us", "language": "en",
+                })
+                data = resp.json()
 
-        # Get the first result URL - prefer displayed_link over source
-        first_result = results[0]
-        target_url = first_result.get("displayed_link", "") or first_result.get("source", "")
-        if not target_url:
-            console.print(error("Could not extract URL from first result"))
-            raise typer.Exit(1)
+            results = data.get("organic_results", [])
+            if not results:
+                console.print(error_panel(
+                    f"No results found for '{query}'.",
+                    hint="Try a shorter query or a different engine.",
+                ))
+                raise typer.Exit(EXIT_FAILURE)
 
-        # Ensure URL has scheme
-        if not target_url.startswith(("http://", "https://")):
-            target_url = f"https://{target_url}"
+            # Get the first result URL - prefer displayed_link over source
+            first_result = results[0]
+            target_url = first_result.get("displayed_link", "") or first_result.get("source", "")
+            if not target_url:
+                console.print(error_panel("Could not extract a URL from the first result."))
+                raise typer.Exit(EXIT_FAILURE)
 
-        from jiro.cli_ui import dim
-        console.print(dim(f"Scraping: {target_url}"))
+            # Ensure URL has scheme
+            if not target_url.startswith(("http://", "https://")):
+                target_url = f"https://{target_url}"
 
-        # Scrape the URL
-        resp = client.post("/scrape", json={"url": target_url, "format": format})
-        data = resp.json()
-        if resp.status_code != 200:
-            console.print(error(data.get('error', resp.text)))
-            raise typer.Exit(1)
-        from jiro.cli_ui import scrape_result_card
-        card = scrape_result_card(
-            _safe_print(data.get("title", "")),
-            data.get("url", ""),
-            _safe_print(data.get("content", "")),
-            max_chars=999999 if full else 3000,
+            with work_progress(f"Reading {target_url}"):
+                resp = client.post("/scrape", json={"url": target_url, "format": format})
+                data = resp.json()
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        console.print(error_panel(f"Search-and-read failed: {exc}", hint="Run `jiro doctor`."))
+        raise typer.Exit(EXIT_FAILURE)
+
+    if resp.status_code != 200:
+        console.print(error_panel(
+            str(data.get("error") or data.get("detail") or resp.text),
+            hint="The page may block scrapers. Try the URL directly.",
+        ))
+        raise typer.Exit(EXIT_FAILURE)
+
+    from jiro.cli_ui import scrape_result_card
+    card = scrape_result_card(
+        _safe_print(data.get("title", "")),
+        data.get("url", ""),
+        _safe_print(data.get("content", "")),
+        max_chars=999999 if full else 3000,
+    )
+    console.print()
+    console.print(card)
+    console.print()
+
+    final_url = data.get("url") or target_url
+    if copy:
+        console.print(
+            success("Copied the page URL")
+            if copy_to_clipboard(final_url)
+            else warning("Could not reach a clipboard on this system")
         )
-        console.print()
-        console.print(card)
-        console.print()
+    if open_result:
+        console.print(
+            success("Opened the page")
+            if open_url(final_url)
+            else warning("Could not open a browser")
+        )
 
 
 # --------------------------------------------------------------------------
