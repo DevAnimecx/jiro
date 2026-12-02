@@ -1,14 +1,20 @@
 # Jiro
 
-> Jiro is a self-hosted, MIT-licensed search API for AI agents. It searches 9 engines and 12 social platforms, reads pages, and returns structured results or cited evidence packets. There is no hosted endpoint, no credit system and no account.
+> Jiro is a self-hosted, MIT-licensed search and agent platform for AI agents. It searches 9 engines and 12 social platforms, reads pages, answers a question with a cited comparison table in one command (`jiro agent "..."`), remembers what it learned in a single SQLite file, watches pages for changes, repairs its own scrapers, and serves a stateless MCP 2026-07-28 server with 26 tools. There is no hosted endpoint, no credit system, no account and no cloud dependency.
 
 ## Canonical links
 
 - Repository: https://github.com/DevAnimecx/jiro
 - Documentation: https://github.com/DevAnimecx/jiro/blob/main/docs/README.md
+- Setup: https://github.com/DevAnimecx/jiro/blob/main/docs/setup.md
+- API reference: https://github.com/DevAnimecx/jiro/blob/main/docs/api.md
+- Agent: https://github.com/DevAnimecx/jiro/blob/main/docs/agent.md
 - MCP guide: https://github.com/DevAnimecx/jiro/blob/main/docs/mcp.md
+- Architecture: https://github.com/DevAnimecx/jiro/blob/main/docs/architecture.md
+- Benchmarks: https://github.com/DevAnimecx/jiro/blob/main/docs/benchmarks.md
 - AEO/GEO guide: https://github.com/DevAnimecx/jiro/blob/main/docs/answer-engine-visibility.md
 - Changelog: https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md
+- Release notes: https://github.com/DevAnimecx/jiro/blob/main/RELEASE_NOTES.md
 - PyPI: https://pypi.org/project/jirosearch/
 - Container: https://github.com/DevAnimecx/jiro/pkgs/container/jiro
 - Issues: https://github.com/DevAnimecx/jiro/issues
@@ -16,28 +22,37 @@
 
 ## What it does
 
-- Searches Google, Bing, Brave, DuckDuckGo, Yandex, Baidu, YouTube, Amazon and eBay.
+- Answers a question with a cited comparison table: `jiro agent "compare X, Y, Z: pricing, license, stars"`. Saves `jiro_research/<slug>.md` and `.json`, stores an episode, and returns the saved report on a repeat question in under a second.
+- Searches Google, Bing, Brave, DuckDuckGo, Yandex, Baidu, YouTube, Amazon and eBay, with fallback and honest substitution reporting.
 - Scrapes Reddit, X/Twitter, YouTube, LinkedIn, TikTok, Instagram, Facebook, Threads, Hacker News, Bluesky, Telegram and Pinterest.
-- Returns structured SERPs, markdown page text, budgeted cited context (`POST /context`) and query-graph evidence packets (`/v1/graph/*`).
-- Exposes 24 MCP tools and configures 16 MCP clients with `jiro connect`.
-- Runs as a Python package, Docker container or Helm chart.
+- Returns structured SERPs, markdown page text, budgeted cited context (`POST /context`), query-graph evidence packets (`/v1/graph/*`) and SQL-like web queries (`web_query`).
+- Remembers: episodes, semantic facts, URL snapshots, engine statistics and per-domain trust, all in one SQLite file.
+- Watches URLs, topics and social accounts, with text diffs and MCP events.
+- Repairs broken scraper selectors, validates the repair against sample pages, and rolls back on failure.
+- Serves 26 MCP tools over the stateless `2026-07-28` revision, plus six skills, tasks/events extensions and an MCP Apps dashboard.
+- Delegates tasks between Jiro instances by role, with provenance on every result.
+- Runs as a Python package, an Alpine Docker image under 500 MB, or a Helm chart.
 
 ## Install
 
 ```bash
 pip install jirosearch
-jiro serve
+jiro agent "compare sqlite and postgres for a small app"
 ```
 
 ## Facts
 
-- Version: 0.6.0
+- Version: 0.6.0 "The Agentic Era"
 - License: MIT
 - Python: 3.11+
-- Price: $0. No tiers, credits, accounts or hosted service.
+- Price: $0. No tiers, credits, accounts, license server or hosted service.
+- Storage: one SQLite file. No Redis, no Postgres, no external queue.
+- Models: none required. BYOK (OpenAI, Anthropic, Gemini, OpenRouter) or local Ollama; no hardcoded keys.
+- MCP: `2026-07-28` stateless. No handshake, no `Mcp-Session-Id`.
 - Default bind: 127.0.0.1 with auth off. Enable auth and set a 32+ byte JWT secret before exposing it.
-- Search API: `POST /search` (also `GET /search`), `POST /context`, `POST /scrape`, `/v1/graph/*`, `/tasks`, `/social/*`.
+- HTTP API: 115 paths, documented at `/docs` and `/openapi.json`.
 - SDKs: Python (`jiro-sdk`), JavaScript (`jiro-sdk`), Go.
+- Benchmark: `jiro bench`, 100 published queries, p50/p95/p99, cache-hit rate, average citations.
 
 ## Scope note
 

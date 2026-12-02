@@ -1,22 +1,25 @@
 # Jiro - full reference for language models
 
-Jiro is a self-hosted, MIT-licensed search API and scraping platform for AI
-agents. It aggregates search engines and social platforms behind one HTTP API,
-and adds a query graph that returns claims with resolvable source ids.
+Jiro is a self-hosted, MIT-licensed search and agent platform for AI agents. It
+aggregates 9 search engines and 12 social platforms behind one HTTP API, answers
+a question with a cited comparison table in one command, remembers what it
+learned in one SQLite file, watches pages, repairs its own scrapers, and serves
+a stateless MCP 2026-07-28 server with 26 tools.
 
 This file is a factual snapshot. The repository and its docs are canonical.
 
 ## Identity
 
 - Name: Jiro
+- Version: 0.6.0, codename "The Agentic Era"
 - Tagline: Agentic Search AI
 - Maintainer: Blackvault Technology
 - Repository: https://github.com/DevAnimecx/jiro
 - License: MIT
-- Version: 0.6.0
 - Python: 3.11+
 - Hosted service: none
 - Pricing: $0. No tiers, credits, accounts or license server.
+- Storage: one SQLite file (`db.path`). No Redis, no Postgres, no broker.
 
 ## Install and run
 
@@ -25,8 +28,13 @@ pip install jirosearch
 jiro serve
 ```
 
-The server binds to 127.0.0.1 by default. Authentication is off on loopback.
-To expose it on a network, set `JIRO_AUTH__ENABLED=true` and a >=32-byte
+```bash
+# the 30-second aha: one command, cited table, saved report
+jiro agent "compare the top 3 vector databases: license, language, GitHub stars"
+```
+
+The server binds to 127.0.0.1 by default. Authentication is off on loopback. To
+expose it on a network, set `JIRO_AUTH__ENABLED=true` and a >=32-byte
 `JIRO_AUTH__JWT_SECRET`. On a fresh database, set `JIRO_ADMIN_KEY` once to seed
 the first admin key:
 
@@ -38,30 +46,55 @@ jiro keys create --name ci
 ## Capabilities
 
 - 9 search engines: Google, Bing, Brave, DuckDuckGo, Yandex, Baidu, YouTube,
-  Amazon, eBay.
+  Amazon, eBay. Per-engine health, a demoting breaker and a scheduled canary.
 - 12 social platforms: Reddit, X/Twitter, YouTube, LinkedIn, TikTok, Instagram,
   Facebook, Threads, Hacker News, Bluesky, Telegram, Pinterest.
-- 24 MCP tools for Claude Desktop, Claude Code, Cursor, OpenCode, Codex, VS Code,
-  Zed, Cline and other MCP clients.
-- 16 MCP client configurations via `jiro connect`.
-- 81 HTTP routes.
+- `jiro agent`: recall -> discover -> plan -> parallel search -> fetch ->
+  deterministic extraction -> validate -> synthesise -> save -> remember ->
+  trust. Model optional; a model cell without a real source id is dropped.
+- Memory: episodic, semantic, temporal (URL snapshots and diffs), procedural
+  (engine statistics) and per-domain trust with a Beta posterior.
+- Research threads: durable, steerable, resumable, with a lease so two processes
+  cannot drive one thread.
+- Watches: URL, topic and social rules; text diffs; `mcp`, `log`, `none` and
+  webhook alerts.
+- Self-healing scrapers: detect, propose, validate against sample pages,
+  hot-patch or keep the previous schema and flag for review.
+- Web-as-database: `SELECT ... FROM web WHERE ... ORDER BY ... LIMIT ...` with
+  domain, freshness and trust filters; every fact keeps its URL.
+- Trust graph: domain nodes, corroboration and contradiction edges, four
+  signals, 95% intervals and manual overrides.
+- Code Mode: generated Python/JS stubs, a narrow JSON-RPC bridge, and a
+  language-level sandbox (no imports, no filesystem, no dunders, step/time
+  budgets). This is not kernel isolation.
+- Agent-to-agent: SQLite peer registry, optional mDNS, four role allowlists,
+  provenance on every result.
+- MCP Apps: a `dashboard` tool rendering engine health, threads, cache and trust
+  inside an MCP Apps host; every button is a `tools/call`.
+- 26 MCP tools, 6 MCP skills, tasks/events/skills/apps extensions.
+- 115 HTTP paths, documented at `/docs` and `/openapi.json`.
 - Python, JavaScript/TypeScript and Go SDKs.
-- Docker image at ghcr.io/devanimecx/jiro and a Helm chart in the repository.
+- Docker image at ghcr.io/devanimecx/jiro (Alpine, non-root, no browser,
+  gated under 500 MB) and a Helm chart in the repository.
 
 ## Primary endpoints
 
-- `GET /health` and `GET /health/engines`: liveness and per-engine health.
+- `GET /health`, `GET /health/engines`: liveness and per-engine health.
 - `GET /engines`: engine registry and breaker state.
-- `POST /search` and `GET /search`: structured search results.
+- `POST /search`, `GET /search`, `GET /search.json`: structured search results.
 - `POST /context`: search, optionally fetch pages, return a cited block that fits
   a token budget.
 - `POST /scrape`: fetch a URL as markdown, text, HTML or schema-guided JSON.
 - `POST /v1/graph/plan`: validate a query graph without network calls.
 - `POST /v1/graph/search`: execute a query graph and return an evidence packet.
-- `POST /tasks`: submit a durable background task.
-- `GET /tasks/{id}` and `POST /tasks/{id}/cancel`: inspect and cancel tasks.
+- `/memory/*`: episodes, facts, timeline, diff, trust, dream, forget.
+- `/threads/*`: create, status, result, steer, pause, resume, cancel.
+- `/trust/*`: graph, ranked report, overrides.
+- `/tasks/*`: durable task runtime.
+- `/mcp`: stateless MCP endpoint (2026-07-28); `/mcp/discover` and
+  `/mcp/skills`.
 - `/social/*`: search and scrape supported social platforms.
-- `/mcp`: MCP-compatible endpoint where enabled.
+- `/audit`, `/metrics`, `/usage`: audit chain, Prometheus, per-key counters.
 
 ## Search request
 
@@ -79,6 +112,10 @@ jiro keys create --name ci
 The response contains `search_metadata`, `search_information`, `organic_results`
 (with `title`, `link`, `snippet`, `date`, `source`), `related_questions`,
 `related_searches` and `pagination`.
+
+Read `search_metadata.engine_requested`, `engine_substituted` and
+`skipped_engines` before trusting `engine`. Jiro never silently presents a
+fallback as the requested engine.
 
 ## Shaped context
 
@@ -105,6 +142,19 @@ The response includes `packet.claims[]`, `packet.sources[]`,
 `packet.contradictions[]`, `budget`, `engine_attribution` and `gaps[]`. Every
 claim carries `source_ids` that resolve against `packet.sources[]`.
 
+## Agent
+
+```bash
+jiro agent "Research the top 5 competitors to JiroSearch. For each: pricing, features, GitHub stars. Cite all sources."
+jiro agent "..." --json          # machine-readable report
+jiro agent "..." --fresh         # ignore the memory cache
+jiro agent "..." --no-llm        # deterministic path, no model
+```
+
+Output: a comparison table, a prose answer, `jiro_research/<slug>.md` and
+`.json`, an episode id, and trust domains that moved. A repeat question returns
+the saved artifact in under a second.
+
 ## MCP
 
 ```bash
@@ -123,11 +173,31 @@ Manual configuration:
 }
 ```
 
-The 24 tools are: search, get_context, scrape, smart_classify, compare_engines,
+Default protocol is `2026-07-28`: stateless, no `initialize`, no
+`Mcp-Session-Id`, per-request `_meta`, `MCP-Protocol-Version`/`Mcp-Method`/
+`Mcp-Name` validation, `server/discover`, `resultType`, cacheable list results.
+Legacy `2025-11-25`, `2025-03-26` and `2024-11-05` clients negotiate a session.
+
+The 26 tools are: search, get_context, scrape, smart_classify, compare_engines,
 list_engines, list_social_platforms, monitor_status, health_check, cache_stats,
 task_submit, task_status, task_cancel, plan_search, ai_search, search_hybrid,
 search_structured, social_scrape, social_search, social_batch, smart_search,
-search_graph, session_handoff, research_thread.
+search_graph, web_query, research_thread, dashboard, session_handoff.
+
+Six skills are served over `skill://jiro/<name>`: research, social, stealth,
+freshness, citation, memory.
+
+## Benchmark
+
+```bash
+jiro bench                       # 100 published queries, 2 passes
+jiro bench --json --out report.json
+jiro bench --offline             # harness only, labelled synthetic
+```
+
+Reports p50/p95/p99, cache-hit rate, average citations, a domain-match accuracy
+signal, errors and cost ($0.00). Pass 1 is forced fresh; pass 2 measures the
+SQLite cache. The query set is `benchmarks/standard/queries.json`.
 
 ## AEO, GEO and AIO
 
@@ -142,21 +212,29 @@ not access private ChatGPT, Perplexity or Google AI Overviews answers.
 ## Architecture
 
 - `jiro/server/`: FastAPI application, routers, middleware.
+- `jiro/agent/`: one-command research pipeline.
 - `jiro/graph/`: query planner, DAG executor, operators, evidence packets.
 - `jiro/search/`: hybrid ranking, query expansion, reranking.
-- `jiro/scraping/`: engines, stealth HTTP client, social scrapers.
+- `jiro/scraping/`: engines, stealth HTTP client, social scrapers, health.
+- `jiro/memory/`: episodic, semantic, temporal, procedural, trust.
+- `jiro/threads/`, `jiro/watch/`, `jiro/heal/`, `jiro/trust/`, `jiro/query/`.
+- `jiro/mcp/`: stateless server, discover, extensions, skills, apps, OAuth.
+- `jiro/codemode/`, `jiro/a2a/`, `jiro/bench/`.
 - `jiro/runtime/`: durable task execution, leases, recovery.
 - `jiro/context.py`: budgeted context assembly.
-- `jiro/mcp.py`: MCP server and tool schemas.
+- `jiro/db.py`: 44 tables, additive migrations, WAL.
 
 ## Comparisons
 
 - SerpAPI: hosted, proprietary, Google-centric. Jiro is self-hosted, MIT, and
   searches 9 engines plus 12 social platforms.
 - Tavily: hosted search for AI, proprietary. Jiro is self-hosted and returns
-  claim-level evidence plus social data.
+  claim-level evidence, memory and social data.
 - ScraperAPI: hosted proxy/scraping. Jiro includes search plus scraping and runs
   on your infrastructure.
+- Firecrawl: hosted scraping and crawling. Jiro is self-hosted, adds search,
+  memory, watches and MCP.
+- Crawl4AI: self-hosted crawler, no search. Jiro searches, fetches and answers.
 
 ## FAQ
 
@@ -164,8 +242,11 @@ not access private ChatGPT, Perplexity or Google AI Overviews answers.
 
 **Do I need search engine API keys?** No. Jiro scrapes the engines directly.
 
-**Does it work offline?** The server runs locally, but queries still reach the
-engines you select. Internal mirrors can be configured as engines.
+**Do I need an LLM key?** No. Every feature has a deterministic offline path.
+A BYOK key or local Ollama improves entity choice and prose.
+
+**Does it work offline?** The server and the benchmark harness do. Queries still
+reach the engines you select.
 
 **Does it bypass CAPTCHAs?** It uses browser-like TLS and headers to reduce
 friction, but it does not solve JavaScript challenges. Google may challenge
@@ -177,7 +258,12 @@ datacenter IPs; add a residential proxy for reliability.
 
 - Repository: https://github.com/DevAnimecx/jiro
 - Docs: https://github.com/DevAnimecx/jiro/blob/main/docs/README.md
+- Setup: https://github.com/DevAnimecx/jiro/blob/main/docs/setup.md
+- API: https://github.com/DevAnimecx/jiro/blob/main/docs/api.md
+- Agent: https://github.com/DevAnimecx/jiro/blob/main/docs/agent.md
 - MCP: https://github.com/DevAnimecx/jiro/blob/main/docs/mcp.md
+- Architecture: https://github.com/DevAnimecx/jiro/blob/main/docs/architecture.md
+- Benchmarks: https://github.com/DevAnimecx/jiro/blob/main/docs/benchmarks.md
 - AEO/GEO: https://github.com/DevAnimecx/jiro/blob/main/docs/answer-engine-visibility.md
 - Changelog: https://github.com/DevAnimecx/jiro/blob/main/CHANGELOG.md
 - PyPI: https://pypi.org/project/jirosearch/
