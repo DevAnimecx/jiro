@@ -1,7 +1,6 @@
 """Tests for the orchestration agent contract and registry."""
 
 import pytest
-import pytest_asyncio
 
 from jiro.orchestration.agents import (
     AgentBudget,

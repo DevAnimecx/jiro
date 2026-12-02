@@ -4,14 +4,11 @@ import pytest
 from dataclasses import replace
 
 from jiro.verification.claims import (
-    Assumption,
     Claim,
     ClaimType,
     EvidenceRef,
-    Limitation,
     SupportLevel,
     TemporalScope,
-    VerificationDecision,
     VerificationStatus,
 )
 from jiro.verification.validators import (

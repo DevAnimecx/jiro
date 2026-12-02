@@ -5,9 +5,9 @@ import pytest
 
 httpx = pytest.importorskip("httpx")
 
-from jiro.scraping.client import _CurlResponseAdapter
-from jiro.scraping.social.base import SocialPost, SocialProfile
-from jiro.server.routers.social import normalize_post, normalize_profile
+from jiro.scraping.client import _CurlResponseAdapter  # noqa: E402
+from jiro.scraping.social.base import SocialPost, SocialProfile  # noqa: E402
+from jiro.server.routers.social import normalize_post, normalize_profile  # noqa: E402
 
 
 # ---------------------------------------------------------------------------

@@ -2,15 +2,12 @@
 
 import pytest
 import pytest_asyncio
-import time
 
 from jiro.db import Database
 from jiro.research.models import (
     ResearchBudget,
     ResearchPlan,
     ResearchRequest,
-    SubQuestion,
-    PlannedQuery,
 )
 from jiro.research.repository import ResearchRepository
 
@@ -55,7 +52,7 @@ class TestResearchRepository:
             owner_key_id="owner1",
             idempotency_key="idem1",
         )
-        rec1 = await repo.create("res1", request, owner_key_id="owner1")
+        await repo.create("res1", request, owner_key_id="owner1")
         rec2 = await repo.create("res2", request, owner_key_id="owner1")
         assert rec2.id == "res1"  # Returns existing
 
@@ -73,7 +70,7 @@ class TestResearchRepository:
             owner_key_id="owner2",
             idempotency_key="idem1",
         )
-        rec1 = await repo.create("res1", request1, owner_key_id="owner1")
+        await repo.create("res1", request1, owner_key_id="owner1")
         rec2 = await repo.create("res2", request2, owner_key_id="owner2")
         # Different owner with same idempotency_key gets a different row
         assert rec2.id == "res2"

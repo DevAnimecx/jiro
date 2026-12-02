@@ -190,8 +190,6 @@ def test_is_winerror_32():
 
 @pytest.mark.asyncio
 async def test_heal_pip_install_success(monkeypatch):
-    import subprocess
-    from jiro.scraping.social.self_healing import heal_pip_install
 
     def mock_run(*args, **kwargs):
         class Result:
@@ -207,9 +205,7 @@ async def test_heal_pip_install_success(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_heal_pip_install_retry_on_lock(monkeypatch):
-    import subprocess
     from unittest.mock import MagicMock
-    from jiro.scraping.social.self_healing import heal_pip_install
 
     call_count = [0]
 
@@ -225,7 +221,7 @@ async def test_heal_pip_install_retry_on_lock(monkeypatch):
     monkeypatch.setattr("jiro.scraping.social.self_healing._kill_jiro_exe", MagicMock(return_value=True))
     monkeypatch.setattr("time.sleep", lambda x: None)
 
-    result = heal_pip_install([sys.executable, "-m", "pip", "install", "--upgrade", "jirosearch"], max_retries=3)
+    heal_pip_install([sys.executable, "-m", "pip", "install", "--upgrade", "jirosearch"], max_retries=3)
     assert call_count[0] == 3
 
 
