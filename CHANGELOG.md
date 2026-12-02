@@ -5,9 +5,56 @@ All notable changes to Jiro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.6.0] - 2026-11-30
+## [0.6.0] - 2026-12-02
+
+**"The Agentic Era."** Fifteen changes that turn a search API into an agent
+surface: one command research, durable memory, threads, watches, self-healing
+scrapers, a trust graph, a stateless MCP server with skills and apps, agent
+delegation, and a smaller container to run it all in.
+
+| # | Change | Where |
+|---|--------|-------|
+| T1 | Cloud removed, version bumped, repo cleaned | `jiro/`, `pyproject.toml` |
+| T2 | MCP 2026-07-28: stateless, no handshake, no session id | `jiro/mcp/` |
+| T3 | MCP skills: the server teaches the agent | `jiro/mcp/skills/` |
+| T4 | Memory layer: episodic, semantic, temporal, procedural, trust | `jiro/memory/` |
+| T5 | Persistent research threads with steering and resume | `jiro/threads/` |
+| T6 | Live watches with diffs and MCP events | `jiro/watch/` |
+| T7 | Self-healing scrapers with validation and rollback | `jiro/heal/` |
+| T8 | Web-as-database SQL-like queries | `jiro/query/` |
+| T9 | Trust graph and source reputation | `jiro/trust/` |
+| T10 | Code Mode: Python/JS stubs and a language-level sandbox | `jiro/codemode/` |
+| T11 | Agent-to-agent delegation with role allowlists | `jiro/a2a/` |
+| T12 | MCP Apps dashboard | `jiro/dashboard.py`, `jiro/mcp/apps/` |
+| T13 | `jiro agent`: one-command cited research | `jiro/agent/` |
+| T14 | Performance budgets and a sub-500 MB Alpine image | `Dockerfile`, `tests/test_performance.py` |
+| T15 | `jiro bench`, CI image gate, public benchmark data | `jiro/bench/`, `.github/workflows/ci.yml` |
 
 ### Added
+- **`jiro bench` - the benchmark ships with the product.** 100 published
+  queries, two passes, honest percentiles.
+  - `jiro/bench/queries.py`: the standard 100-query set, also published as
+    `benchmarks/standard/queries.json`.
+  - `jiro/bench/runner.py`: pass 1 forces `fresh=true`, pass 2 measures the
+    cache; nearest-rank p50/p95/p99, cache-hit rate, average citations and a
+    domain-match accuracy signal.
+  - `jiro bench` CLI: `--base-url`, `--limit`, `--concurrency`, `--passes`,
+    `--json`, `--out`, `--allow-errors`, and `--offline` for a harness-only run
+    that is labelled `synthetic` in every report.
+  - `benchmarks/standard/README.md`: the protocol and its limits;
+    `benchmarks/standard/comparison.md`: how to run Crawl4AI and Firecrawl on
+    the same set, and why this repository publishes no fabricated row for them.
+  - `docs/benchmarks.md`, `tests/test_bench.py` (19 tests).
+- **CI now builds and gates the image.** `.github/workflows/ci.yml` adds a
+  Docker job that builds the Alpine image, runs
+  `scripts/check_image_size.py --limit-mb 500`, boots the container and waits
+  for `/health`. Live engine tests (Google, DuckDuckGo, Brave) run on `main` and
+  on demand. `release.yml` installs the built wheel in a clean venv on Linux,
+  macOS and Windows, then runs `--version` and `jiro bench --offline`.
+- **Bing parser recovers a missing link.** Bing sometimes serves the title
+  anchor without an `href` and puts the destination in the visible `<cite>`.
+  Those results used to have an empty `link`, which made every downstream
+  citation useless; the parser now reconstructs the URL from the cite label.
 - **Performance budgets and a smaller container.** The default deployment is
   one process, one SQLite file and one Alpine image.
   - `tests/test_performance.py`: cache hits p95 < 50 ms, 100 concurrent searches
@@ -56,7 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `jiro/a2a/`: agent card, role -> tool allowlists, SQLite peer registry,
     optional mDNS discovery, outbound client and local execution.
   - Roles are a security boundary: `researcher`, `social`, `compliance` and
-    `monitoring` each expose a fixed subset of the 25 MCP tools, enforced by the
+    `monitoring` each expose a fixed subset of the 26 MCP tools, enforced by the
     receiving instance.
   - Every result carries the instance, role, tools, engines, sources, trust
     scores and latency. A client rejects a result whose provenance does not
@@ -66,9 +113,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - CLI: `jiro network add|list|remove|discover|card|delegate`.
   - `tests/test_a2a.py`: 42 tests, including two ASGI instances discovering and
     delegating to each other.
-- **Code Mode compatibility ("write code, not tool calls").** Jiro's 25 MCP
+- **Code Mode compatibility ("write code, not tool calls").** Jiro's 26 MCP
   tools become Python and JavaScript function stubs, so a Code Mode client loads
-  them on demand instead of carrying 25 schemas in the prompt.
+  them on demand instead of carrying 26 schemas in the prompt.
   - `jiro/codemode/manifest.py`: generates stubs, input schemas and output types
     from the published MCP schemas, so signatures cannot drift from the tools.
   - `jiro/codemode/bridge.py`: a narrow JSON-RPC bridge to `/mcp` with a tool
@@ -233,7 +280,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   consolidation, engine evidence, vectors, extraction, hooks and the REST API.
 
 ### Changed
-- Version 0.6.0, codename "Nexus".
+- Version 0.6.0, codename "The Agentic Era".
 - Removed the last commercial-tier code: the `jiro_premium` package,
   the legacy `~/.jiro/cloud.json` credential migration, and the "Pro
   subscription" copy in the smart router.

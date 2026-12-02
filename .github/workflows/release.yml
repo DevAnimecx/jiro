@@ -60,3 +60,36 @@ jobs:
         with:
           name: distributions
           path: dist/
+
+  verify-install:
+    name: Install the wheel in a clean venv
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install and smoke test
+        shell: bash
+        run: |
+          python -m venv /tmp/jiro-verify
+          if [ -f /tmp/jiro-verify/Scripts/python.exe ]; then
+            PY=/tmp/jiro-verify/Scripts/python.exe
+          else
+            PY=/tmp/jiro-verify/bin/python
+          fi
+          "$PY" -m pip install --upgrade pip
+          "$PY" -m pip install dist/*.whl
+          "$PY" -m jiro.cli --version
+          "$PY" -m jiro.cli bench --offline --limit 3 --passes 1 --json > /dev/null
+

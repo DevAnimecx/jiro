@@ -39,6 +39,31 @@ async def test_bing_parser_real_fixture(settings, bing_html):
 
 
 @pytest.mark.asyncio
+async def test_bing_parser_recovers_link_from_cite(settings):
+    """Bing sometimes serves the title anchor with no href."""
+    html = """<!DOCTYPE html><html><body>
+    <ol id="b_results">
+      <li class="b_algo">
+        <h2><a>Welcome to Python</a></h2>
+        <div class="b_caption"><cite>www.python.org</cite>
+          <p>The official home of the Python language.</p></div>
+      </li>
+      <li class="b_algo">
+        <h2><a>Docs</a></h2>
+        <div class="b_caption"><cite>https://docs.python.org &#8250; library</cite>
+          <p>Library reference.</p></div>
+      </li>
+    </ol>
+    </body></html>"""
+    client = FakeClient({"bing.com/search": html})
+    engine = BingEngine(client, settings)
+    result = await engine.search(_request(num=5))
+    links = [item.link for item in result.organic_results]
+    assert links[0] == "https://www.python.org"
+    assert links[1] == "https://docs.python.org"
+
+
+@pytest.mark.asyncio
 async def test_google_parser_fixture(settings, google_html):
     client = FakeClient({"google.com/search": google_html})
     engine = GoogleEngine(client, settings)

@@ -1,0 +1,502 @@
+[
+  {
+    "id": "1",
+    "q": "what is the capital of Australia",
+    "expect": "britannica.com"
+  },
+  {
+    "id": "2",
+    "q": "python asyncio gather vs wait",
+    "expect": "docs.python.org"
+  },
+  {
+    "id": "3",
+    "q": "fastapi background tasks documentation",
+    "expect": "fastapi.tiangolo.com"
+  },
+  {
+    "id": "4",
+    "q": "sqlite WAL mode concurrency",
+    "expect": "sqlite.org"
+  },
+  {
+    "id": "5",
+    "q": "postgresql vs sqlite for small applications",
+    "expect": "postgresql.org"
+  },
+  {
+    "id": "6",
+    "q": "how does a vector database work",
+    "expect": "pinecone.io"
+  },
+  {
+    "id": "7",
+    "q": "BM25 ranking algorithm explained",
+    "expect": "wikipedia.org"
+  },
+  {
+    "id": "8",
+    "q": "reciprocal rank fusion formula",
+    "expect": "acm.org"
+  },
+  {
+    "id": "9",
+    "q": "what is retrieval augmented generation",
+    "expect": "arxiv.org"
+  },
+  {
+    "id": "10",
+    "q": "how to evaluate a RAG pipeline",
+    "expect": "arxiv.org"
+  },
+  {
+    "id": "11",
+    "q": "OpenAI API pricing",
+    "expect": "openai.com"
+  },
+  {
+    "id": "12",
+    "q": "Anthropic Claude model comparison",
+    "expect": "anthropic.com"
+  },
+  {
+    "id": "13",
+    "q": "Ollama run models locally",
+    "expect": "ollama.com"
+  },
+  {
+    "id": "14",
+    "q": "MCP specification 2026",
+    "expect": "modelcontextprotocol.io"
+  },
+  {
+    "id": "15",
+    "q": "Claude Code MCP server setup",
+    "expect": "docs.anthropic.com"
+  },
+  {
+    "id": "16",
+    "q": "OpenCode documentation",
+    "expect": "opencode.ai"
+  },
+  {
+    "id": "17",
+    "q": "Cursor rules for Python projects",
+    "expect": "cursor.com"
+  },
+  {
+    "id": "18",
+    "q": "GitHub Actions matrix build",
+    "expect": "docs.github.com"
+  },
+  {
+    "id": "19",
+    "q": "Docker multi-stage build Python",
+    "expect": "docs.docker.com"
+  },
+  {
+    "id": "20",
+    "q": "Alpine Linux musl vs glibc",
+    "expect": "alpinelinux.org"
+  },
+  {
+    "id": "21",
+    "q": "Kubernetes readiness probe vs liveness probe",
+    "expect": "kubernetes.io"
+  },
+  {
+    "id": "22",
+    "q": "Helm chart values override",
+    "expect": "helm.sh"
+  },
+  {
+    "id": "23",
+    "q": "nginx reverse proxy websocket",
+    "expect": "nginx.org"
+  },
+  {
+    "id": "24",
+    "q": "Caddy automatic HTTPS",
+    "expect": "caddyserver.com"
+  },
+  {
+    "id": "25",
+    "q": "Cloudflare tunnel self hosted",
+    "expect": "developers.cloudflare.com"
+  },
+  {
+    "id": "26",
+    "q": "Let's Encrypt rate limits",
+    "expect": "letsencrypt.org"
+  },
+  {
+    "id": "27",
+    "q": "OAuth 2.1 authorization code PKCE",
+    "expect": "oauth.net"
+  },
+  {
+    "id": "28",
+    "q": "JWT best practices 2026",
+    "expect": "datatracker.ietf.org"
+  },
+  {
+    "id": "29",
+    "q": "OWASP API security top 10",
+    "expect": "owasp.org"
+  },
+  {
+    "id": "30",
+    "q": "GDPR data minimisation principle",
+    "expect": "gdpr.eu"
+  },
+  {
+    "id": "31",
+    "q": "robots.txt crawl delay",
+    "expect": "developers.google.com"
+  },
+  {
+    "id": "32",
+    "q": "web scraping legal precedent",
+    "expect": "eff.org"
+  },
+  {
+    "id": "33",
+    "q": "HTTP 429 retry after header",
+    "expect": "developer.mozilla.org"
+  },
+  {
+    "id": "34",
+    "q": "curl impersonate TLS fingerprint",
+    "expect": "github.com"
+  },
+  {
+    "id": "35",
+    "q": "Playwright headless detection",
+    "expect": "playwright.dev"
+  },
+  {
+    "id": "36",
+    "q": "Camoufox browser automation",
+    "expect": "camoufox.com"
+  },
+  {
+    "id": "37",
+    "q": "Selenium vs Playwright performance",
+    "expect": "playwright.dev"
+  },
+  {
+    "id": "38",
+    "q": "CSS selector nth child",
+    "expect": "developer.mozilla.org"
+  },
+  {
+    "id": "39",
+    "q": "XPath contains text",
+    "expect": "w3schools.com"
+  },
+  {
+    "id": "40",
+    "q": "HTML parsing selectolax",
+    "expect": "github.com"
+  },
+  {
+    "id": "41",
+    "q": "BeautifulSoup vs lxml speed",
+    "expect": "crummy.com"
+  },
+  {
+    "id": "42",
+    "q": "Python httpx async client timeout",
+    "expect": "www.python-httpx.org"
+  },
+  {
+    "id": "43",
+    "q": "aiohttp connection pool limit",
+    "expect": "docs.aiohttp.org"
+  },
+  {
+    "id": "44",
+    "q": "asyncio semaphore pattern",
+    "expect": "docs.python.org"
+  },
+  {
+    "id": "45",
+    "q": "Python 3.13 free threading",
+    "expect": "docs.python.org"
+  },
+  {
+    "id": "46",
+    "q": "Python 3.12 performance changes",
+    "expect": "docs.python.org"
+  },
+  {
+    "id": "47",
+    "q": "ruff linter rules",
+    "expect": "docs.astral.sh"
+  },
+  {
+    "id": "48",
+    "q": "mypy strict mode",
+    "expect": "mypy.readthedocs.io"
+  },
+  {
+    "id": "49",
+    "q": "pytest asyncio mode auto",
+    "expect": "pytest-asyncio.readthedocs.io"
+  },
+  {
+    "id": "50",
+    "q": "hypothesis property based testing",
+    "expect": "hypothesis.readthedocs.io"
+  },
+  {
+    "id": "51",
+    "q": "SQLite FTS5 ranking",
+    "expect": "sqlite.org"
+  },
+  {
+    "id": "52",
+    "q": "SQLite vector extension",
+    "expect": "github.com"
+  },
+  {
+    "id": "53",
+    "q": "ONNX runtime Python inference",
+    "expect": "onnxruntime.ai"
+  },
+  {
+    "id": "54",
+    "q": "sentence transformers all-MiniLM-L6-v2",
+    "expect": "huggingface.co"
+  },
+  {
+    "id": "55",
+    "q": "cosine similarity vs dot product",
+    "expect": "pytorch.org"
+  },
+  {
+    "id": "56",
+    "q": "Bayesian updating explained",
+    "expect": "wikipedia.org"
+  },
+  {
+    "id": "57",
+    "q": "beta distribution confidence interval",
+    "expect": "wikipedia.org"
+  },
+  {
+    "id": "58",
+    "q": "Wilson score interval",
+    "expect": "wikipedia.org"
+  },
+  {
+    "id": "59",
+    "q": "statistical significance p-value",
+    "expect": "nature.com"
+  },
+  {
+    "id": "60",
+    "q": "A/B test sample size calculator",
+    "expect": "evanmiller.org"
+  },
+  {
+    "id": "61",
+    "q": "best programming language 2026",
+    "expect": "stackoverflow.com"
+  },
+  {
+    "id": "62",
+    "q": "Rust vs Go for web services",
+    "expect": "rust-lang.org"
+  },
+  {
+    "id": "63",
+    "q": "WebAssembly server side",
+    "expect": "webassembly.org"
+  },
+  {
+    "id": "64",
+    "q": "gRPC vs REST performance",
+    "expect": "grpc.io"
+  },
+  {
+    "id": "65",
+    "q": "GraphQL federation",
+    "expect": "apollographql.com"
+  },
+  {
+    "id": "66",
+    "q": "OpenAPI 3.1 schema",
+    "expect": "spec.openapis.org"
+  },
+  {
+    "id": "67",
+    "q": "JSON Schema validation",
+    "expect": "json-schema.org"
+  },
+  {
+    "id": "68",
+    "q": "HTTP/3 QUIC explained",
+    "expect": "cloudflare.com"
+  },
+  {
+    "id": "69",
+    "q": "TLS 1.3 handshake",
+    "expect": "cloudflare.com"
+  },
+  {
+    "id": "70",
+    "q": "DNS over HTTPS",
+    "expect": "developers.cloudflare.com"
+  },
+  {
+    "id": "71",
+    "q": "BGP hijacking incident",
+    "expect": "bgpmon.net"
+  },
+  {
+    "id": "72",
+    "q": "Linux OOM killer",
+    "expect": "kernel.org"
+  },
+  {
+    "id": "73",
+    "q": "systemd service restart policy",
+    "expect": "freedesktop.org"
+  },
+  {
+    "id": "74",
+    "q": "Windows Subsystem for Linux",
+    "expect": "learn.microsoft.com"
+  },
+  {
+    "id": "75",
+    "q": "macOS Homebrew services",
+    "expect": "brew.sh"
+  },
+  {
+    "id": "76",
+    "q": "Git rebase vs merge",
+    "expect": "git-scm.com"
+  },
+  {
+    "id": "77",
+    "q": "Git worktree workflow",
+    "expect": "git-scm.com"
+  },
+  {
+    "id": "78",
+    "q": "semantic versioning rules",
+    "expect": "semver.org"
+  },
+  {
+    "id": "79",
+    "q": "keep a changelog format",
+    "expect": "keepachangelog.com"
+  },
+  {
+    "id": "80",
+    "q": "conventional commits",
+    "expect": "conventionalcommits.org"
+  },
+  {
+    "id": "81",
+    "q": "MIT license text",
+    "expect": "opensource.org"
+  },
+  {
+    "id": "82",
+    "q": "Apache 2.0 patent grant",
+    "expect": "apache.org"
+  },
+  {
+    "id": "83",
+    "q": "open source business model",
+    "expect": "opensource.com"
+  },
+  {
+    "id": "84",
+    "q": "self-hosted search engine comparison",
+    "expect": "github.com"
+  },
+  {
+    "id": "85",
+    "q": "SerpAPI alternatives",
+    "expect": "serpapi.com"
+  },
+  {
+    "id": "86",
+    "q": "Firecrawl pricing",
+    "expect": "firecrawl.dev"
+  },
+  {
+    "id": "87",
+    "q": "Crawl4AI documentation",
+    "expect": "crawl4ai.com"
+  },
+  {
+    "id": "88",
+    "q": "Tavily search API",
+    "expect": "tavily.com"
+  },
+  {
+    "id": "89",
+    "q": "Brave Search API",
+    "expect": "brave.com"
+  },
+  {
+    "id": "90",
+    "q": "DuckDuckGo HTML endpoint",
+    "expect": "duckduckgo.com"
+  },
+  {
+    "id": "91",
+    "q": "Bing search API retirement",
+    "expect": "microsoft.com"
+  },
+  {
+    "id": "92",
+    "q": "Google Programmable Search JSON API",
+    "expect": "developers.google.com"
+  },
+  {
+    "id": "93",
+    "q": "Yandex search API",
+    "expect": "yandex.com"
+  },
+  {
+    "id": "94",
+    "q": "Baidu search API",
+    "expect": "baidu.com"
+  },
+  {
+    "id": "95",
+    "q": "Reddit API terms",
+    "expect": "reddit.com"
+  },
+  {
+    "id": "96",
+    "q": "X API pricing",
+    "expect": "x.com"
+  },
+  {
+    "id": "97",
+    "q": "LinkedIn scraping policy",
+    "expect": "linkedin.com"
+  },
+  {
+    "id": "98",
+    "q": "YouTube Data API quota",
+    "expect": "developers.google.com"
+  },
+  {
+    "id": "99",
+    "q": "Hacker News Algolia API",
+    "expect": "hn.algolia.com"
+  },
+  {
+    "id": "100",
+    "q": "Wikipedia REST API",
+    "expect": "wikipedia.org"
+  }
+]

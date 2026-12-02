@@ -21,6 +21,7 @@ from rich.table import Table
 
 from jiro import __version__
 from jiro.agent.cli import agent_app
+from jiro.bench.cli import bench_app
 from jiro.cli_memory import memory_app
 from jiro.cli_plugins import plugin_app
 from jiro.cli_thread import thread_app
@@ -188,6 +189,7 @@ app.add_typer(query_app, name="query")
 app.add_typer(trust_app, name="trust")
 app.add_typer(network_app, name="network")
 app.add_typer(agent_app, name="agent")
+app.add_typer(bench_app, name="bench")
 
 
 @app.callback(invoke_without_command=True)

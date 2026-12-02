@@ -13,6 +13,8 @@ your machine or your server.
 | Guide | What it covers |
 |-------|----------------|
 | [Install and quick start](../README.md#quick-start) | `pip install jirosearch`, `jiro serve`, first request |
+| [Setup](setup.md) | Config, environment overrides, auth, Docker, Helm, upgrade, troubleshooting |
+| [API reference](api.md) | Route map, search/scrape/context/graph/memory/threads, errors |
 | [One-command research](agent.md) | `jiro agent "..."`: table, citations, saved report, memory cache |
 | [MCP Integration](mcp.md) | Connect Claude Desktop, Claude Code, Cursor, OpenCode, Codex, Zed, Cline and more |
 | [Code Mode](codemode.md) | Generate Python/JS stubs and run agent code in the sandbox |
@@ -27,6 +29,7 @@ your machine or your server.
 | [Answer Engine Visibility](answer-engine-visibility.md) | AEO, GEO and AIO: measure brand mentions and citations across engines |
 | [Engine Health](engine-health.md) | Per-engine success rates, the fallback breaker and the canary |
 | [Performance and container](performance.md) | Latency budgets, SQLite cache, proxy circuit breaker, < 500 MB image gate |
+| [Benchmarks](benchmarks.md) | `jiro bench`: 100 published queries, percentiles, cache hits, citations |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |
 | [Roadmap](ROADMAP.md) | What ships next, and what is deliberately not planned |
 | [vs SerpAPI](comparisons/serpapi.md) | Feature and pricing comparison |

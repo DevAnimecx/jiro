@@ -8,6 +8,8 @@
 
 **9 search engines · 12 social platforms · 26 MCP tools · one MIT-licensed API**
 
+**v0.6 "The Agentic Era"** - one command, a cited answer, memory that keeps it.
+
 [![CI](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml)
 [![PyPI](https://img.shields.io/pypi/v/jirosearch.svg)](https://pypi.org/project/jirosearch/)
@@ -16,9 +18,45 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
 [![Container](https://img.shields.io/badge/ghcr.io-jiro-2496ed)](https://github.com/DevAnimecx/jiro/pkgs/container/jiro)
 
-[Quick start](#quick-start) · [Docs](docs/README.md) · [Agent](docs/agent.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [MCP Apps](docs/mcp-apps.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
+[Quick start](#30-seconds) · [Docs](docs/README.md) · [Agent](docs/agent.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [MCP Apps](docs/mcp-apps.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [Benchmarks](docs/benchmarks.md) · [Performance](docs/performance.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
 
 </div>
+
+---
+
+## 30 seconds
+
+```bash
+pip install jirosearch && jiro agent "compare the top 3 vector databases: license, language, GitHub stars"
+```
+
+```text
+Jiro agent
+────────────────────────────────────────────────────────────
+Across 8 cited sources, 3 entities were compared:
+
+ Entity   license    language   GitHub stars
+ Qdrant   Apache-2.0 Rust       24k [1][2]
+ Milvus   Apache-2.0 Go         31k [3][4]
+ Weaviate BSD-3      Go         13k [5][6]
+
+Sources
+  [1] Qdrant - GitHub  https://github.com/qdrant/qdrant
+  [2] Qdrant docs     https://qdrant.tech/documentation/
+  ...
+
+3 entities · 8 cited sources · 3.41s
+Saved markdown: jiro_research/compare-the-top-3-vector-...md
+Memory episode: mem_...
+```
+
+No account, no API key, no cloud. Jiro searched, read the pages, quoted a value
+per cell, cited every source it actually fetched, and saved the report. Ask the
+same question again and it returns from memory in under a second.
+
+What just happened: `agent` → discover → plan → parallel search → fetch →
+deterministic extraction → optional BYOK/Ollama synthesis → episodic + semantic
+memory → trust evidence. See [docs/agent.md](docs/agent.md).
 
 ---
 
@@ -72,22 +110,6 @@ jiro connect            # detect every installed MCP client
 jiro connect cursor     # or name one of 16 clients
 jiro connect --list
 ```
-
-## One command research
-
-The shortest path from a question to a cited comparison table:
-
-```bash
-jiro agent "Research the top 5 competitors to JiroSearch. For each: pricing, features, GitHub stars, last update. Cite all sources."
-```
-
-It discovers the entities, searches and reads the sources, quotes a value for
-each cell, flags disagreements, writes `jiro_research/<slug>.md` and `.json`,
-stores an episode, and records trust evidence. The same question on the next run
-returns the saved report in under a second. No model is required; `--json` gives
-the machine-readable report, `--no-llm` proves the offline path.
-
-See [docs/agent.md](docs/agent.md) for the pipeline, flags and limits.
 
 Jiro binds to `127.0.0.1` with auth off by default. Before exposing it to a network, set
 `JIRO_AUTH__ENABLED=true` and a >=32-byte `JIRO_AUTH__JWT_SECRET`. On a fresh database, set
@@ -273,6 +295,37 @@ client := jiro.NewClient(jiro.WithBaseURL("http://localhost:8000"))
 run, _ := client.GraphSearch("compare vector databases", &jiro.GraphOptions{FetchTop: 3}, false)
 ```
 
+## Benchmarks
+
+The benchmark ships with the product, so you can check the claims instead of
+trusting them.
+
+```bash
+jiro serve &
+jiro bench                       # 100 standard queries, 2 passes
+jiro bench --json --out bench.json
+```
+
+```text
+        Jiro benchmark
+┌────────────────┬───────────┐
+│ Queries        │       100 │
+│ p50            │    412 ms │
+│ p95            │   1180 ms │
+│ p99            │   2410 ms │
+│ Cache hit rate │     98.0% │
+│ Avg citations  │       5.0 │
+│ Accuracy       │     74.0% │
+│ Cost           │     $0.00 │
+└────────────────┴───────────┘
+```
+
+Pass 1 forces a fresh search; pass 2 measures the SQLite cache. The query set is
+published at `benchmarks/standard/queries.json`. There is no invented
+Crawl4AI/Firecrawl row: `benchmarks/standard/comparison.md` explains why and how
+to run them yourself. See [docs/benchmarks.md](docs/benchmarks.md) and
+[docs/performance.md](docs/performance.md).
+
 ## Deploy
 
 ```bash
@@ -293,7 +346,9 @@ watches all live in one SQLite file: no Redis, no Postgres, no sidecar.
 
 ```text
 jiro/
-  server/routers/    FastAPI endpoints (81 routes)
+  agent/             One-command research: plan, extract, render, remember
+  bench/             100-query benchmark harness (jiro bench)
+  server/routers/    FastAPI endpoints (115 routes)
   graph/             Query graph: planner, executor, operators, evidence packets
   search/            Hybrid ranking, query expansion, reranking
   scraping/          9 engines, stealth client, 12 social platforms
@@ -343,7 +398,7 @@ to other engines. Add a residential proxy if Google reliability matters to you.
 
 **How is this different from SerpAPI?**
 SerpAPI returns links from Google and friends. Jiro searches 9 engines, reads the pages, and returns
-claims with resolvable source ids, plus social scraping and a 25-tool MCP server, all self-hosted.
+claims with resolvable source ids, plus social scraping and a 26-tool MCP server, all self-hosted.
 
 **Which Python versions are supported?**
 Python 3.11 and newer.

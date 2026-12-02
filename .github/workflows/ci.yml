@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -38,6 +39,10 @@ jobs:
         if: matrix.python == '3.12'
         run: python scripts/check_docs_links.py
 
+      - name: Benchmark harness
+        if: matrix.python == '3.11'
+        run: python -m jiro.cli bench --offline --limit 5 --passes 1 --json > /dev/null
+
       - name: Tests
         if: matrix.python == '3.11'
         run: python -m pytest -q -m "not network and not integration"
@@ -57,6 +62,66 @@ jobs:
       - name: Dependency audit
         if: matrix.python == '3.12'
         run: python -m pip_audit
+
+  live-engines:
+    name: Live engines (Google, DDG, Brave)
+    # Network tests are flaky by nature; run them on main and on demand so a
+    # parser break is caught within a day without blocking every PR.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+
+      - name: Live engine tests
+        run: python -m pytest -q tests/test_live_engines.py -m network
+
+  image:
+    name: Docker image (< 500 MB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: jirosearch:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Size gate
+        run: python scripts/check_image_size.py --image jirosearch:ci --limit-mb 500
+
+      - name: Smoke test
+        run: |
+          docker run -d --name jiro -p 8000:8000 \
+            -e JIRO_AUTH__ENABLED=false -e JIRO_SERVER__INSECURE=true \
+            jirosearch:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/health && exit 0
+            sleep 2
+          done
+          docker logs jiro
+          exit 1
+
+      - name: Container logs
+        if: failure()
+        run: docker logs jiro || true
 
   secrets:
     name: Gitleaks secret scan

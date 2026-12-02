@@ -33,6 +33,22 @@ BING_IMAGE_URL = "https://www.bing.com/images/search"
 BING_NEWS_URL = "https://www.bing.com/news/search"
 
 
+def _cite_to_url(text: str) -> str:
+    """Turn a Bing ``<cite>`` label into a URL.
+
+    Bing renders ``www.python.org`` or ``https://docs.python.org › library``.
+    The breadcrumb separator and any trailing path fragment are dropped; only
+    the host is trusted, because the visible path is often truncated.
+    """
+    cleaned = text.strip().split("›")[0].split("\u203a")[0].strip()
+    cleaned = cleaned.split()[0] if cleaned else ""
+    if not cleaned:
+        return ""
+    if cleaned.startswith(("http://", "https://")):
+        return cleaned
+    return "https://" + cleaned.lstrip("/")
+
+
 class BingEngine(BaseEngine):
     name = "bing"
     types = ["web", "images", "news"]
@@ -127,6 +143,11 @@ class BingEngine(BaseEngine):
 
         cite_el = block.css_first("cite")
         displayed = cite_el.text(strip=True) if cite_el else ""
+        if not link and displayed:
+            # Bing sometimes serves the title anchor without an href and puts
+            # the destination in the visible <cite>. Returning an empty link
+            # makes every downstream citation useless, so recover the URL.
+            link = normalize_url(_cite_to_url(displayed))
 
         snippet_el = block.css_first(".b_caption p, .b_lineclamp, p.b_lineclamp4")
         snippet = snippet_el.text(strip=True) if snippet_el else ""
