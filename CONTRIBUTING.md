@@ -154,6 +154,7 @@ ruff check jiro tests
 ruff format --check jiro tests
 pytest -q -m "not network and not integration"
 python scripts/check_docs_links.py
+python scripts/check_version.py
 ```
 
 ## Pull Request Guidelines

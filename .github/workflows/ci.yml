@@ -33,11 +33,15 @@ jobs:
         run: python -m pip install -e ".[dev]" pip-audit pytest-cov
 
       - name: Lint
-        run: python -m ruff check jiro
+        run: python -m ruff check jiro tests scripts
 
       - name: Docs links
         if: matrix.python == '3.12'
         run: python scripts/check_docs_links.py
+
+      - name: Version references
+        if: matrix.python == '3.12'
+        run: python scripts/check_version.py
 
       - name: Benchmark harness
         if: matrix.python == '3.11'
