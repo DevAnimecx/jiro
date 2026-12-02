@@ -16,7 +16,7 @@ agentic research and a compliance layer. There is no cloud tier and no account.
 - **12 social platforms**: Reddit, HN, YouTube, Bluesky, Twitter, Threads,
   Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
 - **Shaped context**: `POST /context` fits web text to a token budget
-- **MCP server**: 24 tools, configured with one command (`jiro connect`)
+- **MCP server**: 26 tools, configured with one command (`jiro connect`)
 - **MIT**: every feature, no paid tier
 
 ## Installation
@@ -154,7 +154,7 @@ curl -X POST http://localhost:8000/v1/smart \
 
 ## MCP Tools
 
-24 tools, including:
+26 tools, including:
 
 | Tool | Description |
 |------|-------------|
@@ -169,6 +169,8 @@ curl -X POST http://localhost:8000/v1/smart \
 | `smart_search` | Intent-aware routing |
 | `compare_engines` | Compare engine results |
 | `search_graph` | Run a query graph with cited evidence |
+| `web_query` | SQL-like structured query over live search results |
+| `dashboard` | Render engine health, threads, cache and trust as an MCP App |
 | `monitor_status` | Server health metrics |
 | `research_thread` | Durable research: spawn, steer, pause, resume, collect |
 

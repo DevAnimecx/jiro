@@ -12,7 +12,7 @@ nothing outside it, and has no account, credit or license server.
 - **12 social platforms**: Reddit, Hacker News, YouTube, Bluesky, Twitter,
   Threads, Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
 - **Shaped context**: `POST /context` returns web text sized to a token budget
-- **MCP server**: 24 tools for AI agents, plus `jiro connect` for setup
+- **MCP server**: 26 tools for AI agents, plus `jiro connect` for setup
 - **Query graph**: plans a research shape and returns cited evidence packets
 - **MIT**: every feature, no tiers
 
@@ -153,7 +153,7 @@ For Streamable HTTP, expose `/mcp` and use `jiro connect --server http://host:80
 
 ## MCP Tools
 
-24 tools, including:
+26 tools, including:
 
 | Tool | Description |
 |------|-------------|
@@ -168,6 +168,8 @@ For Streamable HTTP, expose `/mcp` and use `jiro connect --server http://host:80
 | `smart_search` | Intent-aware routing |
 | `compare_engines` | Compare engine results |
 | `search_graph` | Run a query graph with cited evidence |
+| `web_query` | SQL-like structured query over live search results |
+| `dashboard` | Render engine health, threads, cache and trust as an MCP App |
 | `monitor_status` | Server health metrics |
 | `research_thread` | Durable research: spawn, steer, pause, resume, collect |
 
