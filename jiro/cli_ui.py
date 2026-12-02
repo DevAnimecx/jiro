@@ -574,7 +574,7 @@ def home_screen(server_running: Optional[bool] = None) -> Group:
     footer.append(" if something feels off", style=f"dim {DIM}")
 
     return Group(
-        make_logo(),
+        make_logo() if console.width >= 80 else make_logo_compact(),
         Text(""),
         Panel(
             quick,
