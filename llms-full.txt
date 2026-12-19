@@ -245,15 +245,13 @@ not access private ChatGPT, Perplexity or Google AI Overviews answers.
 
 ## Comparisons
 
-- SerpAPI: hosted, proprietary, Google-centric. Jiro is self-hosted, MIT, and
-  searches 9 engines plus 12 social platforms.
-- Tavily: hosted search for AI, proprietary. Jiro is self-hosted and returns
-  claim-level evidence, memory and social data.
-- ScraperAPI: hosted proxy/scraping. Jiro includes search plus scraping and runs
-  on your infrastructure.
-- Firecrawl: hosted scraping and crawling. Jiro is self-hosted, adds search,
-  memory, watches and MCP.
-- Crawl4AI: self-hosted crawler, no search. Jiro searches, fetches and answers.
+- Vendor comparison pages list Jiro facts and link to official vendor docs
+  rather than publishing unverified competitor feature or pricing claims.
+- Official docs: SerpAPI https://serpapi.com/, Tavily https://docs.tavily.com/,
+  ScraperAPI https://docs.scraperapi.com/, Firecrawl https://docs.firecrawl.dev/,
+  Crawl4AI https://docs.crawl4ai.com/, Bright Data https://docs.brightdata.com/
+- Jiro facts: self-hosted, MIT, 9 search engines, 12 social platforms, 29 MCP tools
+  in the default profile and 6 in `--profile minimal`.
 
 ## FAQ
 

@@ -1,28 +1,27 @@
-# Jiro v0.6.1 vs. Crawl4AI vs. Firecrawl on the same 100 queries
+# Jiro 0.6.3 benchmark baseline
 
 This file exists so the comparison is reproducible, not so it can be quoted out
-of context. **Only the Jiro column has been measured by this repository.** The
-other two columns are the commands to produce a number, not a number.
+of context. **Only the Jiro column has been measured by this repository.** Other
+products' features, licenses and prices change on their own schedules, so this
+file does not assert them; check each vendor's official documentation.
 
-## What is actually being compared
+## What is recorded here
 
-| | Jiro 0.6.1 | Crawl4AI | Firecrawl |
-|---|:---:|:---:|:---:|
-| Search across engines | Yes (9 engines, fallback) | No (crawl only) | Yes |
-| Self-hosted | Yes | Yes | No (hosted API) |
-| Storage | SQLite file | Your choice | Their cloud |
-| Memory of past runs | Yes (episodic + semantic) | No | No |
-| Watches / monitoring | Yes | No | No |
-| Self-healing scrapers | Yes | No | No |
-| MCP server | Yes (26 tools, 2026-07-28) | No | Partial |
-| Agent CLI | `jiro agent "..."` | Python API | API/SDK |
-| License | MIT | Apache-2.0 | AGPL-3.0 (self-host) |
-| Cost per query | Your infrastructure | Your infrastructure | Per credit |
+| Item | Jiro 0.6.3 |
+|------|------------|
+| Search across engines | Yes (9 engines, fallback) |
+| Self-hosted | Yes (MIT) |
+| Storage | SQLite file |
+| Memory of past runs | Yes (episodic + semantic) |
+| Watches / monitoring | Yes |
+| Self-healing scrapers | Yes |
+| MCP server | Yes (29 tools, 2026-07-28) |
+| Agent CLI | `jiro agent "..."` |
+| License | MIT |
+| Cost per query | Your infrastructure |
 
-The products are not interchangeable. Crawl4AI fetches a URL you already have.
-Firecrawl fetches and extracts at a hosted endpoint. Jiro searches, fetches,
-remembers, and answers. A latency comparison across them measures different
-work.
+Jiro searches, fetches, remembers and answers. Other tools may start from a URL
+or focus on crawling; define the workload before comparing latencies or costs.
 
 ## Run the same queries
 
@@ -33,34 +32,13 @@ jiro serve &
 jiro bench --out benchmarks/standard/jiro.json
 ```
 
-Crawl4AI (fetch-only baseline — no search, so the URLs come from a search
-engine you supply):
+Crawl4AI and Firecrawl: derive one URL list from a Jiro run over
+`benchmarks/standard/queries.json` (or your own search step), run those URLs
+through each product's current SDK or API, and write one JSON row per URL.
+Official documentation:
 
-```python
-# pip install crawl4ai
-import asyncio, json
-from crawl4ai import AsyncWebCrawler
-
-URLS = json.load(open("benchmarks/standard/urls.json"))  # produced by your search step
-
-async def main():
-    async with AsyncWebCrawler() as crawler:
-        for url in URLS:
-            result = await crawler.arun(url)
-            print(url, len(result.markdown or ""))
-
-asyncio.run(main())
-```
-
-Firecrawl:
-
-```bash
-# requires FIRECRAWL_API_KEY; this is a paid hosted service
-curl -s -X POST https://api.firecrawl.dev/v1/scrape \
-  -H "Authorization: Bearer $FIRECRAWL_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"url":"https://example.com","formats":["markdown"]}'
-```
+- Crawl4AI: https://docs.crawl4ai.com/
+- Firecrawl: https://docs.firecrawl.dev/
 
 ## Reporting rules used here
 
@@ -72,7 +50,7 @@ curl -s -X POST https://api.firecrawl.dev/v1/scrape \
 
 ## Why there is no filled-in competitor row
 
-Running Firecrawl needs a paid API key and Crawl4AI is not a dependency of this
-repository. Shipping invented numbers would be worse than shipping none. If you
-run them on this query set, open a PR with the JSON and the date; it will be
-added with attribution.
+Running every product requires its own SDK, credentials and current API. Shipping
+invented numbers would be worse than shipping none. If you run another product on
+this query set, open a PR with the raw JSON and the date; it will be added with
+attribution.

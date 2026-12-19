@@ -44,7 +44,7 @@ rejected rather than guessed at.
 
 ## Tools
 
-26 tools. The ones most agents use first:
+29 tools. The ones most agents use first:
 
 | Tool | Description |
 |------|-------------|

@@ -1,5 +1,10 @@
 # Jiro vs 10 Search Tools — Rubric Comparison
 
+> **Historical internal snapshot (2026-10-22, Jiro 0.4.0 era).** Superseded by Jiro 0.6.3
+> (9 search engines, 12 social platforms, 29 MCP tools, MIT). Jiro counts and vendor
+> details below are dated (for example, the MCP server now ships 29 tools, not 16).
+> Verify any vendor's current features and pricing at its official page.
+
 **This is a document review, not a benchmark.** No competitor was executed. Every competitor column is built from that vendor's own published documentation, fetched on 2026-10-22. Cells I could not verify are marked **not measured** — they are not zero, not estimated, and not inferred from marketing copy.
 
 **Jiro's column is different in kind:** it comes from measured runs against `jirosearch` on this machine (the 8-phase stress test and the fix work in this repo). Where jiro's own number is a measured failure, it is recorded as a failure.

@@ -1,8 +1,12 @@
 # Where to play: low-competition, high-willingness-to-pay fields
 
+> **Historical internal memo (2026-10-22, Jiro 0.4.0 era).** Superseded by Jiro 0.6.3
+> (9 search engines, 12 social platforms, 29 MCP tools, MIT). Competitor details below
+> are not maintained; verify any vendor's current features and pricing at its official page.
+
 Filter used for every idea below, in this order:
 1. **Is someone legally required to buy it?** (Regulation creates budgets; enthusiasm does not.)
-2. **Can a big incumbent follow us here?** (If Brave/Exa can copy it in a quarter, it's not a field.)
+2. **Can a large incumbent copy it in a quarter?** (If so, it's not a field.)
 3. **Does jiro already own the hard part?** (~23,000 lines of verification/research/graph/runtime code exists — verified in this repo.)
 4. **Will they pay per seat, per year, or per audit?** (Recurring, painful-to-rip-out.)
 
@@ -31,16 +35,15 @@ The EU AI Act is phased and dated. Verified from the official tracker (updated 2
 
 **Article 19** requires providers to retain those logs **at least six months**.
 
-Read (b) and (c) again. **That is a legal requirement to log retrieval provenance: which source was searched, and which input matched.** In an AI system that retrieves documents, "the reference database" *is* the search layer. Today that layer is a black box from Brave, Exa, or Tavily — and a hosted vendor cannot give you logs it does not keep.
+Read (b) and (c) again. **That is a legal requirement to log retrieval provenance: which source was searched, and which input matched.** In an AI system that retrieves documents, "the reference database" *is* the search layer. With a hosted service, confirm its logging and retention terms directly; self-hosted Jiro keeps that layer in your own database.
 
-### Why competitors can't take this
+### Why a self-hosted provenance layer is a different product
 
-- **Brave / Exa / Tavily / Perplexity** — architecturally disqualified. They'd have to log every customer's queries *for the customer's* compliance audit, on the customer's terms, with the customer's retention. That means becoming a data processor with audit obligations. Their business model is the opposite.
-- **Algolia / Meilisearch / Typesense** — could log their own index, but they *only* search your ingested corpus. They can't produce provenance for external web retrieval, which is where agents actually go.
-- **SearXNG** — no provenance model, no commercial entity, no support contract. Nobody signs a compliance contract with a community project.
-- **OpenAI / Anthropic** — won't sell you an on-prem, audit-logged retrieval layer as a standalone product.
+- **Hosted search vendors** set their own logging, retention and sub-processor terms. Buyers who need an auditable retrieval log under their own control should verify each vendor's terms at the source; self-hosting puts the log in the buyer's database.
+- **Index tools** (Algolia, Meilisearch, Typesense) are built around a corpus you ingest yourself. Check their current docs for scope.
+- **Jiro** is MIT licensed, self-hosted, combines open-web search with private local collections, and exports a hash-chained provenance ledger on your hardware.
 
-**Nobody is positioned. The requirement is dated. The buyer is legally exposed.** That combination is rare.
+**The requirement is dated. The buyer is legally exposed.** That combination is rare.
 
 ### What to sell
 
@@ -72,7 +75,7 @@ Verified in this repo, not aspirational:
 | `jiro/orchestration/` | 2,533 | multi-agent coordination |
 | **Total** | **~23,000** | already built |
 
-Plus, from this session: `status: "partial"` + exit 3 now records **when a result came from a different source than requested**. That was the bug I fixed. **It is the product.** No competitor tells a customer "this answer came from a source you didn't ask for." In a compliance context that disclosure *is* the audit trail.
+Plus, from this session: `status: "partial"` + exit 3 now records **when a result came from a different source than requested**. That was the bug I fixed. **It is the product.** The audit trail tells the customer "this answer came from a source you didn't ask for." In a compliance context that disclosure *is* the audit trail.
 
 ### Brutal honesty about the risk
 
@@ -94,7 +97,7 @@ Google Custom Search JSON API is **closed to new customers and terminates 2027-0
 
 ## Third: private-corpus federation for regulated industries
 
-The gap in the verified market matrix: hosted APIs search the open web but not your documents; Algolia/Meilisearch search your documents but not the web. **Nobody does both with one provenance trail.**
+The gap: open-web search and private-corpus search are usually separate products. Jiro combines both with one provenance trail — verify any tool's current scope in its own docs.
 
 **Who pays:** law firms (case law + open web), pharma (regulatory filings + literature), banks (internal policy + market data), insurance.
 
@@ -110,10 +113,10 @@ Stated so you don't spend time on them:
 
 | Idea | Why rejected |
 |---|---|
-| **Beat Brave/Exa on search quality** | Requires owning an index. You scraped 76.7% substituted results — you cannot win this. |
-| **Cheaper search API** | Race to the bottom. Parallel is already $1/1K; you cannot undercut to zero and pay rent. |
+| **Out-index search incumbents on quality** | Requires owning an index. You scraped 76.7% substituted results — you cannot win this. |
+| **Cheaper search API** | Race to the bottom; you cannot undercut to zero and pay rent. |
 | **MCP tool marketplace** | MCP is the *channel*, not the product. Tools are free; nobody pays for a connector. |
-| **"AI research assistant"** | Crowded with funded players (Perplexity, Exa, Tavily). No structural edge. |
+| **"AI research assistant"** | Crowded with funded players. No structural edge. |
 | **Selling the graph/orchestration layer alone** | Real tech, no buyer with a budget line item yet. It's an ingredient, not a SKU. |
 | **Certification / becoming a notified body** | Regulatory, capital-intensive, not a software business. |
 
@@ -137,8 +140,8 @@ Stated so you don't spend time on them:
 3. **Sign one design partner** in a regulated EU vertical — free or cheap, in exchange for a case study and the right to cite them.
 4. **Run the CSE migration offer in parallel** for near-term cash.
 
-**The one-line pitch:** *"The EU requires you to log which source your AI retrieved each answer from, starting December 2027. Every search API you could use keeps that in a black box. Jiro hands you the log — and it runs on your own hardware."*
+**The one-line pitch:** *"The EU requires you to log which source your AI retrieved each answer from, starting December 2027. Jiro hands you that log — and it runs on your own hardware."*
 
 ---
 
-*Sources: EU AI Act [Article 12](https://artificialintelligenceact.eu/article/12/), [Article 19](https://artificialintelligenceact.eu/article/19/), [implementation timeline](https://artificialintelligenceact.eu/implementation-timeline/) (updated 2026-08-31) · [Google CSE](https://developers.google.com/custom-search/v1/overview) · competitor pricing and jiro measurements from `JIRO_MARKET_RANKING.md`, verified 2026-10-22.*
+*Sources: EU AI Act [Article 12](https://artificialintelligenceact.eu/article/12/), [Article 19](https://artificialintelligenceact.eu/article/19/), [implementation timeline](https://artificialintelligenceact.eu/implementation-timeline/) (updated 2026-08-31) · [Google CSE](https://developers.google.com/custom-search/v1/overview) · Jiro measurements from `JIRO_MARKET_RANKING.md`, verified 2026-10-22.*

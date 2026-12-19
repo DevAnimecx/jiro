@@ -61,8 +61,8 @@ output. It is useful in CI and useless as a latency claim.
 
 - `benchmarks/standard/queries.json`: the 100 queries, published.
 - `benchmarks/standard/README.md`: protocol and honest limits.
-- `benchmarks/standard/comparison.md`: how to run Crawl4AI and Firecrawl on the
-  same set, and why this repo does not publish a fabricated row for them.
+- `benchmarks/standard/comparison.md`: reproducible protocol and reporting
+  rules, and why this repo does not publish fabricated competitor rows.
 - `benchmarks/run.py`, `benchmarks/claims.yaml`: research-quality gates.
 
 ## Overhead gates

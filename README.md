@@ -102,18 +102,17 @@ your agent -> Jiro -> Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Ya
 
 ## Why Jiro
 
-| | Jiro | Typical search API |
-|---|:---:|---|
-| Runs on your infrastructure | **Yes** | No |
-| Price | **$0, MIT** | Usage-based |
-| Search engines | **9** | Usually 1-3 |
-| Social platforms | **12** | Rare |
-| Cited evidence, not just links | **Yes** | No |
-| One-command cited research | **Yes** | No |
-| Scrapers repair themselves | **Yes** | No |
-| MCP server for agents | **29 tools** | Rare |
-| Data leaves your network | **No** | Yes |
-| Query graphs with gap reporting | **Yes** | No |
+| Jiro capability | What ships in this repository |
+|---|---|
+| Self-hosted | Runs on your machine or server; no hosted Jiro endpoint or account |
+| License and price | MIT, $0; you pay only for your own infrastructure and optional proxies |
+| Search engines | 9: Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Yandex, Baidu |
+| Social platforms | 12 normalized scrapers |
+| Verified answers | `jiro ask "..." --verified` returns claim-level receipts (`jiro.receipts/v1`) |
+| One-command cited research | `jiro agent "..."` |
+| Self-healing scrapers | Extraction recipes are repaired when a page breaks them |
+| MCP server for agents | 29 tools in the default profile; 6 in `--profile minimal` |
+| Query graphs with gap reporting | `search_graph`, `plan_search` and `/v1/graph/search` evidence packets |
 
 ## Quick start
 
@@ -431,8 +430,8 @@ on your network and keep the JSON.
 
 Pass 1 forces a fresh search; pass 2 measures the SQLite cache. The query set is
 published at `benchmarks/standard/queries.json`. There is no invented
-Crawl4AI/Firecrawl row: `benchmarks/standard/comparison.md` explains why and how
-to run them yourself. See [docs/benchmarks.md](docs/benchmarks.md) and
+Crawl4AI/Firecrawl row: `benchmarks/standard/comparison.md` explains why no
+competitor row is published. See [docs/benchmarks.md](docs/benchmarks.md) and
 [docs/performance.md](docs/performance.md).
 
 ## Deploy
@@ -480,17 +479,20 @@ jiro/
 
 ## Comparisons
 
-| | Jiro | SerpAPI | Tavily | ScraperAPI |
-|---|:---:|:---:|:---:|:---:|
-| Self-hosted | **Yes** | No | No | No |
-| License | **MIT** | Proprietary | Proprietary | Proprietary |
-| Search engines | **9** | Google + others | 1 | No search |
-| Social platforms | **12** | No | No | No |
-| Cited evidence packets | **Yes** | No | Partial | No |
-| MCP server | **29 tools** | No | Yes | No |
-| Price | **$0** | Usage-based | Usage-based | Usage-based |
+Jiro's own numbers are verifiable in this tree: 9 engines in
+`jiro/scraping/engine_catalog.py`, 12 platforms in
+`jiro/scraping/social_catalog.py`, 29 tools from
+`jiro.ai.tools.mcp_tools()`, and MIT in `LICENSE`.
 
-More detail: [vs SerpAPI](docs/comparisons/serpapi.md) · [vs Tavily](docs/comparisons/tavily.md) · [vs Firecrawl](docs/comparisons/firecrawl.md) · [vs Crawl4AI](docs/comparisons/crawl4ai.md) · [vs ScraperAPI](docs/comparisons/scraperapi.md).
+This README does not publish competitor feature or pricing cells. Vendor plans,
+licenses and MCP support change, and a negative claim can become false without a
+change here. Check the vendor's own documentation before choosing, then compare
+against the Jiro facts you can run locally.
+
+Official vendor docs: [SerpAPI](https://serpapi.com/) · [Tavily](https://docs.tavily.com/) · [ScraperAPI](https://docs.scraperapi.com/) · [Firecrawl](https://docs.firecrawl.dev/) · [Crawl4AI](https://docs.crawl4ai.com/) · [Bright Data](https://docs.brightdata.com/)
+
+Jiro comparison notes (Jiro facts plus vendor links, no competitor grid):
+[vs SerpAPI](docs/comparisons/serpapi.md) · [vs Tavily](docs/comparisons/tavily.md) · [vs Firecrawl](docs/comparisons/firecrawl.md) · [vs Crawl4AI](docs/comparisons/crawl4ai.md) · [vs ScraperAPI](docs/comparisons/scraperapi.md) · [vs Bright Data](docs/comparisons/bright-data.md).
 
 ## FAQ
 
@@ -517,8 +519,9 @@ From datacenter IPs Google will challenge some requests. Jiro reports substituti
 to other engines. Add a residential proxy if Google reliability matters to you.
 
 **How is this different from SerpAPI?**
-SerpAPI returns links from Google and friends. Jiro searches 9 engines, reads the pages, and returns
-claims with resolvable source ids, plus social scraping and a 29-tool MCP server, all self-hosted.
+SerpAPI is a separate hosted search API; check [serpapi.com](https://serpapi.com/) for current coverage,
+MCP support and pricing. Jiro is self-hosted, searches 9 engines, reads pages, and returns claims
+with resolvable source ids, plus social scraping and a 29-tool MCP server.
 
 **Can I search my own files and notes?**
 Yes. Register folders with `collections.roots` (or `JIRO_COLLECTION_ROOTS`), ingest files, URLs or

@@ -1,6 +1,6 @@
 # Jiro Search — Search API & Web Scraping
 
-> 9 search engines, 12 social platforms, 24 MCP tools, one self-hosted image.
+> 9 search engines, 12 social platforms, 29 MCP tools, one self-hosted image.
 
 ## What is Jiro?
 
@@ -12,7 +12,7 @@ nothing outside it, and has no account, credit or license server.
 - **12 social platforms**: Reddit, Hacker News, YouTube, Bluesky, Twitter,
   Threads, Instagram, TikTok, LinkedIn, Facebook, Telegram, Pinterest
 - **Shaped context**: `POST /context` returns web text sized to a token budget
-- **MCP server**: 26 tools for AI agents, plus `jiro connect` for setup
+- **MCP server**: 29 tools for AI agents, plus `jiro connect` for setup
 - **Query graph**: plans a research shape and returns cited evidence packets
 - **MIT**: every feature, no tiers
 
@@ -153,7 +153,7 @@ For Streamable HTTP, expose `/mcp` and use `jiro connect --server http://host:80
 
 ## MCP Tools
 
-26 tools, including:
+29 tools, including:
 
 | Tool | Description |
 |------|-------------|

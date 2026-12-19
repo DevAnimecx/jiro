@@ -1,61 +1,56 @@
 # Jiro vs Tavily
 
-A practical comparison for teams choosing a **search API for AI agents**.
+A practical note for teams choosing a **search API for AI agents**.
 
-## Feature comparison
+This page keeps only claims that are verifiable in Jiro's repository. Tavily's
+features, limits and pricing change on Tavily's schedule, so they are not
+asserted here. Verify current details in the
+[Tavily documentation](https://docs.tavily.com/).
 
-| Feature | **Jiro (MIT, self-hosted)** | **Tavily** |
-|---------|-----------------------------|------------|
-| Hosting | Self-hosted, one container | Hosted API |
-| Web search | 9 engines, direct scraping | Managed search backend |
-| Scrape a URL | Yes | Yes |
-| Cited answer with a comparison table | `jiro agent "..."`, sources on every cell | Search + extract API |
-| Memory of past runs | Yes: episodes, facts, snapshots | No, stateless per request |
-| Watches / change diffs | Yes | No |
-| Trust graph per domain | Yes | No |
-| Social platforms | 12 (Reddit, X, HN, ...) | No |
-| MCP server | 29 tools, stateless 2026-07-28 | Yes |
-| Data leaves your network | Only the requests you make | Yes, to their cloud |
-| License | MIT | Proprietary |
-| Cost | $0 + your infrastructure | Usage-based credits |
+## Jiro facts
+
+| Fact | Where to verify |
+|------|-----------------|
+| MIT license | [LICENSE](../../LICENSE) |
+| Self-hosted, one local service; state stays in your SQLite file | Run `jiro serve` from this repository |
+| 9 search engines, direct scraping with fallback | `jiro/scraping/engine_catalog.py` |
+| 12 social platforms | `jiro/scraping/social_catalog.py` |
+| 29 MCP tools, stateless `2026-07-28` default | `jiro/ai/tools.py`, `jiro/mcp/` |
+| Verified answers with claim-level receipts | `jiro/receipts/`, `POST /ask` |
+| Durable memory, watches and query graphs | `jiro/memory/`, `jiro/watch/`, `jiro/graph/` |
+| Cost | $0 for the software, plus your machine and optional proxies |
 
 ## What is genuinely different
 
-- **Ownership.** Tavily is a managed service; your queries and results pass
-  through their infrastructure. Jiro runs on your machine and stores state in a
-  SQLite file you control.
-- **Depth of the agent loop.** Jiro's `jiro agent` runs recall, discovery,
-  planning, parallel search, page fetch, extraction, validation, synthesis and
-  memory in one command, with a deterministic path that needs no model.
+- **Ownership.** Jiro runs on your machine and stores state in a SQLite file you
+  control. You choose which engines, proxies and pages it contacts.
+- **Agent loop.** `jiro agent` runs recall, discovery, planning, page fetch,
+  extraction, validation, synthesis and memory in one command, with a
+  deterministic path that needs no model.
 - **State.** Jiro keeps episodes, facts and URL snapshots, so repeat questions
-  are cheap and changes are visible. Tavily is stateless.
-- **Ops.** Tavily has no infrastructure to run. Jiro is one process, but it is
-  yours to run, back up and monitor.
+  can reuse stored work and page changes remain visible.
+- **Operations.** Jiro is one process you run, back up and monitor.
 
-## When to choose Jiro
+## When Jiro may fit
 
 - Data residency or air-gapped operation matters.
 - You want no per-query billing and MIT terms.
 - You want memory, watches and trust alongside search.
 - You want to tune engines, proxies and extraction yourself.
 
-## When Tavily may fit
+## When a managed search API may fit
 
 - You would rather not run any infrastructure.
-- You want a managed search backend with a support contract.
+- You want a vendor-operated backend and support contract.
 - Your volume is low and predictable enough that credits are simple.
+
+Check Tavily's current capabilities and pricing in the
+[Tavily documentation](https://docs.tavily.com/) before deciding.
 
 ## Honest limits
 
-Tavily's managed backend is tuned and operated for you; Jiro's engine scraping
-can be challenged by Google from a datacenter IP, which is why proxies and
-engine fallback exist. Jiro's answer quality without an LLM is extractive, not
-generative.
+Jiro's engine scraping can be challenged by Google from a datacenter IP, which
+is why proxies and engine fallback exist. Jiro's answer quality without an LLM
+is extractive, not generative.
 
-## Cost
-
-Tavily is usage-based; check current pricing before budgeting. Jiro is $0 plus
-the machine and any proxies. Neither number includes engineering time.
-
-See also: [vs SerpAPI](serpapi.md) · [vs Firecrawl](firecrawl.md) ·
-[vs ScraperAPI](scraperapi.md)
+See also: [vs SerpAPI](serpapi.md) · [vs Firecrawl](firecrawl.md) · [vs ScraperAPI](scraperapi.md)

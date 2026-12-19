@@ -55,6 +55,17 @@ def test_pricing_is_still_free() -> None:
 
 
 def test_no_stale_tool_count() -> None:
+    stale = (
+        "24 MCP tools",
+        "25 MCP tools",
+        "26 MCP tools",
+        "24 tools",
+        "25 tools",
+        "26 tools",
+        "25-tool",
+        "26-tool",
+    )
     for path in DATA.rglob("*.yaml"):
         text = path.read_text(encoding="utf-8")
-        assert "25 MCP tools" not in text, path
+        for marker in stale:
+            assert marker not in text, f"{marker!r} in {path}"

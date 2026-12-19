@@ -100,8 +100,9 @@ disagree, or `Mcp-Method` does not match the JSON-RPC method. Jiro rejects an
 ambiguous request instead of guessing.
 
 **How many tools?**
-26, including `dashboard`, `web_query` and `research_thread`. Six skills are
-served over `skill://jiro/<name>`.
+29 in the default `full` profile (6 in `minimal`), including `dashboard`,
+`web_query`, `research_thread`, `ask`, `verify` and `collections`. Six skills
+are served over `skill://jiro/<name>`.
 
 **Does it work in Claude Desktop / Cursor / OpenCode / Codex?**
 Yes. `jiro connect` configures 16 clients with backup and rollback, or point the

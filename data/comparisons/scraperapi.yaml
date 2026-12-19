@@ -1,27 +1,10 @@
 id: vs-scraperapi
 competitor: "ScraperAPI"
-features:
-  - name: "Search engines"
-    jiro: "9"
-    competitor: false
-  - name: "Social platforms"
-    jiro: "12"
-    competitor: false
-  - name: "AI research"
-    jiro: true
-    competitor: false
-  - name: "Self-hosted"
-    jiro: true
-    competitor: false
-  - name: "Free tier"
-    jiro: "10K RPD"
-    competitor: "5K/mo"
-  - name: "Hybrid search"
-    jiro: true
-    competitor: false
-  - name: "Official SDKs"
-    jiro: "Python, JS, Go"
-    competitor: "Python, JS"
-  - name: "MCP integration"
-    jiro: true
-    competitor: false
+competitor_docs: "https://docs.scraperapi.com/"
+note: "Competitor feature and pricing claims are intentionally omitted; verify current details with the vendor."
+jiro:
+  license: "MIT"
+  self_hosted: true
+  search_engines: 9
+  social_platforms: 12
+  mcp_tools: 29

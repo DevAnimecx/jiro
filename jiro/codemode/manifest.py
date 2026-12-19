@@ -259,7 +259,7 @@ def build_manifest(
     *,
     version: Optional[str] = None,
 ) -> Manifest:
-    """Build a manifest from MCP descriptors (defaults to Jiro's 25 tools)."""
+    """Build a manifest from MCP descriptors (defaults to Jiro's 29 tools)."""
     if version is None:
         try:
             from jiro import __version__

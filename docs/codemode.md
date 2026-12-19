@@ -147,7 +147,7 @@ so a 302 cannot move a call off loopback either.
 ## Why not just MCP?
 
 Use both. MCP is how an agent discovers a few tools at the start of a session.
-Code Mode is how it composes them without spending the context window on 25
+Code Mode is how it composes them without spending the context window on 29
 schemas. The bridge speaks MCP, so the two paths share one authorization model,
 one rate limiter and one implementation of each tool.
 

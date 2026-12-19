@@ -1,38 +1,38 @@
 # Jiro vs SerpAPI
 
-A practical comparison for developers choosing a **search API**.
+A practical note for developers choosing a **search API**.
 
-## Feature comparison
+This page keeps only claims that are verifiable in Jiro's repository. SerpAPI's
+features, MCP support, licensing and pricing change on SerpAPI's schedule, so
+they are not asserted here. Verify current details at
+[serpapi.com](https://serpapi.com/).
 
-| Feature | **Jiro (OSS, self-hosted)** | **SerpAPI** |
-|---------|------------------------------|-------------|
-| Web search | ✅ 9 engines | ✅ Google-focused |
-| Web scraping | ✅ universal (markdown/text/html/JSON) | ❌ |
-| Agentic research (`/ai/search`) | ✅ | ❌ |
-| MCP server | ✅ | ❌ |
-| Function-calling schemas | ✅ OpenAI/Anthropic/Gemini | ❌ |
-| LangChain / LlamaIndex | ✅ | ❌ |
-| Legal compliance layer | ✅ robots.txt, ToS, audit | ❌ |
-| Self-hosted / air-gapped | ✅ | ❌ |
-| Data leaves your network | ❌ (stays local) | ✅ (cloud) |
-| Open source | ✅ MIT | ❌ |
-| Starting price | **$0, MIT** | Usage-based |
+## Jiro facts
 
-## Pricing
+| Fact | Where to verify |
+|------|-----------------|
+| MIT license | [LICENSE](../../LICENSE) |
+| Self-hosted, no Jiro account or per-query fee | Run `jiro serve` from this repository |
+| 9 search engines | `jiro/scraping/engine_catalog.py` (`BUILTIN_ENGINE_NAMES`) |
+| 12 social platforms | `jiro/scraping/social_catalog.py` (`SOCIAL_PLATFORMS`) |
+| 29 MCP tools in the default profile (6 in `minimal`) | `jiro/ai/tools.py` (`mcp_tools()`, `MCP_MINIMAL_TOOLS`) |
+| Cited evidence packets and verified answers | `jiro/receipts/`, `POST /ask`, `jiro ask --verified` |
+| Query graphs with gap reporting | `jiro/graph/`, `POST /v1/graph/search` |
 
-- **SerpAPI**: usage-based; check their current plans before budgeting.
-- **Jiro**: free (MIT). You pay only for your own infrastructure and proxies.
+## When Jiro may fit
 
-## When to choose Jiro
+- You want to run search, page reading and agent tools on your own infrastructure.
+- You need MCP tools for clients such as Claude Desktop, Cursor, VS Code or Codex.
+- You want no per-query billing and MIT terms.
+- You need cited evidence packets and local state in SQLite.
 
-- You want **no per-query billing**.
-- You need **scraping + search + AI agents** in one tool.
-- You must keep data **on-prem / air-gapped** for compliance.
-- You want **MCP** so Claude/Cursor can search the web natively.
+## When a hosted search API may fit
 
-## When SerpAPI may fit
+- You prefer a managed service and do not want to operate infrastructure.
+- You need a vendor SLA or support contract.
+- Your volume is predictable enough for the vendor's current pricing to be simple.
 
-- You only need Google SERP JSON and don't want to manage infrastructure.
-- You accept a managed cloud dependency.
+Check SerpAPI's current plans, features and terms directly at
+[serpapi.com](https://serpapi.com/) before deciding.
 
-→ See also: [vs ScraperAPI](scraperapi.md) · [vs Bright Data](bright-data.md)
+See also: [vs Tavily](tavily.md) · [vs ScraperAPI](scraperapi.md) · [vs Bright Data](bright-data.md)

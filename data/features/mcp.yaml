@@ -1,10 +1,10 @@
 id: mcp-integration
 title: "MCP Integration"
-description: "26 tools over the stateless 2026-07-28 revision: no handshake, no session id, plus six skills and an MCP Apps dashboard, for Claude Desktop, Cursor, VS Code, Codex, OpenCode and any MCP-compatible client."
+description: "29 tools over the stateless 2026-07-28 revision: no handshake, no session id, plus six skills and an MCP Apps dashboard, for Claude Desktop, Cursor, VS Code, Codex, OpenCode and any MCP-compatible client."
 icon: "bot"
 category: "AI Integration"
 highlights:
-  - "26 MCP tools"
+  - "29 MCP tools"
   - "Stateless 2026-07-28"
   - "6 skills and an Apps dashboard"
   - "16 client configs"

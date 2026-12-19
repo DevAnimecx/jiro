@@ -33,12 +33,12 @@ your machine or your server.
 | [Benchmarks](benchmarks.md) | `jiro bench`: 100 published queries, percentiles, cache hits, citations |
 | [Compliance & Responsible Use](compliance.md) | robots.txt, ToS tracking, audit logs, GDPR notes |
 | [Roadmap](ROADMAP.md) | What ships next, and what is deliberately not planned |
-| [vs SerpAPI](comparisons/serpapi.md) | Feature and pricing comparison |
-| [vs ScraperAPI](comparisons/scraperapi.md) | Feature and pricing comparison |
-| [vs Bright Data](comparisons/bright-data.md) | Feature and pricing comparison |
-| [vs Firecrawl](comparisons/firecrawl.md) | Search + agent platform vs hosted scraper |
-| [vs Crawl4AI](comparisons/crawl4ai.md) | Service vs crawler library |
-| [vs Tavily](comparisons/tavily.md) | Self-hosted vs managed agent search |
+| [vs SerpAPI](comparisons/serpapi.md) | Jiro facts and official vendor links |
+| [vs ScraperAPI](comparisons/scraperapi.md) | Jiro facts and official vendor links |
+| [vs Bright Data](comparisons/bright-data.md) | Jiro facts and official vendor links |
+| [vs Firecrawl](comparisons/firecrawl.md) | Jiro facts and official vendor links |
+| [vs Crawl4AI](comparisons/crawl4ai.md) | Jiro facts and official vendor links |
+| [vs Tavily](comparisons/tavily.md) | Jiro facts and official vendor links |
 | [Deep Research Agent Tutorial](tutorials/deep-research-agent.md) | Build an agent with Jiro + Claude (MCP) |
 | [v0.4.0 Master Plan](v0.4.0/MASTER_PLAN.md) | Historical design record for the information layer |
 | [v0.4.0 Claims](v0.4.0/CLAIMS.md) | Historical benchmark definitions |

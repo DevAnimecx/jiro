@@ -1,6 +1,10 @@
 # How jiro can become #1 by 2027
 
-**The uncomfortable premise first.** Jiro cannot win the search-API market by being a better search API. Brave, Exa, Google, and Bing own indexes jiro scrapes. You cannot out-index the party that owns the index, and every dollar spent trying buys a worse version of an incumbent. The 76.7% substitution rate measured in this repo is not a bug to grind down — it is the *permanent* structural consequence of not owning an index.
+> **Historical internal memo (2026-10-22, Jiro 0.4.0 era).** Superseded by Jiro 0.6.3
+> (9 search engines, 12 social platforms, 29 MCP tools, MIT). Competitor details below
+> are not maintained; verify any vendor's current features and pricing at its official page.
+
+**The uncomfortable premise first.** Jiro cannot win the search-API market by being a better search API. Jiro scrapes public search engines rather than owning an index, so every dollar spent trying to out-index incumbents buys a worse version of an incumbent. The 76.7% substitution rate measured in this repo is not a bug to grind down — it is the *permanent* structural consequence of not owning an index.
 
 So the strategy is not "become Brave." It is: **stop competing as a search API, and become the layer that search APIs cannot become.**
 
@@ -12,18 +16,11 @@ Three things are true right now, each confirmed from primary sources on 2026-10-
 
 **1. A major incumbent is exiting.** Google Custom Search JSON API is *closed to new customers* and terminates **2027-01-01**. Bing's Web Search API pricing page returns **HTTP 404**. Two of the biggest-name options are leaving the field within the planning horizon. That is a migration wave with a date on it.
 
-**2. The market split into two incompatible camps.** Hosted APIs (Brave, Exa, Tavily, Parallel, Perplexity) own an index and charge $1–25 per 1K, and cannot run on a private network, cannot be audited, and hold your queries. Index-infra (Algolia, Meilisearch, Typesense) requires you to *have* the corpus already. **Nothing does both**, and nothing bridges them.
+**2. The market split into two incompatible camps.** Hosted APIs sell managed access to vendor-run infrastructure; check each vendor's current pricing, deployment options, logging and data terms directly. Index-infra (Algolia, Meilisearch, Typesense) is built around a corpus you ingest yourself. **Jiro combines open-web search with private local collections in one self-hosted process.**
 
-**3. Agents became the buyer, and MCP became the socket.** MCP is now supported by Claude, ChatGPT, VS Code, and Cursor — one integration, four distribution channels. Jiro already ships **18+ MCP tools**, verified in this repo.
+**3. Agents became the buyer, and MCP became the socket.** MCP is now supported by Claude, ChatGPT, VS Code, and Cursor — one integration, four distribution channels. Jiro 0.6.3 ships **29 MCP tools** (6 in the minimal profile), verified in this repo.
 
-**The four things nobody in the matrix does at once:**
-
-| Capability | Who has it | Who's missing it |
-|---|---|---|
-| Search an external index | everyone | — |
-| Search **your private corpus** | Algolia/Meili (but you must ingest first) | every search API |
-| **Auditable provenance** (which engine, which page, which fetch) | — | **everyone** |
-| **Federated / multi-source with honest attribution** | SearXNG, weakly | all hosted APIs |
+**The four things jiro does at once:**
 
 ---
 
@@ -35,11 +32,11 @@ Not "another search API." The category jiro can *own* is **verifiable, self-host
 
 **Why jiro is the only tool that fits:**
 
-- **It runs offline.** $0 marginal, no third-party data egress. Brave/Exa/Tavily structurally cannot compete here — it is not a pricing decision, it is their architecture.
-- **It has provenance machinery already built** — `jiro/verification/`, `jiro/research/`, `jiro/graph/`, plus `plan_search` (dry-run cost estimate) and `compare_engines`. A hosted API cannot tell you *why* it returned a source, because it does not want you looking inside its index.
-- **It federates with honest attribution.** The substitution bug I fixed in this session turned `status: "success"` into `status: "partial"` + exit 3. That "flaw" is the selling point: **jiro is the only search tool that tells you when it answered with a different source than you asked for.** In a compliance context, that disclosure is worth more than a faster index.
+- **It runs offline.** $0 marginal, no third-party data egress. Hosted APIs depend on network access; Jiro is designed for local and air-gapped operation.
+- **It has provenance machinery already built** — `jiro/verification/`, `jiro/research/`, `jiro/graph/`, plus `plan_search` (dry-run cost estimate) and `compare_engines`. With Jiro you can inspect the code and database to see why a source was returned.
+- **It federates with honest attribution.** The substitution bug I fixed in this session turned `status: "success"` into `status: "partial"` + exit 3. That "flaw" is the selling point: **jiro tells you when it answered with a different source than you asked for.** In a compliance context, that disclosure is worth more than a faster index.
 
-The competitors' weaknesses become jiro's moat: they cannot audit themselves, because their value is the sealed index.
+The moat is auditability: the code, index state and provenance live in infrastructure you control.
 
 ---
 
@@ -61,19 +58,19 @@ jiro verify "claim" --sources 3 --require-citations
   the fetch timestamp, and an explicit confidence — or "insufficient evidence"
 ```
 
-The differentiator is the **refusal**. Every competitor will return something. Jiro should be the one that says *"I could not verify this"* — and show its work. That is exactly what a regulated buyer needs and what a sealed-index vendor cannot credibly offer.
+The differentiator is the **refusal**. Jiro should be the one that says *"I could not verify this"* — and show its work. That is what a regulated buyer needs.
 
 **Why it wins:** it reframes "can't match Google's index" from a weakness into the reason you're choosing it.
 
 ### Move 3 — Make MCP the distribution, not a feature
 
-18 tools exist. One integration buys Claude + ChatGPT + VS Code + Cursor. Publish to every MCP marketplace, and lead with the three tools no competitor offers: `plan_search` (cost estimate *before* you spend), `compare_engines` (see the disagreement between sources), `search_graph` (budgeted, cited research).
+29 tools exist (6 in `--profile minimal`). One integration buys Claude + ChatGPT + VS Code + Cursor. Publish to every MCP marketplace, and lead with three distinctive tools: `plan_search` (cost estimate *before* you spend), `compare_engines` (see the disagreement between sources), `search_graph` (budgeted, cited research).
 
 **Why it wins:** it is the only channel where a 4-star project and a Series-C vendor stand the same distance from the user.
 
 ### Move 4 — Own "self-hosted search for AI," explicitly
 
-Publish a real TCO comparison against Algolia/Exa/Tavily — including honest ops cost. The pitch: *"$X/month of your infra vs $Y/1K queries, and your data never leaves."* Ship a `docker compose up` that works in one command, an air-gapped install path, and a Helm chart. Meilisearch and Typesense proved self-hosted search has a market; neither does external web search. SearXNG does web search but has no API product, no MCP, no provenance.
+Publish a real TCO comparison against hosted and self-hosted alternatives — including honest ops cost, with vendor rates linked from each vendor's official pricing page rather than restated here. Ship a `docker compose up` that works in one command, an air-gapped install path, and a Helm chart. Meilisearch and Typesense proved self-hosted search has a market; verify other self-hosted metasearch projects' current features and licences at their own repositories.
 
 ---
 
@@ -96,7 +93,7 @@ Nothing above works until these are true. All measured in this session.
 
 The #1 claim is unfalsifiable until there's a scoreboard. The single highest-leverage 2027 asset is **a public benchmark jiro publishes and others can re-run** — the harness already exists at `C:\temp\jiro_bench\bench.py`, and it emits raw JSON for exactly this reason.
 
-Publish: fixed query set, latency, result counts, substitution rate, cost, and failure modes — for jiro *and* every competitor, with the raw data. If jiro loses on relevance (likely against Brave/Exa), publish that number anyway.
+Publish: fixed query set, latency, result counts, substitution rate, cost, and failure modes — for jiro and any other tool you benchmark, with the raw data. If jiro loses on relevance, publish that number anyway.
 
 **A vendor that publishes a benchmark it loses is the only kind whose wins are credible.** That is how a 4-star project becomes the reference implementation — not by out-indexing Google, but by being the one telling the truth about what search actually costs and what it actually returns.
 
@@ -107,10 +104,10 @@ Publish: fixed query set, latency, result counts, substitution rate, cost, and f
 - **#1 overall search API:** not achievable. Index ownership decides it.
 - **#1 in self-hosted/private search for AI:** **achievable**, and largely uncontested.
 - **#1 in search provenance/verifiability:** **achievable**, and nobody is competing.
-- **#1 in MCP-native search:** **achievable** — jiro already has more tools than any peer.
+- **#1 in MCP-native search:** **achievable** — jiro ships 29 MCP tools.
 
-Chasing the first is how the project stalls. The other three are open, and two of them are open because the incumbents are *structurally* unable to enter.
+Chasing the first is how the project stalls. The other three are open.
 
 ---
 
-*Sources: [MCP introduction](https://modelcontextprotocol.io/introduction) · [Google CSE overview](https://developers.google.com/custom-search/v1/overview) · competitor pricing and jiro measurements as recorded in `JIRO_MARKET_RANKING.md` and `JIRO_COMPETITIVE_RUBRIC.md`, all verified 2026-10-22.*
+*Sources: [MCP introduction](https://modelcontextprotocol.io/introduction) · [Google CSE overview](https://developers.google.com/custom-search/v1/overview) · Jiro measurements as recorded in `JIRO_MARKET_RANKING.md` and `JIRO_COMPETITIVE_RUBRIC.md`, verified 2026-10-22.*

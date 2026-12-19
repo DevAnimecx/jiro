@@ -1,5 +1,10 @@
 # Web Search API Market — Ranked Comparison
 
+> **Historical internal snapshot (2026-10-22, Jiro 0.4.0 era).** Superseded by Jiro 0.6.3
+> (9 search engines, 12 social platforms, 29 MCP tools, MIT). The vendor figures below were
+> fetched on that date and are not maintained. Verify any vendor's current features and
+> pricing at its official page before relying on them.
+
 **Method:** every competitor figure below was fetched from that vendor's own pricing or docs page on 2026-10-22. No figure is from memory, and none is estimated by me. Where a vendor published no usable numbers, the row says **not measured** — it is not zero and not guessed.
 
 **Scope note:** only jiro has been *executed*. Every competitor row is a document review. This is a features-and-pricing comparison, not a benchmark. Ranks are labeled as judgment where they are judgment.
