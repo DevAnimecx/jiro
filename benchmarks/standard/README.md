@@ -6,7 +6,8 @@ cache-hit rate, average citations and a domain-match accuracy signal.
 ```bash
 pip install jirosearch
 jiro serve &                       # or: jiro serve --insecure
-jiro bench --base-url http://127.0.0.1:8000 --out benchmarks/standard/local.json
+jiro bench --base-url http://127.0.0.1:8000 --out benchmarks/standard/results/local.json
+python -m jiro.bench.summary benchmarks/standard/results/local.json --out benchmarks/standard/results/local.md
 ```
 
 ## Protocol
@@ -21,7 +22,17 @@ jiro bench --base-url http://127.0.0.1:8000 --out benchmarks/standard/local.json
 | Cost | `$0.00` | Jiro is self-hosted; engine cost is your own infrastructure |
 
 `queries.json` is generated from `jiro/bench/queries.py`; the two must match.
-`tests/test_bench.py` fails if the set shrinks or ids collide.
+`tests/test_bench.py` fails if the published file drifts from the code, the set
+digest changes, or ids collide.
+
+## Published results
+
+- `results/2026-12-20-windows.json`: raw run, 2026-12-20, Jiro 0.6.3
+  (`fcc8dd3`), 100 queries x 2 passes, 30 HTTP 502 errors.
+- `results/2026-12-20-windows.md`: deterministic summary generated from the raw
+  JSON.
+- `tests/test_bench_artifact.py` fails if the summary drifts from the raw
+  artifact or if the README/docs stop quoting the latest published metrics.
 
 ## Honest limits
 

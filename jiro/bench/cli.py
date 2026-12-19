@@ -99,6 +99,7 @@ def _execute(
     as_json: bool,
     out: Optional[Path],
     allow_errors: bool,
+    dry_run: bool,
 ) -> None:
     from jiro.bench.queries import standard_queries
     from jiro.bench.runner import write_json
@@ -108,13 +109,38 @@ def _execute(
         console.print("[red]No queries selected.[/red]")
         raise typer.Exit(EXIT_FAILURE)
 
+    if dry_run:
+        plan = {
+            "dry_run": True,
+            "backend": "synthetic" if offline else "http",
+            "base_url": "" if offline else base_url,
+            "queries": len(queries),
+            "passes": passes,
+            "requests": len(queries) * passes,
+            "concurrency": concurrency,
+            "engine": "synthetic" if offline else engine,
+            "num": 5,
+            "out": str(out) if out is not None else None,
+            "note": "No requests were sent and no report was written.",
+        }
+        if as_json:
+            console.print_json(json.dumps(plan))
+        else:
+            console.print(
+                f"[dim]Dry run: {plan['queries']} queries x {passes} passes = "
+                f"{plan['requests']} requests against {plan['backend']}; "
+                "no requests sent.[/dim]")
+        return
+
     async def work() -> BenchReport:
         client = _client(
             base_url, offline=offline, simulate_ms=simulate_ms,
             api_key=api_key, engine=engine, timeout=timeout)
         try:
             return await run_benchmark(
-                client, queries, concurrency=concurrency, passes=passes)
+                client, queries, concurrency=concurrency, passes=passes,
+                engine=("synthetic" if offline else engine),
+                base_url=("" if offline else base_url))
         finally:
             await client.close()
 
@@ -150,12 +176,13 @@ def _options(
     as_json: bool,
     out: Optional[Path],
     allow_errors: bool,
+    dry_run: bool,
 ) -> None:
     _execute(
         base_url=base_url, limit=limit, concurrency=concurrency, passes=passes,
         offline=offline, simulate_ms=simulate_ms, api_key=api_key,
         engine=engine, timeout=timeout, as_json=as_json, out=out,
-        allow_errors=allow_errors)
+        allow_errors=allow_errors, dry_run=dry_run)
 
 
 @bench_app.callback(invoke_without_command=True)
@@ -184,12 +211,14 @@ def bench_default(
     out: Optional[Path] = typer.Option(None, "--out", "-o", help="Write JSON report"),
     allow_errors: bool = typer.Option(
         False, "--allow-errors", help="Exit 0 even when requests fail"),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Validate the plan and print it; send no requests"),
 ) -> None:
     """Run the benchmark (default command)."""
     if ctx.invoked_subcommand is not None:
         return
     _options(base_url, limit, concurrency, passes, offline, simulate_ms,
-             api_key, engine, timeout, as_json, out, allow_errors)
+             api_key, engine, timeout, as_json, out, allow_errors, dry_run)
 
 
 @bench_app.command("run")
@@ -206,10 +235,11 @@ def bench_run(
     as_json: bool = typer.Option(False, "--json"),
     out: Optional[Path] = typer.Option(None, "--out", "-o"),
     allow_errors: bool = typer.Option(False, "--allow-errors"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
 ) -> None:
     """Run the benchmark as an explicit subcommand."""
     _options(base_url, limit, concurrency, passes, offline, simulate_ms,
-             api_key, engine, timeout, as_json, out, allow_errors)
+             api_key, engine, timeout, as_json, out, allow_errors, dry_run)
 
 
 __all__ = ["bench_app", "bench_default", "bench_run"]
