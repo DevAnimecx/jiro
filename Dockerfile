@@ -4,7 +4,7 @@
 # compiler. Playwright/Camoufox and any JS rendering are deliberately absent:
 # the default scraper is HTTP-first, which is what keeps the image small and the
 # cold start short. Add a browser in a derived image if you need JS rendering.
-FROM python:3.11-alpine AS builder
+FROM python:3.15-alpine AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -18,7 +18,7 @@ COPY jiro/ ./jiro/
 COPY scripts/ ./scripts/
 RUN pip wheel --wheel-dir /wheels .
 
-FROM python:3.11-alpine AS runtime
+FROM python:3.15-alpine AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
