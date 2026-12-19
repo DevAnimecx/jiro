@@ -32,6 +32,7 @@ jiro bench --base-url http://127.0.0.1:8000 --out benchmarks/standard/local.json
 - **`--offline` is synthetic.** It exercises the harness with a fake client and
   is labelled `backend: synthetic` in every report. Do not publish it as web
   latency.
-- **Crawl4AI and Firecrawl are different products.** Crawl4AI is a crawler you
-  self-host; Firecrawl is a hosted scraping API. See `comparison.md` for what
-  can and cannot be compared.
+- **Different products need a stated workload.** This repository measures Jiro's
+  search-and-fetch pipeline. To compare another product, check its official
+  documentation for its current interface, then run the same URL list through
+  it and record the raw output; see `comparison.md`.

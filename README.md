@@ -515,8 +515,10 @@ It measures the open web sources that answer engines cite: SERPs, page text and 
 not access private AI answer APIs, and it does not claim to.
 
 **What about Google CAPTCHAs?**
-From datacenter IPs Google will challenge some requests. Jiro reports substitution and falls back
-to other engines. Add a residential proxy if Google reliability matters to you.
+Search engines can return CAPTCHAs, blocks or rate limits depending on your IP, query
+and volume. Jiro reports engine substitution and falls back to other engines. Per-engine
+block rates are not published yet; configure `scraping.proxy` if you need your own
+proxy. See [docs/performance.md](docs/performance.md) for proxy and circuit-breaker settings.
 
 **How is this different from SerpAPI?**
 SerpAPI is a separate hosted search API; check [serpapi.com](https://serpapi.com/) for current coverage,

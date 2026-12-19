@@ -69,3 +69,56 @@ def test_no_stale_tool_count() -> None:
         text = path.read_text(encoding="utf-8")
         for marker in stale:
             assert marker not in text, f"{marker!r} in {path}"
+
+
+def _current_public_docs() -> list[Path]:
+    root = DATA.parent
+    files = [
+        root / "README.md",
+        root / "MCP.md",
+        root / "llms.txt",
+        root / "llms-full.txt",
+        root / "npm" / "README.md",
+        root / "docker" / "README.md",
+    ]
+    files.extend((root / "docs").glob("*.md"))
+    files.extend((root / "docs" / "comparisons").glob("*.md"))
+    files.extend((root / "benchmarks" / "standard").glob("*.md"))
+    for folder in ("features", "pricing", "comparisons", "site", "blog"):
+        files.extend((DATA / folder).glob("*.yaml"))
+    return sorted(set(files))
+
+
+def test_documented_counts_match_registry() -> None:
+    """Public docs must agree with the registries the product actually ships."""
+    import re
+
+    from jiro.ai.tools import MCP_MINIMAL_TOOLS, mcp_tools
+    from jiro.scraping.engine_catalog import BUILTIN_ENGINE_NAMES
+    from jiro.scraping.social_catalog import SOCIAL_PLATFORMS
+
+    expected = {
+        "tools": {len(mcp_tools()), len(MCP_MINIMAL_TOOLS)},
+        "engines": {len(BUILTIN_ENGINE_NAMES)},
+        "social": {len(SOCIAL_PLATFORMS)},
+    }
+    patterns = {
+        "tools": re.compile(r"\b(\d+)[ -](?:MCP[ -])?tools?\b", re.IGNORECASE),
+        "engines": re.compile(r"\b(\d+)\s+(?:search\s+)?engines?\b", re.IGNORECASE),
+        "social": re.compile(r"\b(\d+)\s+social\s+platforms?\b", re.IGNORECASE),
+    }
+    root = DATA.parent
+    for path in _current_public_docs():
+        text = path.read_text(encoding="utf-8")
+        for kind, pattern in patterns.items():
+            for match in pattern.finditer(text):
+                value = int(match.group(1))
+                assert value in expected[kind], (
+                    f"{match.group(0)!r} in {path.relative_to(root)} does not match "
+                    f"code count(s) {sorted(expected[kind])}"
+                )
+
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    assert f"{len(mcp_tools())} MCP tools" in readme
+    assert f"{len(BUILTIN_ENGINE_NAMES)} search engines" in readme
+    assert f"{len(SOCIAL_PLATFORMS)} social platforms" in readme

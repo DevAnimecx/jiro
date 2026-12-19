@@ -1,113 +1,56 @@
-# How jiro can become #1 by 2027
+# How Jiro can become #1 by 2027
 
 > **Historical internal memo (2026-10-22, Jiro 0.4.0 era).** Superseded by Jiro 0.6.3
-> (9 search engines, 12 social platforms, 29 MCP tools, MIT). Competitor details below
-> are not maintained; verify any vendor's current features and pricing at its official page.
+> (9 search engines, 12 social platforms, 29 MCP tools, MIT). Retained as strategy
+> context only. Competitor features, pricing and terms are not asserted here; verify
+> any vendor's current details at its official page.
 
-**The uncomfortable premise first.** Jiro cannot win the search-API market by being a better search API. Jiro scrapes public search engines rather than owning an index, so every dollar spent trying to out-index incumbents buys a worse version of an incumbent. The 76.7% substitution rate measured in this repo is not a bug to grind down — it is the *permanent* structural consequence of not owning an index.
+**The premise.** Jiro is a self-hosted search API that queries public search engines and
+can also search private local collections. It does not own a web index, so the original
+memo argued it should not compete on out-indexing incumbents. The differentiated ground
+it can own is verifiable, self-hosted retrieval: provenance, citations, explicit refusal,
+and local control.
 
-So the strategy is not "become Brave." It is: **stop competing as a search API, and become the layer that search APIs cannot become.**
+**Jiro 0.6.3 facts (verified in this repository):**
 
----
+- 9 search engines in `jiro/scraping/engine_catalog.py` (`BUILTIN_ENGINE_NAMES`)
+- 12 social platforms in `jiro/scraping/social_catalog.py` (`SOCIAL_PLATFORMS`)
+- 29 MCP tools (6 in `--profile minimal`) from `jiro.ai.tools.mcp_tools()`
+- claim-level receipts, source snapshots and `insufficient_evidence` refusals in
+  `jiro/receipts/` and `jiro/verification/`
+- private local collections, budgeted context and query graphs in `jiro/collections/`,
+  `jiro/context.py` and `jiro/graph/`
+- MIT licence, self-hosted, $0 software; the operator pays for infrastructure and any
+  optional proxies
 
-## The gap in the market (verified, not assumed)
+**Original strategic moves (historical proposals, not current claims):**
 
-Three things are true right now, each confirmed from primary sources on 2026-10-22:
+1. **Migration surface.** Keep a stable `/search` response shape so callers can move from
+   another search API without rewriting their result parser. Verify any vendor's current
+   API and terms directly.
+2. **“Verified Sources.”** Make claim-level receipts, resolvable source snapshots and
+   explicit refusal the headline capability.
+3. **MCP distribution.** Publish the MCP server where agent clients discover and connect
+   to tools; `jiro connect` configures 16 clients.
+4. **Self-hosted TCO.** Publish reproducible cost and reliability measurements instead of
+   competitor price comparisons. Link each vendor's pricing page rather than restating
+   rates that change.
 
-**1. A major incumbent is exiting.** Google Custom Search JSON API is *closed to new customers* and terminates **2027-01-01**. Bing's Web Search API pricing page returns **HTTP 404**. Two of the biggest-name options are leaving the field within the planning horizon. That is a migration wave with a date on it.
+**What the memo said was still needed:** reproducible benchmarks, measured engine
+reliability, and a low-friction trial path. Those are tracked in `docs/ROADMAP.md` and
+`benchmarks/`. Old figures from the 0.4.0 era are not current claims.
 
-**2. The market split into two incompatible camps.** Hosted APIs sell managed access to vendor-run infrastructure; check each vendor's current pricing, deployment options, logging and data terms directly. Index-infra (Algolia, Meilisearch, Typesense) is built around a corpus you ingest yourself. **Jiro combines open-web search with private local collections in one self-hosted process.**
+**Vendor information:** verify current features, MCP support, terms and pricing at each
+vendor's official site:
+[SerpAPI](https://serpapi.com/pricing) ·
+[Brave Search API](https://brave.com/search/api/) ·
+[Tavily](https://www.tavily.com/pricing) ·
+[Exa](https://exa.ai/pricing) ·
+[Firecrawl](https://docs.firecrawl.dev/) ·
+[Crawl4AI](https://docs.crawl4ai.com/) ·
+[Bright Data](https://docs.brightdata.com/) ·
+[ScraperAPI](https://docs.scraperapi.com/)
 
-**3. Agents became the buyer, and MCP became the socket.** MCP is now supported by Claude, ChatGPT, VS Code, and Cursor — one integration, four distribution channels. Jiro 0.6.3 ships **29 MCP tools** (6 in the minimal profile), verified in this repo.
-
-**The four things jiro does at once:**
-
----
-
-## The out-of-the-box positioning
-
-> **"Search infrastructure you can prove."**
-
-Not "another search API." The category jiro can *own* is **verifiable, self-hosted, federated search for regulated and air-gapped AI workloads.** That is a real market — legal, health, finance, defense, EU public sector — where you cannot send queries to a third party, cannot accept an unverifiable answer, and cannot ship a model that cites a source it cannot prove.
-
-**Why jiro is the only tool that fits:**
-
-- **It runs offline.** $0 marginal, no third-party data egress. Hosted APIs depend on network access; Jiro is designed for local and air-gapped operation.
-- **It has provenance machinery already built** — `jiro/verification/`, `jiro/research/`, `jiro/graph/`, plus `plan_search` (dry-run cost estimate) and `compare_engines`. With Jiro you can inspect the code and database to see why a source was returned.
-- **It federates with honest attribution.** The substitution bug I fixed in this session turned `status: "success"` into `status: "partial"` + exit 3. That "flaw" is the selling point: **jiro tells you when it answered with a different source than you asked for.** In a compliance context, that disclosure is worth more than a faster index.
-
-The moat is auditability: the code, index state and provenance live in infrastructure you control.
-
----
-
-## The four moves
-
-### Move 1 — Win the Google CSE migration, on a deadline
-
-Google CSE dies 2027-01-01. Thousands of integrations must move. Lead with a **drop-in migration**: `/search.json` already accepts `q`/`engine`/`num` and returns SerpAPI's response shape (`search_metadata`, `organic_results`, `knowledge_graph`) — verified live in this session. Ship a documented param-mapping table and a one-command importer. Nobody else is positioned to catch this wave with a compatible surface *and* no vendor lock-in.
-
-**Why it wins:** the migration is forced and dated. Being the cheapest-arm-to-port option beats being the best product.
-
-### Move 2 — Launch "Verified Sources" as a standalone product
-
-Turn the provenance subsystems into the headline feature, not an internal detail.
-
-```
-jiro verify "claim" --sources 3 --require-citations
-→ returns the claim, each supporting source, the engine that served it,
-  the fetch timestamp, and an explicit confidence — or "insufficient evidence"
-```
-
-The differentiator is the **refusal**. Jiro should be the one that says *"I could not verify this"* — and show its work. That is what a regulated buyer needs.
-
-**Why it wins:** it reframes "can't match Google's index" from a weakness into the reason you're choosing it.
-
-### Move 3 — Make MCP the distribution, not a feature
-
-29 tools exist (6 in `--profile minimal`). One integration buys Claude + ChatGPT + VS Code + Cursor. Publish to every MCP marketplace, and lead with three distinctive tools: `plan_search` (cost estimate *before* you spend), `compare_engines` (see the disagreement between sources), `search_graph` (budgeted, cited research).
-
-**Why it wins:** it is the only channel where a 4-star project and a Series-C vendor stand the same distance from the user.
-
-### Move 4 — Own "self-hosted search for AI," explicitly
-
-Publish a real TCO comparison against hosted and self-hosted alternatives — including honest ops cost, with vendor rates linked from each vendor's official pricing page rather than restated here. Ship a `docker compose up` that works in one command, an air-gapped install path, and a Helm chart. Meilisearch and Typesense proved self-hosted search has a market; verify other self-hosted metasearch projects' current features and licences at their own repositories.
-
----
-
-## What must be fixed first (blocking, in order)
-
-Nothing above works until these are true. All measured in this session.
-
-| # | Blocker | Why it blocks the strategy |
-|---|---|---|
-| 1 | **76.7% engine substitution** | "Verified sources" is indefensible when 4-in-5 searches answer with a different engine. Now *disclosed* (good) but must be *reduced*. |
-| 2 | **Google returns 429/captcha** | The compliance customer will run this on a datacenter IP. Needs a documented proxy story or a licensed fallback index. |
-| 3 | **0.3.2 crashes at import** | A released version that cannot start destroys trust. Cut a deprecation pin so `pip install jirosearch==0.3.2` cannot silently land. |
-| 4 | **4 stars, ~600 downloads/version** | Distribution is the actual constraint. Move 3 exists to fix this. |
-| 5 | **No uptime SLA** | For self-hosted, replace with a *reliability contract*: published failure modes, timeouts, degraded-mode behavior. |
-| 6 | **Relevance unmeasured** | Build a public, reproducible eval set. Being the only vendor publishing honest relevance numbers is itself positioning. |
-
----
-
-## What would make the rank real
-
-The #1 claim is unfalsifiable until there's a scoreboard. The single highest-leverage 2027 asset is **a public benchmark jiro publishes and others can re-run** — the harness already exists at `C:\temp\jiro_bench\bench.py`, and it emits raw JSON for exactly this reason.
-
-Publish: fixed query set, latency, result counts, substitution rate, cost, and failure modes — for jiro and any other tool you benchmark, with the raw data. If jiro loses on relevance, publish that number anyway.
-
-**A vendor that publishes a benchmark it loses is the only kind whose wins are credible.** That is how a 4-star project becomes the reference implementation — not by out-indexing Google, but by being the one telling the truth about what search actually costs and what it actually returns.
-
----
-
-## Realistic 2027 outcome
-
-- **#1 overall search API:** not achievable. Index ownership decides it.
-- **#1 in self-hosted/private search for AI:** **achievable**, and largely uncontested.
-- **#1 in search provenance/verifiability:** **achievable**, and nobody is competing.
-- **#1 in MCP-native search:** **achievable** — jiro ships 29 MCP tools.
-
-Chasing the first is how the project stalls. The other three are open.
-
----
-
-*Sources: [MCP introduction](https://modelcontextprotocol.io/introduction) · [Google CSE overview](https://developers.google.com/custom-search/v1/overview) · Jiro measurements as recorded in `JIRO_MARKET_RANKING.md` and `JIRO_COMPETITIVE_RUBRIC.md`, verified 2026-10-22.*
+**Related primary source:** [Google Custom Search JSON API overview](https://developers.google.com/custom-search/v1/overview)
+(Google's page states the API is closed to new customers and existing customers can use
+it until 1 January 2027; re-check the page for current terms).
