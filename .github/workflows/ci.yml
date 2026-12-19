@@ -47,6 +47,10 @@ jobs:
         if: matrix.python == '3.11'
         run: python -m jiro.cli bench --offline --limit 5 --passes 1 --json > /dev/null
 
+      - name: Benchmark dry run
+        if: matrix.python == '3.11'
+        run: python -m jiro.cli bench --dry-run --limit 5 --passes 2 --json > /dev/null
+
       - name: Tests
         if: matrix.python == '3.11'
         run: python -m pytest -q -m "not network and not integration"

@@ -13,17 +13,25 @@ lazy_exports(globals(), {
     "BenchReport": _RUNNER,
     "HttpBenchClient": _RUNNER,
     "SyntheticClient": _RUNNER,
+    "collect_environment": _RUNNER,
     "percentile": _RUNNER,
     "run_benchmark": _RUNNER,
     "write_json": _RUNNER,
+    "render_markdown": "jiro.bench.summary",
+    "render_metrics_table": "jiro.bench.summary",
+    "summarize_report": "jiro.bench.summary",
 })
 
 __all__ = [
     "BenchReport",
     "HttpBenchClient",
     "SyntheticClient",
+    "collect_environment",
     "percentile",
+    "render_markdown",
+    "render_metrics_table",
     "run_benchmark",
     "standard_queries",
+    "summarize_report",
     "write_json",
 ]
