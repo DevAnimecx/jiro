@@ -4,7 +4,26 @@ Public numbers are produced by this harness and stored under ``benchmarks/``.
 It does not fabricate latency or accuracy; a synthetic run is labelled as such.
 """
 
+from typing import TYPE_CHECKING
+
 from jiro._lazy import lazy_exports
+
+if TYPE_CHECKING:
+    from jiro.bench.queries import standard_queries
+    from jiro.bench.runner import (
+        BenchReport,
+        HttpBenchClient,
+        SyntheticClient,
+        collect_environment,
+        percentile,
+        run_benchmark,
+        write_json,
+    )
+    from jiro.bench.summary import (
+        render_markdown,
+        render_metrics_table,
+        summarize_report,
+    )
 
 _RUNNER = "jiro.bench.runner"
 

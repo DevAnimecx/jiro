@@ -248,21 +248,30 @@ def render_markdown(summary: Dict[str, Any]) -> str:
         lines.extend(_count_table("Errors by type", summary["errors_by_type"]))
         lines.append("")
     lines.extend(_count_table("Served engines (successful requests)", summary.get("served_engines") or {"none": 0}))
+    accuracy_note = (
+        "- Accuracy is the share of successful requests where the expected domain "
+        "appeared in the top 5 URLs. It is a domain-match signal, not a human or "
+        "LLM relevance score."
+    )
+    cost_note = (
+        "- Cost is `$0.00` for Jiro itself; the operator pays for infrastructure "
+        "and any optional proxies."
+    )
+    network_note = (
+        "- This is one measured run on one network and date; rerun `jiro bench` "
+        "before quoting it elsewhere."
+    )
     lines.extend([
         "",
         "## Notes",
         "",
         "- Latency percentiles use successful requests only.",
         "- Pass 1 is forced fresh; the cache hit rate is measured on pass 2.",
-        "- Accuracy is the share of successful requests where the expected domain "
-        "appeared in the top 5 URLs. It is a domain-match signal, not a human or "
-        "LLM relevance score.",
-        "- Cost is `$0.00` for Jiro itself; the operator pays for infrastructure and "
-        "any optional proxies.",
+        accuracy_note,
+        cost_note,
         f"- Accuracy was scored on {metrics['accuracy_scored']} of "
         f"{metrics['requests']} requests; unscored requests include failures.",
-        "- This is one measured run on one network and date; rerun `jiro bench` "
-        "before quoting it elsewhere.",
+        network_note,
         "",
     ])
     return "\n".join(lines)
