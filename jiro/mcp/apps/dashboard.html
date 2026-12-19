@@ -148,6 +148,15 @@
   .status.error { color: var(--bad); }
   .status.ok { color: var(--accent-2); }
   .footer { color: var(--muted); font-size: 11px; margin-top: 12px; display: flex; justify-content: space-between; gap: 8px; }
+  .receipt-item { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-bottom: 7px; background: var(--panel-2); }
+  .receipt-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .receipt-query { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .receipt-pill { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .receipt-pill.verified { color: var(--accent-2); border-color: var(--accent-2); }
+  .receipt-pill.partial { color: var(--warn); border-color: var(--warn); }
+  .receipt-pill.contradicted, .receipt-pill.unsupported, .receipt-pill.insufficient_evidence { color: var(--bad); border-color: var(--bad); }
+  .receipt-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; color: var(--muted); font-size: 10.5px; overflow-wrap: anywhere; }
+  .receipt-answer { margin-top: 5px; color: var(--muted); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
   @media (max-width: 640px) {
     .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grid { grid-template-columns: 1fr; }
@@ -162,7 +171,7 @@
       <div class="mark" aria-hidden="true">J</div>
       <div>
         <h1>Jiro control room</h1>
-        <div class="sub">Self-hosted &middot; <span id="version">0.6.1</span></div>
+        <div class="sub">Self-hosted &middot; <span id="version">0.6.3</span></div>
       </div>
     </div>
     <button id="refresh" type="button">Refresh</button>
@@ -213,6 +222,12 @@
     <div class="status" id="status" role="status"></div>
   </section>
 
+  <section class="panel" style="margin-top: 12px">
+    <h2>Recent receipts <span class="sub" id="receipts-summary"></span></h2>
+    <div id="receipts"><div class="empty">No receipts yet. Use the ask tool to create one.</div></div>
+    <div class="sub" id="provenance-line" style="margin-top: 6px"></div>
+  </section>
+
   <div class="footer">
     <span id="updated">Not loaded</span>
     <span>Every action is a tools/call, written to the audit chain.</span>
@@ -227,6 +242,7 @@
   const enginesEl = $("engines");
   const threadsEl = $("threads");
   const trustEl = $("trust");
+  const receiptsEl = $("receipts");
 
   function setStatus(text, kind) {
     const el = $("status");
@@ -346,10 +362,50 @@
       (cache.hits || 0) + " hits / " + (cache.requests || 0) + " requests";
   }
 
+  function renderReceipts(data) {
+    receiptsEl.replaceChildren();
+    const rows = Array.isArray(data.receipts) ? data.receipts : [];
+    const prov = data.provenance || {};
+    $("receipts-summary").textContent = rows.length
+      ? rows.length + " most recent · ledger " + (prov.ledger_entries || 0) + " entries"
+      : "";
+    $("provenance-line").textContent = prov.chain_valid === true
+      ? "Provenance ledger chain verified (" + (prov.ledger_entries || 0) + " entries)."
+      : prov.chain_valid === false
+        ? "Provenance ledger chain FAILED verification."
+        : "";
+    if (!rows.length) {
+      receiptsEl.append(el("div", "empty", "No receipts yet. Use the ask tool to create one."));
+      return;
+    }
+    for (const row of rows) {
+      const item = el("div", "receipt-item");
+      const top = el("div", "receipt-top");
+      top.append(el("div", "receipt-query", row.query || "(no query)"));
+      const counts = row.counts || {};
+      const status = String(row.status || "");
+      top.append(el("span", "receipt-pill " + status, status.replace(/_/g, " ")));
+      item.append(top);
+      const meta = el("div", "receipt-meta");
+      const parts = [];
+      if (row.scope) parts.push("scope " + row.scope);
+      if (counts.claims != null) parts.push((counts.verified || 0) + "/" + counts.claims + " verified");
+      if (counts.partial) parts.push(counts.partial + " partial");
+      if (counts.unsupported) parts.push(counts.unsupported + " unsupported");
+      if (row.ledger_seq != null) parts.push("ledger #" + row.ledger_seq);
+      if (row.packet_hash) parts.push("hash " + String(row.packet_hash).slice(0, 12));
+      meta.textContent = parts.join(" · ");
+      item.append(meta);
+      if (row.answer) item.append(el("div", "receipt-answer", row.answer));
+      receiptsEl.append(item);
+    }
+  }
+
   function render(data) {
     renderEngines(data);
     renderThreads(data);
     renderTrust(data);
+    renderReceipts(data);
     renderCache(data);
     if (data.version) $("version").textContent = data.version;
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString();

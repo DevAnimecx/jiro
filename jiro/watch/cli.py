@@ -17,12 +17,6 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from jiro.cache import CacheManager
-from jiro.config import Settings
-from jiro.db import Database
-from jiro.scraping.client import ScrapingClient
-from jiro.scraping.engines import SearchOrchestrator
-from jiro.watch.app import build_watch_manager, prepare_watch_manager
 from jiro.watch.errors import WatchError
 from jiro.watch.manager import parse_duration
 from jiro.watch.types import CheckStatus, WatchKind
@@ -40,6 +34,13 @@ def _owner() -> Optional[str]:
 
 
 async def _with_watch(action, *, with_adapters: bool = False):
+    from jiro.cache import CacheManager
+    from jiro.config import Settings
+    from jiro.db import Database
+    from jiro.scraping.client import ScrapingClient
+    from jiro.scraping.engines import SearchOrchestrator
+    from jiro.watch.app import build_watch_manager, prepare_watch_manager
+
     settings = Settings.load()
     db = Database(settings.db_path)
     await db.connect()

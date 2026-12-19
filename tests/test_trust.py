@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
@@ -65,7 +66,8 @@ def row(domain: str, text: str, position: int = 1) -> Dict[str, Any]:
         "title": f"{domain} report",
         "link": f"https://{domain}/story",
         "snippet": text,
-        "date": "2026-11-28",
+        # Relative to the wall clock so freshness assertions never rot.
+        "date": time.strftime("%Y-%m-%d", time.gmtime(time.time() - DAY)),
     }
 
 

@@ -19,6 +19,36 @@ they catch regressions in Jiro's own code rather than the weather at Google.
 Real-engine latency is measured by `jiro bench` and recorded under
 `benchmarks/`.
 
+## CLI startup and cache hits
+
+The CLI does not boot the FastAPI app for local commands. `jiro/cli_runtime.py`
+calls the same services directly, and the command modules import their heavy
+dependencies only when a code path needs them. `jiro search` checks the SQLite
+cache synchronously before importing `asyncio`, Rich or pydantic; an exact cache
+hit returns without constructing a scraping client or an engine registry.
+`engines`, `status` and `social platforms` read compact static catalogs instead
+of importing every parser and scraper.
+
+Non-interactive runs (pipes, scripts, CI, or `NO_COLOR`) also skip Typer's Rich
+help renderer, which removes the `rich.markdown`/`rich.syntax` import from
+`--help` and error paths.
+
+Measured p50 on Windows with an editable install, cold process per run:
+
+| Command | Before | After |
+|---------|-------:|------:|
+| `jiro --version` | 3.35 s | 0.61 s |
+| `jiro --help` | 3.31 s | 0.46 s |
+| `jiro search web ...` (cached) | 5.89 s | 1.07 s |
+| `jiro engines --json` | 2.08 s | 1.04 s |
+| `jiro status --json` | 1.99 s | 1.10 s |
+| `jiro ask ... --json` | 17.10 s | 4.11 s |
+| `jiro social search ... -p hackernews` | 18.84 s | 4.74 s |
+
+Live search numbers include upstream response time. On networks with a slow
+forward proxy, the same command can take several seconds more even when the
+cache and process startup are already warm.
+
 ## Run the gates
 
 ```bash
@@ -29,8 +59,8 @@ python -m ruff check jiro
 The image gate runs after `docker build`:
 
 ```bash
-docker build -t jirosearch:0.6.1 .
-python scripts/check_image_size.py --image jirosearch:0.6.1 --limit-mb 500
+docker build -t jirosearch:0.6.3 .
+python scripts/check_image_size.py --image jirosearch:0.6.3 --limit-mb 500
 ```
 
 Exit code `1` means the image is over budget; `2` means Docker or the image is

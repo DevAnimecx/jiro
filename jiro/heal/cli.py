@@ -4,18 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 import typer
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from jiro.config import Settings
-from jiro.db import Database
-from jiro.heal.app import build_heal_manager, prepare_heal_manager
-from jiro.heal.errors import HealError
-from jiro.heal.types import HealOutcome, HealPatch
+if TYPE_CHECKING:
+    from jiro.heal.types import HealOutcome, HealPatch
 
 console = Console()
 
@@ -27,6 +24,10 @@ heal_app = typer.Typer(
 
 
 async def _with_heal(action):
+    from jiro.config import Settings
+    from jiro.db import Database
+    from jiro.heal.app import build_heal_manager, prepare_heal_manager
+
     settings = Settings.load()
     db = Database(settings.db_path)
     await db.connect()
@@ -135,6 +136,8 @@ def heal(
 
         jiro heal --history
     """
+    from jiro.heal.errors import HealError
+
     if history:
         patches = asyncio.run(_with_heal(
             lambda manager: manager.history(scraper, limit=limit)))

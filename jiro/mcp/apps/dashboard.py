@@ -101,10 +101,44 @@ async def trust(server: Any, *, limit: int = 5) -> List[Dict[str, Any]]:
         return []
 
 
+async def receipts(server: Any, *, limit: int = 5) -> List[Dict[str, Any]]:
+    """Recent evidence packets (0.6.3 Receipts) for the dashboard cards."""
+    store = getattr(server, "receipts_store", None)
+    if store is None:
+        return []
+    try:
+        packets = await store.list_packets(limit=limit)
+    except Exception:
+        return []
+    rows: List[Dict[str, Any]] = []
+    for packet in packets:
+        row = dict(packet)
+        row["answer"] = str(row.get("answer") or "")[:240]
+        rows.append(row)
+    return rows
+
+
+async def provenance(server: Any) -> Dict[str, Any]:
+    """Ledger chain status for the dashboard."""
+    ledger = getattr(server, "provenance", None)
+    if ledger is None:
+        return {"chain_valid": None, "ledger_entries": 0}
+    try:
+        chain = await ledger.verify_chain()
+        return {
+            "chain_valid": bool(chain.get("valid")),
+            "ledger_entries": int(chain.get("entries", 0) or 0),
+        }
+    except Exception:
+        return {"chain_valid": None, "ledger_entries": 0}
+
+
 async def snapshot(server: Any) -> Dict[str, Any]:
     engine_rows = await engines(server)
     thread_rows = await threads(server)
     trust_rows = await trust(server)
+    receipt_rows = await receipts(server)
+    provenance_row = await provenance(server)
     try:
         from jiro import __version__
 
@@ -121,6 +155,9 @@ async def snapshot(server: Any) -> Dict[str, Any]:
         "thread_count": len(thread_rows),
         "cache": cache_stats(server),
         "trust": trust_rows,
+        "receipts": receipt_rows,
+        "receipt_count": len(receipt_rows),
+        "provenance": provenance_row,
     }
 
 
@@ -163,6 +200,8 @@ __all__ = [
     "cache_stats",
     "dashboard_html",
     "engines",
+    "provenance",
+    "receipts",
     "snapshot",
     "template",
     "threads",

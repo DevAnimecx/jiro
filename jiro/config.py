@@ -414,7 +414,25 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "retention_days": 365,        # Data retention period
         "auto_purge_enabled": False,  # Automatic cleanup of old data
     },
+    # 0.6.3 Receipts: private collections only read under operator-registered
+    # roots; no request may name an arbitrary server path.
+    "collections": {
+        "enabled": True,
+        "roots": [],                  # list of allowed directories (paths)
+        "max_file_bytes": 2_000_000,
+        "chunk_chars": 900,
+        "chunk_overlap": 150,
+        "max_search_results": 20,
+    },
+    "receipts": {
+        "enabled": True,
+        "default_scope": "web",       # web | collection | both
+        "ledger_retention": "indefinite",
+        "max_claims": 60,
+    },
 }
+
+COLLECTION_ROOTS_ENV = "JIRO_COLLECTION_ROOTS"
 
 
 def interpolate_env(value: Any) -> Any:
@@ -484,6 +502,10 @@ def _plugin_engine_names() -> set:
     except Exception:
         pass
     return names
+
+
+class ConfigNotFoundError(FileNotFoundError):
+    """An explicitly requested config file does not exist."""
 
 
 @dataclass
@@ -729,6 +751,14 @@ class Settings:
         return self.raw.get("audit", {"enabled": True, "log_file": "~/.jiro/audit.log",
                                        "buffer_size": 100, "flush_interval_seconds": 5})
 
+    @property
+    def collections(self) -> Dict[str, Any]:
+        return self.raw.get("collections", {})
+
+    @property
+    def receipts(self) -> Dict[str, Any]:
+        return self.raw.get("receipts", {})
+
     def log_queries(self) -> bool:
         return bool(self.privacy.get("log_queries", False))
 
@@ -756,6 +786,8 @@ class Settings:
                 config_path = default
 
         raw = copy.deepcopy(DEFAULT_CONFIG)
+        if path and (config_path is None or not config_path.exists()):
+            raise ConfigNotFoundError(f"Config file not found: {path}")
         if config_path and config_path.exists():
             with open(config_path, "r", encoding="utf-8") as fh:
                 user_config = yaml.safe_load(fh) or {}

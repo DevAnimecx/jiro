@@ -66,9 +66,17 @@ async def scrape(
 
     if body.recipe:
         from jiro.recipes import RecipeError, apply_recipe
+        recipe_html = raw_html or _raw_html(payload)
+        if not recipe_html:
+            # A cache hit for a non-HTML format (text/markdown) does not carry
+            # the source HTML a CSS/XPath recipe needs; fetch it once here.
+            try:
+                recipe_html, _ = await client.get(body.url, engine="scrape", raw=True)
+            except Exception:
+                recipe_html = ""
         try:
             payload["recipe_result"] = apply_recipe(
-                raw_html or _raw_html(payload), body.recipe, url=body.url
+                recipe_html, body.recipe, url=body.url
             )
         except RecipeError as exc:
             payload["recipe_error"] = exc.message

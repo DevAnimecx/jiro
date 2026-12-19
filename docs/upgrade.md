@@ -1,10 +1,28 @@
-# Upgrade to 0.6.1
+# Upgrade to 0.6.3
 
-0.6.1 is additive for data and breaking for a few configuration and protocol
-assumptions. Read the four items below before you upgrade a box you care about.
+0.6.3 is additive for data, configuration and the wire protocol. Existing
+0.6.0 and 0.6.1 databases open in place; startup creates the new receipts,
+provenance and collections tables without touching existing rows.
 
-Already on 0.6.0? `pip install --upgrade jirosearch==0.6.1` is a drop-in,
-CLI-only upgrade. Skip the rest of this guide.
+```bash
+sqlite3 ~/.jiro/jiro.db ".backup '$HOME/jiro-backup-$(date +%F).db'"
+pip install --upgrade jirosearch==0.6.3
+jiro --version          # jiro v0.6.3
+jiro serve
+```
+
+New surfaces in 0.6.3: `jiro ask "..." --verified`, `jiro verify`,
+`jiro collections ...`, `jiro audit ...`, `/workbench`, and three new MCP tools
+(`ask`, `verify`, `collections`). `jiro connect --profile minimal` limits MCP
+clients to the six verified-answer tools. See [receipts.md](receipts.md) and
+[RELEASE_NOTES.md](../RELEASE_NOTES.md).
+
+## Upgrading from 0.6.0 or 0.5.x (0.6.1 changes)
+
+The 0.6.1 release was breaking for a few configuration and protocol
+assumptions. If you are still on 0.6.0 or 0.5.x, read the notes below before
+you upgrade a box you care about. Upgrading straight to 0.6.3 applies the same
+additive migrations.
 
 ## 1. Back up the database
 
@@ -18,8 +36,8 @@ sqlite3 ~/.jiro/jiro.db ".backup '$HOME/jiro-backup-$(date +%F).db'"
 ## 2. Upgrade
 
 ```bash
-pip install --upgrade jirosearch==0.6.1
-jiro --version          # jiro v0.6.1
+pip install --upgrade jirosearch==0.6.3
+jiro --version          # jiro v0.6.3
 jiro serve              # additive migrations run on startup
 ```
 
@@ -29,7 +47,7 @@ patches, A2A peers and the benchmark cache.
 
 ## 3. Configuration changes
 
-| Setting | 0.5.x | 0.6.1 | Action |
+| Setting | 0.5.x | 0.6.x | Action |
 |---------|-------|-------|--------|
 | `cache.type` | `sqlite`, `memory`, `redis` | `sqlite`, `memory` | Change `redis` to `sqlite` |
 | `cache.path` | Separate cache file | Removed | Delete the key; cache lives in `db.path` |
@@ -87,7 +105,7 @@ shape. `/search` gains `engine_requested`, `engine_substituted` and
 
 ```bash
 docker compose down
-docker compose pull        # or: docker build -t jirosearch:0.6.1 .
+docker compose pull        # or: docker build -t jirosearch:0.6.3 .
 docker compose up -d
 ```
 

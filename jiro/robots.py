@@ -124,6 +124,11 @@ class RobotsManager:
         self._cache: Dict[str, RobotsTxt] = {}
         self._locks: Dict[str, asyncio.Lock] = {}
         self._default_ua = "JiroBot/1.0 (+https://github.com/DevAnimecx/jiro)"
+        try:
+            self._ttl = float(
+                settings.robots_txt.get("cache_ttl_seconds", 3600) or 3600)
+        except Exception:
+            self._ttl = 3600.0
 
     def _get_lock(self, host: str) -> asyncio.Lock:
         if host not in self._locks:
@@ -141,34 +146,36 @@ class RobotsManager:
         # Check memory cache
         if not force_refresh and host in self._cache:
             robots = self._cache[host]
-            if time.time() - robots.fetched_at < 3600:  # 1 hour TTL
+            if time.time() - robots.fetched_at < self._ttl:
                 return robots
 
-        # Check persistent cache
-            if not force_refresh and self.cache is not None:
-                try:
-                    cached = await self.cache.get(f"robots:{host}")
-                    if cached:
-                        rules = [RobotsRule(**r) for r in cached.get("rules", [])]
-                        robots = RobotsTxt(
-                            host=cached["host"],
-                            rules=rules,
-                            sitemaps=cached.get("sitemaps", []),
-                            fetched_at=cached.get("fetched_at", time.time()),
-                            raw=cached.get("raw", ""),
-                        )
-                        if time.time() - robots.fetched_at < 3600:
-                            self._cache[host] = robots
-                            return robots
-                except Exception:
-                    pass
+        # Check persistent cache. This used to be nested under the memory-cache
+        # branch above, so a fresh process (every CLI run) never consulted the
+        # stored robots.txt and re-fetched it on the critical path.
+        if not force_refresh and self.cache is not None:
+            try:
+                cached = await self.cache.get(f"robots:{host}")
+                if cached:
+                    rules = [RobotsRule(**r) for r in cached.get("rules", [])]
+                    robots = RobotsTxt(
+                        host=cached["host"],
+                        rules=rules,
+                        sitemaps=cached.get("sitemaps", []),
+                        fetched_at=cached.get("fetched_at", time.time()),
+                        raw=cached.get("raw", ""),
+                    )
+                    if time.time() - robots.fetched_at < self._ttl:
+                        self._cache[host] = robots
+                        return robots
+            except Exception:
+                pass
 
         # Fetch with lock to avoid duplicate requests
         async with self._get_lock(host):
             # Double-check after acquiring lock
             if not force_refresh and host in self._cache:
                 robots = self._cache[host]
-                if time.time() - robots.fetched_at < 3600:
+                if time.time() - robots.fetched_at < self._ttl:
                     return robots
 
             fetched = await self._fetch_robots(url, host)

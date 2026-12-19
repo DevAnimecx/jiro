@@ -16,7 +16,7 @@ A practical comparison for teams choosing between a **crawler library** and a
 | Watches / change diffs | Yes | No |
 | Self-healing scrapers | Yes | No |
 | Cited research in one command | `jiro agent "..."` | No |
-| MCP server | 26 tools, 2026-07-28 | No (library) |
+| MCP server | 29 tools, 2026-07-28 | No (library) |
 | License | MIT | Apache-2.0 |
 | Cost | $0 + your infrastructure | $0 + your infrastructure |
 

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import html as _html
 import json
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from jiro.scraping.social.base import BaseSocialScraper, SocialPost, SocialProfile, registry
 from jiro.scraping.social.normalizer import build_post, build_profile, normalize_number
@@ -33,44 +34,49 @@ class LinkedInScraper(BaseSocialScraper):
     
     async def scrape_profile(self, username: str) -> SocialProfile:
         """Scrape a LinkedIn profile."""
+        username = username.strip().rstrip("/")
         # Handle different URL formats
         if username.startswith("http"):
             profile_url = username
         elif username.startswith("/"):
             profile_url = f"https://linkedin.com{username}"
+        elif "/" in username:
+            # company/in/... form passed through the identifier field
+            profile_url = f"https://linkedin.com/{username}"
         else:
             profile_url = f"https://linkedin.com/in/{username}"
         
-        html = await self._fetch_html(profile_url)
+        html = await self._fetch_html(profile_url, engine=f"{self.platform}:web")
         return self._extract_profile_from_html(html, profile_url)
     
     async def scrape_company(self, company_id: str) -> SocialProfile:
         """Scrape a LinkedIn company page."""
-        url = f"https://linkedin.com/company/{company_id}"
-        html = await self._fetch_html(url)
+        company_id = company_id.strip().rstrip("/").lstrip("@")
+        if company_id.startswith("http"):
+            url = company_id
+        elif company_id.startswith("/"):
+            url = f"https://linkedin.com{company_id}"
+        elif company_id.startswith("company/"):
+            url = f"https://linkedin.com/{company_id}"
+        else:
+            url = f"https://linkedin.com/company/{company_id}"
+        html = await self._fetch_html(url, engine=f"{self.platform}:web")
         return self._extract_company_from_html(html, url)
     
     async def search(self, query: str, limit: int = 25) -> List[SocialPost]:
         """Search LinkedIn (public web search fallback)."""
-        # LinkedIn requires login for full search
-        # Use public Google search to find LinkedIn content
-        search_url = f"https://www.google.com/search?q=site:linkedin.com {query}"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        }
-        
+        # LinkedIn requires login for full search; Bing indexes public pages.
         try:
-            text, resp = await self.client.get(search_url, engine=self.platform, extra_headers=headers)
-            results = self._parse_search_results(text, limit)
+            results = await self._web_search_posts(query, limit, site="linkedin.com")
             if results:
                 return results
         except Exception:
-            log.debug("silenced fallback", exc_info=True)
+            log.debug("LinkedIn web search failed", exc_info=True)
         
         # Fallback: search LinkedIn's own search page (may redirect to login)
         try:
             search_url = f"https://www.linkedin.com/search/results/people/?keywords={query}"
-            html = await self._fetch_html(search_url)
+            html = await self._fetch_html(search_url, engine=f"{self.platform}:web")
             results = self._parse_linkedin_search(html, limit)
             if results:
                 return results
@@ -142,19 +148,14 @@ class LinkedInScraper(BaseSocialScraper):
     
     def _extract_from_html(self, html: str, url: str) -> SocialPost:
         """Extract post data from HTML using JSON-LD."""
-        # Find JSON-LD scripts
-        json_ld_data = self._extract_json_ld(html)
-        
-        # Look for SocialMediaPosting or Article
         post_data = None
-        for data in json_ld_data:
-            if isinstance(data, dict):
-                types = data.get("@type", [])
-                if isinstance(types, str):
-                    types = [types]
-                if any(t in ["SocialMediaPosting", "Article", "BlogPosting"] for t in types):
-                    post_data = data
-                    break
+        for data in self._iter_ld(html):
+            types = data.get("@type", [])
+            if isinstance(types, str):
+                types = [types]
+            if any(t in ["SocialMediaPosting", "Article", "BlogPosting"] for t in types):
+                post_data = data
+                break
         
         if not post_data:
             # Try to extract from meta tags
@@ -165,20 +166,31 @@ class LinkedInScraper(BaseSocialScraper):
         
         return self._normalize_post(post_data, url)
     
+    def _iter_ld(self, html: str) -> Iterable[Dict[str, Any]]:
+        """Yield JSON-LD objects, descending into @graph and mainEntity."""
+        for data in self._extract_json_ld(html):
+            if not isinstance(data, dict):
+                continue
+            yield data
+            graph = data.get("@graph")
+            if isinstance(graph, list):
+                for child in graph:
+                    if isinstance(child, dict):
+                        yield child
+            main = data.get("mainEntity")
+            if isinstance(main, dict):
+                yield main
+
     def _extract_profile_from_html(self, html: str, url: str) -> SocialProfile:
         """Extract profile data from HTML."""
-        json_ld_data = self._extract_json_ld(html)
-        
-        # Look for Person or ProfilePage
         profile_data = None
-        for data in json_ld_data:
-            if isinstance(data, dict):
-                types = data.get("@type", [])
-                if isinstance(types, str):
-                    types = [types]
-                if "Person" in types or "ProfilePage" in types:
-                    profile_data = data
-                    break
+        for data in self._iter_ld(html):
+            types = data.get("@type", [])
+            if isinstance(types, str):
+                types = [types]
+            if "Person" in types:
+                profile_data = data
+                break
         
         if not profile_data:
             profile_data = self._extract_meta_tags(html)
@@ -190,18 +202,14 @@ class LinkedInScraper(BaseSocialScraper):
     
     def _extract_company_from_html(self, html: str, url: str) -> SocialProfile:
         """Extract company page data from HTML."""
-        json_ld_data = self._extract_json_ld(html)
-        
-        # Look for Organization
         company_data = None
-        for data in json_ld_data:
-            if isinstance(data, dict):
-                types = data.get("@type", [])
-                if isinstance(types, str):
-                    types = [types]
-                if "Organization" in types or "Corporation" in types:
-                    company_data = data
-                    break
+        for data in self._iter_ld(html):
+            types = data.get("@type", [])
+            if isinstance(types, str):
+                types = [types]
+            if any(t in types for t in ("Organization", "Corporation")):
+                company_data = data
+                break
         
         if not company_data:
             company_data = self._extract_meta_tags(html)
@@ -232,36 +240,53 @@ class LinkedInScraper(BaseSocialScraper):
         return results
     
     def _extract_meta_tags(self, html: str) -> Dict[str, Any]:
-        """Extract Open Graph and other meta tags."""
-        data = {}
-        
-        # Open Graph tags
-        og_pattern = r'<meta[^>]*property=["\']og:([^"\']+)["\'][^>]*content=["\']([^"\']*)["\']'
-        for match in re.finditer(og_pattern, html, re.IGNORECASE):
-            data[f"og:{match.group(1)}"] = match.group(2)
-        
-        # Twitter Card tags
-        twitter_pattern = r'<meta[^>]*name=["\']twitter:([^"\']+)["\'][^>]*content=["\']([^"\']*)["\']'
-        for match in re.finditer(twitter_pattern, html, re.IGNORECASE):
-            data[f"twitter:{match.group(1)}"] = match.group(2)
-        
-        # Standard meta tags
-        meta_pattern = r'<meta[^>]*name=["\']([^"\']+)["\'][^>]*content=["\']([^"\']*)["\']'
-        for match in re.finditer(meta_pattern, html, re.IGNORECASE):
-            data[match.group(1)] = match.group(2)
-        
+        """Extract Open Graph and other meta tags (any attribute order)."""
+        data: Dict[str, Any] = {}
+        for tag in re.findall(r"<meta\b[^>]*>", html, re.IGNORECASE):
+            attrs: Dict[str, str] = {}
+            for m in re.finditer(r'([\w:-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', tag):
+                attrs[m.group(1).lower()] = _html.unescape(m.group(2) or m.group(3) or "")
+            key = attrs.get("property") or attrs.get("name")
+            content = attrs.get("content", "")
+            if key and content:
+                data.setdefault(key.lower(), content)
+                if key.lower().startswith("og:"):
+                    data.setdefault(key.lower()[3:], content)
         return data
+    
+    @staticmethod
+    def _image_url(value: Any) -> str:
+        """Pull a URL out of JSON-LD image/logo shapes."""
+        if isinstance(value, str):
+            return value
+        if isinstance(value, dict):
+            return value.get("url", "") or value.get("contentUrl", "") or ""
+        if isinstance(value, list) and value:
+            return LinkedInScraper._image_url(value[0])
+        return ""
+
+    @staticmethod
+    def _clean_username(url: str, kind: str = "in") -> str:
+        match = re.search(rf"/{kind}/([^/?#]+)", url)
+        if match:
+            return match.group(1)
+        match = re.search(r"linkedin\.com/([^/?#]+)", url)
+        return match.group(1) if match else url.rstrip("/").split("/")[-1]
     
     def _normalize_post(self, data: Dict[str, Any], url: str) -> SocialPost:
         """Normalize LinkedIn post."""
+        author_obj = data.get("author")
         author = {
-            "username": data.get("author", {}).get("name", "") if isinstance(data.get("author"), dict) else data.get("author", ""),
-            "display_name": data.get("author", {}).get("name", "") if isinstance(data.get("author"), dict) else data.get("author", ""),
-            "avatar": data.get("author", {}).get("image", "") if isinstance(data.get("author"), dict) else "",
+            "username": author_obj.get("name", "") if isinstance(author_obj, dict) else str(author_obj or ""),
+            "display_name": author_obj.get("name", "") if isinstance(author_obj, dict) else str(author_obj or ""),
+            "avatar": self._image_url(author_obj.get("image")) if isinstance(author_obj, dict) else "",
         }
         
+        interaction = data.get("interactionStatistic")
+        if isinstance(interaction, list) and interaction:
+            interaction = interaction[0]
         engagement = {
-            "likes": normalize_number(data.get("interactionStatistic", {}).get("userInteractionCount")) if isinstance(data.get("interactionStatistic"), dict) else None,
+            "likes": normalize_number(interaction.get("userInteractionCount")) if isinstance(interaction, dict) else None,
             "comments": None,
             "shares": None,
         }
@@ -270,7 +295,7 @@ class LinkedInScraper(BaseSocialScraper):
         if data.get("image"):
             images = data["image"] if isinstance(data["image"], list) else [data["image"]]
             for img in images:
-                img_url = img if isinstance(img, str) else img.get("url", "")
+                img_url = img if isinstance(img, str) else img.get("url", "") or img.get("contentUrl", "")
                 if img_url:
                     media.append({"type": "image", "url": img_url})
         
@@ -278,7 +303,7 @@ class LinkedInScraper(BaseSocialScraper):
             platform="linkedin",
             post_type="post",
             url=url,
-            id=data.get("@id", "") or url.split("/")[-1],
+            id=data.get("@id", "") or url.rstrip("/").split("/")[-1],
             text=data.get("text", "") or data.get("description", "") or data.get("og:description", ""),
             timestamp=data.get("datePublished") or data.get("dateCreated"),
             author=author,
@@ -288,13 +313,12 @@ class LinkedInScraper(BaseSocialScraper):
     
     def _normalize_profile(self, data: Dict[str, Any], url: str) -> SocialProfile:
         """Normalize LinkedIn profile."""
-        # Extract username from URL
-        username = url.split("/in/")[-1].rstrip("/")
+        username = self._clean_username(url, "in")
         
         author = {
             "username": username,
-            "display_name": data.get("name", "") or data.get("og:title", ""),
-            "avatar": data.get("image", "") or data.get("og:image", ""),
+            "display_name": data.get("name", "") or data.get("og:title", "").replace(" | LinkedIn", ""),
+            "avatar": self._image_url(data.get("image")) or data.get("og:image", ""),
             "verified": False,
             "followers": None,
             "bio": data.get("description", "") or data.get("og:description", ""),
@@ -314,29 +338,45 @@ class LinkedInScraper(BaseSocialScraper):
     def _normalize_company(self, data: Dict[str, Any], url: str) -> SocialProfile:
         """Normalize LinkedIn company page."""
         company_name = data.get("name", "") or data.get("og:title", "").replace(" | LinkedIn", "")
+        username = self._clean_username(url, "company")
+        
+        location = ""
+        loc = data.get("location")
+        if isinstance(loc, dict):
+            address = loc.get("address")
+            location = address.get("addressLocality", "") if isinstance(address, dict) else loc.get("name", "")
         
         author = {
-            "username": company_name.lower().replace(" ", "-"),
-            "display_name": company_name,
-            "avatar": data.get("logo", "") or data.get("image", "") or data.get("og:image", ""),
+            "username": username,
+            "display_name": company_name or username,
+            "avatar": self._image_url(data.get("logo")) or self._image_url(data.get("image")) or data.get("og:image", ""),
             "verified": True,
             "followers": None,
             "bio": data.get("description", "") or data.get("og:description", ""),
-            "location": data.get("location", {}).get("address", {}).get("addressLocality", "") if isinstance(data.get("location"), dict) else "",
+            "location": location,
         }
         
         return build_profile(
             platform="linkedin",
-            username=company_name.lower().replace(" ", "-"),
+            username=username,
             url=url,
             profile_data={"author": author, "engagement": {}, "id": data.get("@id", ""), "type": "company"},
         )
     
     async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
         """Get recent activity from a LinkedIn profile."""
-        profile_url = f"https://linkedin.com/in/{username}"
-        html = await self._fetch_html(profile_url, engine=self.platform)
-        return self._parse_timeline(html, profile_url, limit)
+        username = username.strip().rstrip("/")
+        profile_url = username if username.startswith("http") else f"https://linkedin.com/in/{username}"
+        try:
+            html = await self._fetch_html(profile_url, engine=f"{self.platform}:web")
+            results = self._parse_timeline(html, profile_url, limit)
+            if results:
+                return results
+        except Exception as exc:
+            log.debug("LinkedIn timeline HTML failed: %s", exc)
+        return await self._web_search_posts(
+            username, limit, site="linkedin.com", url_must_contain="/posts/"
+        )
 
     def _parse_timeline(self, html: str, base_url: str, limit: int) -> List[SocialPost]:
         """Parse timeline posts from LinkedIn profile HTML."""
@@ -401,6 +441,11 @@ class LinkedInScraper(BaseSocialScraper):
         
         # Post: linkedin.com/feed/update/urn:li:activity:id
         match = re.search(r"feed/update/([^/?]+)", url)
+        if match:
+            return match.group(1)
+        
+        # Post: linkedin.com/posts/slug
+        match = re.search(r"linkedin\.com/posts/([^/?]+)", url)
         if match:
             return match.group(1)
         

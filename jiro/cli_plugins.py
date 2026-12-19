@@ -10,17 +10,6 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from jiro.scraping.engines import registry
-
-# Ensure built-in engines are registered so the plugin CLI works standalone
-# (the orchestrator builds the registry lazily; the CLI must do it eagerly).
-try:
-    from jiro.scraping.parsers import (  # noqa: F401
-        amazon, baidu, bing, brave, duckduckgo, ebay, google, youtube, yandex,
-    )
-except Exception:  # pragma: no cover - defensive
-    pass
-
 console = Console()
 
 plugin_app = typer.Typer(name="plugins", help="Manage search engine plugins")
@@ -31,6 +20,8 @@ def list_plugins(
     json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ) -> None:
     """List all registered engine plugins."""
+    from jiro.scraping.engines import _build_registry
+    registry = _build_registry()
     engines = registry.names()
     metadata = registry.get_all_metadata()
 
@@ -77,6 +68,8 @@ def plugin_info(
     json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ) -> None:
     """Show detailed information about a plugin."""
+    from jiro.scraping.engines import _build_registry
+    registry = _build_registry()
     try:
         meta = registry.get_metadata(name)
         if not meta:
@@ -113,6 +106,8 @@ def discover_plugins(
     json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ) -> None:
     """Discover and load plugins from directories."""
+    from jiro.scraping.engines import _build_registry
+    registry = _build_registry()
     loaded = registry.discover_plugins(plugin_dirs)
 
     if json_output:
@@ -136,6 +131,8 @@ def validate_plugin(
     config: Optional[str] = typer.Option(None, "--config", "-c", help="Config JSON file"),
 ) -> None:
     """Validate a plugin's configuration."""
+    from jiro.scraping.engines import _build_registry
+    registry = _build_registry()
     try:
         engine_cls = registry.get(name)
         engine = engine_cls(None, None)  # type: ignore
@@ -336,6 +333,7 @@ registry.register({name.capitalize()}Engine)
         console.print(f"[red]File {output_path} already exists[/red]")
         raise typer.Exit(1)
 
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(template)
     console.print(f"[green]Created plugin scaffold at {output_path}[/green]")
     console.print("\nTo use this plugin:")

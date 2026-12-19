@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import json as _json
 import random
 import time
 import urllib.parse
@@ -416,21 +417,24 @@ class ScrapingClient:
         """Initialize the client (load persisted cookies)."""
         await self.cookie_jar.load()
 
-    async def _get_curl_session(self, engine: str) -> Any:
+    async def _get_curl_session(self, engine: str, impersonate: Optional[str] = None) -> Any:
         """Get or create a curl_cffi AsyncSession with browser impersonation.
 
         Uses the stealth engine for TLS/JA3 fingerprint rotation, cycling
         through Chrome/Firefox/Safari profiles per request to avoid detection.
+        Some hosts reject a specific TLS fingerprint (Yahoo answers Chrome
+        impersonation with HTTP 500), so callers can pin a profile.
         """
-        if engine not in self._curl_sessions:
+        key = f"{engine}#{impersonate}" if impersonate else engine
+        if key not in self._curl_sessions:
             from jiro.stealth import get_impersonation_profile
-            profile = get_impersonation_profile()
+            profile = impersonate or get_impersonation_profile()
             session: Any = CurlAsyncSession(
                 impersonate=profile,  # type: ignore[arg-type]
                 timeout=self.timeout,
             )
-            self._curl_sessions[engine] = session
-        return self._curl_sessions[engine]
+            self._curl_sessions[key] = session
+        return self._curl_sessions[key]
 
     async def client(self) -> Any:
         """Get httpx client (fallback when curl_cffi unavailable)."""
@@ -527,7 +531,9 @@ class ScrapingClient:
                   params: Optional[Dict[str, Any]] = None,
                   extra_headers: Optional[Dict[str, str]] = None,
                   headers: Optional[Dict[str, str]] = None,
-                  raw: bool = False) -> Tuple[str, Any]:
+                  raw: bool = False,
+                  timeout: Optional[float] = None,
+                  impersonate: Optional[str] = None) -> Tuple[str, Any]:
         """GET with retries + backoff + proxy rotation + block detection.
 
         ``engine`` defaults to ``"social"`` for backward-compatibility with
@@ -547,7 +553,8 @@ class ScrapingClient:
             if self._respect_robots:
                 await self._enforce_robots(url)
 
-        if self.breaker.is_open(engine):
+        breaker_key = self._breaker_key(engine, url)
+        if self.breaker.is_open(breaker_key):
             raise EngineBlockedError(
                 f"engine '{engine}' circuit open (recent failures); cooling down",
                 details={"engine": engine},
@@ -567,10 +574,17 @@ class ScrapingClient:
 
         for attempt in range(self.retries + 1):
             try:
-                response = await self._do_request(
-                    url, params=params, engine=engine,
-                    extra_headers=extra_headers, proxy=proxy,
-                )
+                request_kwargs: Dict[str, Any] = {
+                    "params": params,
+                    "engine": engine,
+                    "extra_headers": extra_headers,
+                    "proxy": proxy,
+                }
+                if timeout is not None:
+                    request_kwargs["timeout"] = timeout
+                if impersonate is not None:
+                    request_kwargs["impersonate"] = impersonate
+                response = await self._do_request(url, **request_kwargs)
             except (EngineBlockedError, EngineError, EngineTimeoutError):
                 raise
             except httpx.TimeoutException:
@@ -594,7 +608,7 @@ class ScrapingClient:
                 except EngineBlockedError:
                     if proxy:
                         self.proxies.record_failure(proxy)
-                    self.breaker.record_failure(engine)
+                    self.breaker.record_failure(breaker_key)
                     raise
                 # Validate redirect target to prevent SSRF via redirect chain
                 try:
@@ -603,7 +617,7 @@ class ScrapingClient:
                     raise
                 except Exception:
                     pass  # non-critical; log but don't fail the request
-                self.breaker.record_success(engine)
+                self.breaker.record_success(breaker_key)
                 return (response.text, response)
 
             if proxy:
@@ -619,8 +633,23 @@ class ScrapingClient:
                 await asyncio.sleep(delay)
 
         assert last_error is not None
-        self.breaker.record_failure(engine)
+        self.breaker.record_failure(breaker_key)
         raise last_error
+
+    @staticmethod
+    def _breaker_key(engine: str, url: str) -> str:
+        """Scope the circuit breaker to one engine host.
+
+        Social scrapers use several fallback hosts for the same platform
+        (old.reddit, www.reddit, arctic-shift, fxtwitter, ...). Sharing one
+        breaker key made a blocked first backend open the circuit for every
+        healthy fallback, so key on the host as well as the engine name.
+        """
+        try:
+            host = urllib.parse.urlparse(url).netloc.lower()
+        except Exception:
+            host = ""
+        return f"{engine}@{host}" if host else engine
 
     async def post(self, url: str, *, engine: str = "social",
                    data: Optional[Dict[str, Any]] = None,
@@ -635,7 +664,8 @@ class ScrapingClient:
         if headers and not extra_headers:
             extra_headers = headers
 
-        if self.breaker.is_open(engine):
+        breaker_key = self._breaker_key(engine, url)
+        if self.breaker.is_open(breaker_key):
             raise EngineBlockedError(
                 f"engine '{engine}' circuit open (recent failures); cooling down",
                 details={"engine": engine},
@@ -675,7 +705,7 @@ class ScrapingClient:
                 except EngineBlockedError:
                     if proxy:
                         self.proxies.record_failure(proxy)
-                    self.breaker.record_failure(engine)
+                    self.breaker.record_failure(breaker_key)
                     raise
                 try:
                     await self._validate_response_url(url, response)
@@ -683,7 +713,7 @@ class ScrapingClient:
                     raise
                 except Exception:
                     pass
-                self.breaker.record_success(engine)
+                self.breaker.record_success(breaker_key)
                 return (response.text, response)
 
             if proxy:
@@ -698,7 +728,7 @@ class ScrapingClient:
                 await asyncio.sleep(delay)
 
         assert last_error is not None
-        self.breaker.record_failure(engine)
+        self.breaker.record_failure(breaker_key)
         raise last_error
 
     async def _do_request_post(self, url: str, *, data, json, params,
@@ -719,7 +749,7 @@ class ScrapingClient:
         """POST via curl_cffi."""
         session = await self._get_curl_session(engine)
         h = await self._headers(engine, extra_headers)
-        body = json if json is not None else data
+        body = _json.dumps(json) if json is not None else data
         content_type = "application/json" if json is not None else "application/x-www-form-urlencoded"
         h["Content-Type"] = content_type
         resp = await session.post(url, data=body, headers=h, params=params,
@@ -759,8 +789,9 @@ class ScrapingClient:
             return
         scheme = parsed.scheme or "https"
         now = time.time()
-        if host in self._robots_cache:
-            allowed, expires = self._robots_cache[host]
+        cached = self._robots_cache.get(host)
+        if cached is not None:
+            allowed, expires = cached
             if expires > now:
                 if not allowed and self._robots_strict:
                     raise ScrapeError(
@@ -768,6 +799,11 @@ class ScrapingClient:
                         status_code=403, details={"host": host},
                     )
                 return
+        if not self._robots_strict:
+            # Non-strict robots checking is advisory only: never add a second
+            # network round-trip (and multi-second timeout) to every scrape
+            # just to log a rule we would not enforce anyway.
+            return
         try:
             robots_url = f"{scheme}://{host}/robots.txt"
             import httpx as _httpx
@@ -797,19 +833,25 @@ class ScrapingClient:
 
     async def _do_request(self, url: str, *, params: Optional[Dict[str, Any]],
                           engine: str, extra_headers: Optional[Dict[str, str]],
-                          proxy: Optional[str]) -> Any:
+                          proxy: Optional[str],
+                          timeout: Optional[float] = None,
+                          impersonate: Optional[str] = None) -> Any:
         """Route request through curl_cffi (preferred) or httpx (fallback)."""
         if _CURL_CFFI_AVAILABLE:
             return await self._request_curl(url, params=params, engine=engine,
-                                            extra_headers=extra_headers, proxy=proxy)
+                                            extra_headers=extra_headers, proxy=proxy,
+                                            timeout=timeout, impersonate=impersonate)
         return await self._request_httpx(url, params=params, engine=engine,
-                                         extra_headers=extra_headers, proxy=proxy)
+                                         extra_headers=extra_headers, proxy=proxy,
+                                         timeout=timeout)
 
     async def _request_curl(self, url: str, *, params: Optional[Dict[str, Any]],
                             engine: str, extra_headers: Optional[Dict[str, str]],
-                            proxy: Optional[str]) -> Any:
+                            proxy: Optional[str],
+                            timeout: Optional[float] = None,
+                            impersonate: Optional[str] = None) -> Any:
         """Request via curl_cffi with TLS fingerprint impersonation."""
-        session = await self._get_curl_session(engine)
+        session = await self._get_curl_session(engine, impersonate)
         headers = await self._headers(engine, extra_headers)
         # Simulate referer chain
         chain = _REFERER_CHAINS.get(engine, [])
@@ -821,7 +863,7 @@ class ScrapingClient:
         # has proven unreliable here, and an origin that never responds would
         # otherwise hang the caller indefinitely.
         resp = await session.get(url, params=params, headers=headers, proxy=proxy,
-                                 timeout=self.timeout)
+                                 timeout=timeout if timeout is not None else self.timeout)
         latency_ms = (time.monotonic() - start) * 1000
 
         # Update cookie jar from response
@@ -866,14 +908,16 @@ class ScrapingClient:
 
     async def _request_httpx(self, url: str, *, params: Optional[Dict[str, Any]],
                              engine: str, extra_headers: Optional[Dict[str, str]],
-                             proxy: Optional[str]) -> Any:
+                             proxy: Optional[str],
+                             timeout: Optional[float] = None) -> Any:
         """Request via httpx (fallback)."""
         client = await self.client()
         headers = await self._headers(engine, extra_headers)
+        req_timeout = timeout if timeout is not None else self.timeout
         if proxy:
             proxy_client = await self._proxy_client(proxy)
-            return await proxy_client.get(url, params=params, headers=headers)
-        return await client.get(url, params=params, headers=headers)
+            return await proxy_client.get(url, params=params, headers=headers, timeout=req_timeout)
+        return await client.get(url, params=params, headers=headers, timeout=req_timeout)
 
     async def get_rendered(self, url: str, *, engine: str,
                            params: Optional[Dict[str, Any]] = None) -> str:

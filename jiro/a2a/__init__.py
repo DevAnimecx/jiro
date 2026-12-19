@@ -13,45 +13,46 @@ is an optional convenience.
 * :mod:`jiro.a2a.cli` - ``jiro network ...``
 """
 
-from jiro.a2a.delegate import (
-    A2AClient,
-    choose_tool,
-    delegate_task,
-    execute_local,
-    extract_engines,
-    extract_sources,
-    extract_trust,
-    unwrap_tool_result,
-)
-from jiro.a2a.discovery import (
-    Peer,
-    PeerRegistry,
-    discover_mdns,
-    mdns_available,
-    normalise_url,
-    probe,
-    url_from_service,
-)
-from jiro.a2a.protocol import (
-    CARD_PATH,
-    PROTOCOL,
-    TASKS_PATH,
-    A2AError,
-    A2ARoleError,
-    A2AValidationError,
-    AgentCard,
-    Provenance,
-    TaskRequest,
-    TaskResult,
-)
-from jiro.a2a.roles import (
-    DEFAULT_ROLES,
-    ROLES,
-    Role,
-    normalise_role,
-    normalise_roles,
-    tools_for,
-)
+from jiro._lazy import lazy_exports
+
+_DELEGATE = "jiro.a2a.delegate"
+_DISCOVERY = "jiro.a2a.discovery"
+_PROTOCOL = "jiro.a2a.protocol"
+_ROLES = "jiro.a2a.roles"
+
+lazy_exports(globals(), {
+    "A2AClient": _DELEGATE,
+    "choose_tool": _DELEGATE,
+    "delegate_task": _DELEGATE,
+    "execute_local": _DELEGATE,
+    "extract_engines": _DELEGATE,
+    "extract_sources": _DELEGATE,
+    "extract_trust": _DELEGATE,
+    "unwrap_tool_result": _DELEGATE,
+    "Peer": _DISCOVERY,
+    "PeerRegistry": _DISCOVERY,
+    "discover_mdns": _DISCOVERY,
+    "mdns_available": _DISCOVERY,
+    "normalise_url": _DISCOVERY,
+    "probe": _DISCOVERY,
+    "url_from_service": _DISCOVERY,
+    "CARD_PATH": _PROTOCOL,
+    "PROTOCOL": _PROTOCOL,
+    "TASKS_PATH": _PROTOCOL,
+    "A2AError": _PROTOCOL,
+    "A2ARoleError": _PROTOCOL,
+    "A2AValidationError": _PROTOCOL,
+    "AgentCard": _PROTOCOL,
+    "Provenance": _PROTOCOL,
+    "TaskRequest": _PROTOCOL,
+    "TaskResult": _PROTOCOL,
+    "DEFAULT_ROLES": _ROLES,
+    "ROLES": _ROLES,
+    "Role": _ROLES,
+    "normalise_role": _ROLES,
+    "normalise_roles": _ROLES,
+    "tools_for": _ROLES,
+})
 
 __all__ = [
     "A2AClient",

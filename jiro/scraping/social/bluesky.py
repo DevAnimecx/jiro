@@ -24,8 +24,12 @@ class BlueskyScraper(BaseSocialScraper):
     rate_limit_rpm = 100
     requires_auth = False
     
-    BASE_URL = "https://public.api.bsky.app"
+    BASE_URL = "https://api.bsky.app"
     PDS_URL = "https://bsky.social"  # Default PDS
+
+    def __init__(self, client, settings):
+        super().__init__(client, settings)
+        self._handle_cache: Dict[str, str] = {}
     
     async def scrape_post(self, url: str) -> SocialPost:
         """Scrape a Bluesky post (record)."""
@@ -35,8 +39,11 @@ class BlueskyScraper(BaseSocialScraper):
         if not match:
             raise ValueError("Invalid Bluesky post URL format")
         
-        did = match.group(1)
+        actor = match.group(1)
         rkey = match.group(2)
+        did = await self._resolve_handle(actor)
+        if not did:
+            raise ValueError(f"Could not resolve Bluesky actor: {actor}")
         
         return await self._get_post(did, rkey, url)
     
@@ -73,20 +80,29 @@ class BlueskyScraper(BaseSocialScraper):
         """Get user's timeline (requires auth - not implemented for public)."""
         # This would require authentication
         raise NotImplementedError("Timeline requires authentication")
+
+    async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
+        """Get a user's public feed."""
+        return await self.get_author_feed(username, limit)
     
     async def search(self, query: str, limit: int = 25) -> List[SocialPost]:
         """Search Bluesky posts."""
-        url = f"{self.BASE_URL}/xrpc/app.bsky.feed.searchPosts"
-        params = {"q": query, "limit": limit}
-        data = await self._fetch_json(url, params=params)
+        try:
+            url = f"{self.BASE_URL}/xrpc/app.bsky.feed.searchPosts"
+            params = {"q": query, "limit": limit}
+            data = await self._fetch_json(url, params=params)
+            
+            posts = data.get("posts", [])
+            results = []
+            for post in posts:
+                post_url = f"https://bsky.app/profile/{post.get('author', {}).get('did', '')}/post/{post.get('uri', '').split('/')[-1]}"
+                results.append(self._normalize_post(post, post_url))
+            if results:
+                return results
+        except Exception as exc:
+            log.debug("Bluesky native search failed: %s", exc)
         
-        posts = data.get("posts", [])
-        results = []
-        for post in posts:
-            post_url = f"https://bsky.app/profile/{post.get('author', {}).get('did', '')}/post/{post.get('uri', '').split('/')[-1]}"
-            results.append(self._normalize_post(post, post_url))
-        
-        return results
+        return await self._web_search_posts(query, limit, site="bsky.app", url_must_contain="/post/")
     
     async def get_post_thread(self, url: str) -> Dict[str, Any]:
         """Get full thread for a post."""
@@ -96,6 +112,9 @@ class BlueskyScraper(BaseSocialScraper):
         
         did = match.group(1)
         rkey = match.group(2)
+        resolved = await self._resolve_handle(did)
+        if resolved:
+            did = resolved
         uri = f"at://{did}/app.bsky.feed.post/{rkey}"
         
         thread_url = f"{self.BASE_URL}/xrpc/app.bsky.feed.getPostThread"
@@ -105,16 +124,22 @@ class BlueskyScraper(BaseSocialScraper):
         return data.get("thread", {})
     
     async def _resolve_handle(self, handle: str) -> Optional[str]:
-        """Resolve handle to DID."""
+        """Resolve handle to DID (cached)."""
         # Handle can be a DID (did:plc:...) or a handle (user.bsky.social)
         if handle.startswith("did:"):
             return handle
+        handle = handle.lstrip("@")
+        if handle in self._handle_cache:
+            return self._handle_cache[handle]
         
         url = f"{self.BASE_URL}/xrpc/com.atproto.identity.resolveHandle"
         params = {"handle": handle}
         try:
             data = await self._fetch_json(url, params=params)
-            return data.get("did")
+            did = data.get("did")
+            if did:
+                self._handle_cache[handle] = did
+            return did
         except Exception:
             return None
     

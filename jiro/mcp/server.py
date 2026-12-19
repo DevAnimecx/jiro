@@ -26,7 +26,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from jiro.ai.agent import Agent
 from jiro.ai.llm import LLM
-from jiro.ai.tools import mcp_tools
+from jiro.ai.tools import MCP_MINIMAL_TOOLS, mcp_tools, resolve_mcp_profile
 from jiro.auth import AuthManager
 from jiro.cache import CacheManager
 from jiro.config import Settings
@@ -325,6 +325,11 @@ class JiroMCPServer:
         self.threads: Optional[Any] = None
         self.watch: Optional[Any] = None
         self._watch_task: Optional[Any] = None
+        # 0.6.3 "Receipts": verified answers, provenance ledger, private collections.
+        self.collections: Optional[Any] = None
+        self.receipts_store: Optional[Any] = None
+        self.provenance: Optional[Any] = None
+        self.receipts: Optional[Any] = None
         # Durable tasks submitted over MCP live in one owner namespace.
         self.task_owner = "mcp"
         self._negotiated_version: str = PROTOCOL_VERSION
@@ -353,8 +358,30 @@ class JiroMCPServer:
         self.web_query = build_web_query_executor(
             self.settings, self.db, self.orchestrator, scraper=self.client)
         llm = LLM(self.settings)
-        self.agent = Agent(self.settings, self.orchestrator,
-                           self._scrape_for_agent(), llm)
+        scrape_fn = self._scrape_for_agent()
+        self.agent = Agent(self.settings, self.orchestrator, scrape_fn, llm)
+
+        # 0.6.3 "Receipts": shared collections, ledger and verified-answer service.
+        from jiro.collections import CollectionsService
+        from jiro.receipts import (
+            ProvenanceLedger,
+            ReceiptsService,
+            ReceiptsStore,
+        )
+
+        self.collections = CollectionsService(
+            self.db, self.settings, scraper=scrape_fn)
+        self.receipts_store = ReceiptsStore(self.db)
+        self.provenance = ProvenanceLedger(
+            self.db,
+            retention=str((self.settings.receipts or {}).get(
+                "ledger_retention", "indefinite")),
+        )
+        self.receipts = ReceiptsService(
+            self.settings, agent=self.agent, orchestrator=self.orchestrator,
+            db=self.db, store=self.receipts_store, ledger=self.provenance,
+            collections=self.collections,
+        )
 
         # Durable task runtime, scoped to a single owner bucket.
         #
@@ -612,8 +639,8 @@ class JiroMCPServer:
             # fall back to our newest supported version
             self._negotiated_version = PROTOCOL_VERSION
         log.info("client connected",
-                 extra={"name": client_info.get("name", "unknown"),
-                        "version": client_info.get("version", "unknown"),
+                 extra={"client_name": client_info.get("name", "unknown"),
+                        "client_version": client_info.get("version", "unknown"),
                         "protocol": self._negotiated_version})
         return {
             "protocolVersion": self._negotiated_version,
@@ -871,6 +898,14 @@ class JiroMCPServer:
                            data={"received": type(args).__name__})
         progress = progress or ProgressReporter()
 
+        if resolve_mcp_profile() == "minimal" and name not in MCP_MINIMAL_TOOLS:
+            raise MCPError(
+                INVALID_PARAMS,
+                f"tool '{name}' is not exposed by the minimal MCP profile",
+                data={"profile": "minimal",
+                      "available_tools": list(MCP_MINIMAL_TOOLS)},
+            )
+
         if name == "search":
             return await self._tool_search(args, progress)
         elif name == "get_context":
@@ -919,6 +954,12 @@ class JiroMCPServer:
             return await self._tool_research_thread(args, progress)
         elif name == "dashboard":
             return await self._tool_dashboard(args, progress)
+        elif name == "ask":
+            return await self._tool_ask(args, progress)
+        elif name == "verify":
+            return await self._tool_verify(args, progress)
+        elif name == "collections":
+            return await self._tool_collections(args, progress)
         elif name == "list_engines":
             return await self._tool_list_engines(args, progress)
         elif name == "list_social_platforms":
@@ -949,6 +990,9 @@ class JiroMCPServer:
                                    {"name": "task_status", "description": "Check a durable task's state and result"},
                                    {"name": "task_cancel", "description": "Cancel a durable task"},
                                    {"name": "research_thread", "description": "Create, steer and collect a persistent research thread"},
+                                   {"name": "ask", "description": "Ask a question and get a verified answer with receipts"},
+                                   {"name": "verify", "description": "Verify a claim or re-verify a stored evidence packet"},
+                                   {"name": "collections", "description": "Manage and search private local collections (BM25)"},
                                    {"name": "list_engines", "description": "List all search engines"},
                                    {"name": "list_social_platforms", "description": "List social platforms"},
                                ]
@@ -2216,6 +2260,274 @@ class JiroMCPServer:
             payload = await handle_action(self, action, args)
         except ValueError as exc:
             raise MCPError(INVALID_PARAMS, str(exc)) from exc
+        result = self._text_result(payload)
+        result["structuredContent"] = payload
+        return result
+
+    # --------------------------------------- 0.6.3 receipts / verify / collections
+    def _receipts_summary(self, packet: Dict[str, Any]) -> str:
+        counts = packet.get("counts") or {}
+        lines = [
+            f"Status: {packet.get('status', '')} · "
+            f"{counts.get('verified', 0)} verified / {counts.get('partial', 0)} partial / "
+            f"{counts.get('unsupported', 0)} unsupported · "
+            f"packet {packet.get('id', '')}",
+            packet.get("answer", ""),
+            "",
+            "Receipts:",
+        ]
+        for claim in (packet.get("claims") or [])[:12]:
+            receipt = claim.get("receipt") or {}
+            quote = (receipt.get("quote") or "").replace("\n", " ")[:160]
+            source = receipt.get("title") or receipt.get("url") or ""
+            line = f"- [{claim.get('status', '')}] {claim.get('text', '')}"
+            if quote:
+                line += f'\n  quote: "{quote}"'
+            if source:
+                line += f"\n  source: {source}"
+            if receipt.get("snapshot_hash"):
+                line += f"\n  snapshot: {receipt['snapshot_hash']}"
+            lines.append(line)
+        if packet.get("refusal"):
+            refusal = packet["refusal"]
+            lines.append(
+                f"Refusal: {refusal.get('reason', '')} — {refusal.get('message', '')}")
+        if packet.get("ledger_seq") is not None:
+            lines.append(f"Ledger seq: {packet['ledger_seq']}")
+        return "\n".join(lines)
+
+    def _verify_summary(self, result: Dict[str, Any]) -> str:
+        header = f"Status: {result.get('status', '')}"
+        if result.get("packet_id"):
+            header += f" · packet {result['packet_id']}"
+        if result.get("claim_id"):
+            header += f" · claim {result['claim_id']}"
+        lines = [header]
+        if result.get("quote_valid") is not None:
+            lines.append(f"Quote span valid: {bool(result.get('quote_valid'))}")
+        if result.get("packet_hash_valid") is not None:
+            lines.append(f"Packet hash valid: {bool(result.get('packet_hash_valid'))}")
+        if result.get("confidence") is not None:
+            lines.append(f"Confidence: {result.get('confidence')}")
+        receipt = result.get("receipt") or {}
+        if receipt:
+            lines.append(f"Quote: \"{(receipt.get('quote') or '')[:240]}\"")
+            if receipt.get("url"):
+                lines.append(f"Source: {receipt['url']}")
+            if receipt.get("snapshot_hash"):
+                lines.append(f"Snapshot: {receipt['snapshot_hash']}")
+        refusal = result.get("refusal")
+        if refusal:
+            lines.append(
+                f"Refusal: {refusal.get('reason', '')} — {refusal.get('message', '')}")
+        flags = result.get("flags") or []
+        if flags:
+            lines.append("Flags: " + ", ".join(str(flag) for flag in flags))
+        if result.get("ledger_seq") is not None:
+            lines.append(f"Ledger seq: {result['ledger_seq']}")
+        return "\n".join(lines)
+
+    async def _tool_ask(self, args: Dict[str, Any],
+                        progress: ProgressReporter) -> Dict[str, Any]:
+        query = self._require_query(args, "query", "q")
+        scope = str(args.get("scope") or "web").strip().lower()
+        if scope not in ("web", "collection", "both"):
+            raise MCPError(INVALID_PARAMS,
+                           "scope must be one of: web, collection, both")
+        max_sources = self._validate_int(args, "max_sources", 5, 1, 20)
+        collection_ids = args.get("collection_ids") or []
+        if not isinstance(collection_ids, list):
+            raise MCPError(INVALID_PARAMS,
+                           "collection_ids must be a list of collection ids")
+        if self.receipts is None:
+            raise MCPError(INTERNAL_ERROR, "receipts service not initialized")
+        if progress.enabled:
+            progress.report(0.1, total=1.0,
+                            message=f"asking ({scope}): {query[:80]}")
+        packet = await self.receipts.ask(
+            query, max_sources=max_sources, scope=scope,
+            collection_ids=[str(c) for c in collection_ids],
+            principal="mcp",
+        )
+        if progress.enabled:
+            progress.report(1.0, total=1.0,
+                            message=f"status: {packet.get('status', '')}")
+        result = self._text_result(packet, summary=self._receipts_summary(packet))
+        result["structuredContent"] = packet
+        return result
+
+    async def _tool_verify(self, args: Dict[str, Any],
+                           progress: ProgressReporter) -> Dict[str, Any]:
+        claim = args.get("claim")
+        packet_id = args.get("packet_id")
+        claim_id = args.get("claim_id")
+        if not claim and not packet_id:
+            raise MCPError(INVALID_PARAMS,
+                           "provide either 'claim' or 'packet_id' (with optional 'claim_id')")
+        scope = args.get("scope")
+        if scope is not None:
+            scope = str(scope).strip().lower()
+            if scope not in ("web", "collection", "both"):
+                raise MCPError(INVALID_PARAMS,
+                               "scope must be one of: web, collection, both")
+        max_sources = self._validate_int(args, "max_sources", 4, 1, 10)
+        collection_ids = args.get("collection_ids") or []
+        if not isinstance(collection_ids, list):
+            raise MCPError(INVALID_PARAMS,
+                           "collection_ids must be a list of collection ids")
+        if self.receipts is None:
+            raise MCPError(INTERNAL_ERROR, "receipts service not initialized")
+        if progress.enabled:
+            progress.report(0.1, total=1.0, message="verifying against snapshots")
+        result = await self.receipts.verify(
+            claim=str(claim) if claim else None,
+            packet_id=str(packet_id) if packet_id else None,
+            claim_id=str(claim_id) if claim_id else None,
+            scope=scope,
+            collection_ids=[str(c) for c in collection_ids],
+            max_sources=max_sources, principal="mcp",
+        )
+        if progress.enabled:
+            progress.report(1.0, total=1.0,
+                            message=f"status: {result.get('status', '')}")
+        payload = self._text_result(result, summary=self._verify_summary(result))
+        payload["structuredContent"] = result
+        return payload
+
+    async def _tool_collections(self, args: Dict[str, Any],
+                                progress: ProgressReporter) -> Dict[str, Any]:
+        service = self.collections
+        if service is None:
+            raise MCPError(INTERNAL_ERROR, "collections service not initialized")
+        action = str(args.get("action") or "list").strip().lower()
+        limit = self._validate_int(args, "limit", 10, 1, 50)
+        collection_id = str(args.get("collection_id") or "").strip()
+
+        def require_collection() -> str:
+            if not collection_id:
+                raise MCPError(
+                    INVALID_PARAMS,
+                    f"'collection_id' is required for action '{action}'")
+            return collection_id
+
+        async def record_ledger(event_type: str, **fields: Any) -> Any:
+            if self.provenance is None:
+                return None
+            try:
+                return await self.provenance.append(
+                    event_type=event_type, principal="mcp", **fields)
+            except Exception:
+                return None
+
+        if action == "list":
+            collections = await service.list_collections()
+            payload: Dict[str, Any] = {
+                "collections": collections,
+                "count": len(collections),
+                "roots": service.roots(),
+            }
+        elif action == "create":
+            name = str(args.get("name") or "").strip()
+            if not name:
+                raise MCPError(INVALID_PARAMS,
+                               "'name' is required for action 'create'")
+            coll = await service.create_collection(
+                name, description=str(args.get("description") or ""),
+                owner_key_id="mcp")
+            payload = {"collection": coll}
+        elif action in ("ingest_text", "ingest_file", "ingest_url"):
+            cid = require_collection()
+            if action == "ingest_text":
+                text = str(args.get("text") or "")
+                if not text.strip():
+                    raise MCPError(
+                        INVALID_PARAMS,
+                        "'text' is required for action 'ingest_text'")
+                payload = await service.ingest_text(
+                    cid, text, title=str(args.get("title") or ""))
+            elif action == "ingest_file":
+                path = str(args.get("path") or "").strip()
+                if not path:
+                    raise MCPError(
+                        INVALID_PARAMS,
+                        "'path' is required for action 'ingest_file'")
+                payload = await service.ingest_file(cid, path)
+            else:
+                url = str(args.get("url") or "").strip()
+                if not url:
+                    raise MCPError(
+                        INVALID_PARAMS,
+                        "'url' is required for action 'ingest_url'")
+                payload = await service.ingest_url(
+                    cid, url, title=str(args.get("title") or ""))
+            doc = payload.get("document") or {}
+            await record_ledger(
+                "collection_ingest", query="", scope="collection",
+                engine_requested="collection",
+                engine_served=str(doc.get("source_type") or "document"),
+                collection_ids=[cid],
+                document_ids=[doc.get("id", "")] if doc.get("id") else [],
+                urls=[str(doc.get("uri"))] if doc.get("uri") else [],
+                snapshot_hashes=[str(doc.get("content_sha256"))]
+                if doc.get("content_sha256") else [],
+                details={"status": payload.get("status", ""),
+                         "title": doc.get("title", ""), "via": "mcp"},
+            )
+        elif action == "search":
+            query = self._require_query(args, "query", "q")
+            accessible = await service.list_collections()
+            ids = [item["id"] for item in accessible]
+            if collection_id:
+                if collection_id not in ids:
+                    raise MCPError(INVALID_PARAMS,
+                                   f"collection not found: {collection_id}")
+                ids = [collection_id]
+            if not ids:
+                payload = {"query": query, "count": 0, "results": [],
+                           "collections_searched": 0, "ledger_seq": None}
+            else:
+                hits = await service.search(query, collection_ids=ids, limit=limit)
+                entry = None
+                if hits:
+                    entry = await record_ledger(
+                        "collection_search", query=query, scope="collection",
+                        engine_requested="collection", engine_served="sqlite-fts5",
+                        collection_ids=ids,
+                        document_ids=[h.get("document_id", "") for h in hits],
+                        urls=[h.get("uri", "") for h in hits if h.get("uri")],
+                        snapshot_hashes=[h.get("content_sha256", "") for h in hits
+                                         if h.get("content_sha256")],
+                        details={"status": "ok", "hits": len(hits), "via": "mcp"},
+                    )
+                payload = {"query": query, "count": len(hits), "results": hits,
+                           "collections_searched": len(ids),
+                           "ledger_seq": entry["seq"] if entry else None}
+        elif action == "documents":
+            cid = require_collection()
+            docs = await service.list_documents(cid)
+            payload = {"collection_id": cid, "count": len(docs),
+                       "documents": docs}
+        elif action == "delete_document":
+            cid = require_collection()
+            document_id = str(args.get("document_id") or "").strip()
+            if not document_id:
+                raise MCPError(
+                    INVALID_PARAMS,
+                    "'document_id' is required for action 'delete_document'")
+            await service.delete_document(cid, document_id)
+            payload = {"deleted": True, "collection_id": cid,
+                       "document_id": document_id}
+        elif action == "delete":
+            cid = require_collection()
+            await service.delete_collection(cid)
+            payload = {"deleted": True, "id": cid}
+        else:
+            raise MCPError(
+                INVALID_PARAMS, f"unknown collections action: {action}",
+                data={"allowed": ["list", "create", "ingest_text", "ingest_file",
+                                  "ingest_url", "search", "documents",
+                                  "delete_document", "delete"]},
+            )
         result = self._text_result(payload)
         result["structuredContent"] = payload
         return result

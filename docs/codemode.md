@@ -2,9 +2,10 @@
 
 Code Mode is the interaction model where the agent writes a short program
 against a handful of function stubs instead of receiving every tool schema up
-front. Jiro ships 26 MCP tools; pasting 26 JSON schemas into a prompt is waste.
+front. Jiro ships 29 MCP tools; pasting 29 JSON schemas into a prompt is waste.
 Code Mode turns them into `jiro.search(...)`, `jiro.scrape(...)`,
-`jiro.web_query(...)` and 22 more functions that the agent calls from code.
+`jiro.web_query(...)` and one function per remaining tool that the agent calls
+from code.
 
 Jiro does not need a new server for this. The stubs call the same MCP endpoint
 ([MCP 2026-07-28](mcp.md)) through a narrow bridge, so a Code Mode agent sees
@@ -13,7 +14,7 @@ exactly the same tools as every other MCP client.
 ## Step 1 - install and start Jiro
 
 ```bash
-pip install jirosearch==0.6.1
+pip install jirosearch==0.6.3
 jiro serve
 ```
 

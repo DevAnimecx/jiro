@@ -10,8 +10,10 @@ key is configured: queries become heuristics, synthesis becomes extractive.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import re
 import time
+from collections import deque
 from typing import Any, Dict, List, Optional
 
 from jiro.ai.llm import LLM, count_tokens
@@ -55,10 +57,57 @@ class Agent:
     def _deadline_exceeded(deadline_at: Optional[float]) -> bool:
         return deadline_at is not None and time.monotonic() >= deadline_at
 
+    @staticmethod
+    def _search_request(q: str, num: int,
+                        filters: Optional[Dict[str, Any]] = None) -> SearchRequest:
+        """Build a SearchRequest, forwarding validated UI filters."""
+        data: Dict[str, Any] = {
+            "q": q, "num": max(1, min(int(num), 100)), "engine": "auto",
+        }
+        f = filters or {}
+        if f.get("time_range") in ("day", "week", "month", "year"):
+            data["time_range"] = f["time_range"]
+        region = str(f.get("region") or "").strip().lower()
+        if region and len(region) <= 8:
+            data["gl"] = region
+            data["location"] = region
+        language = str(f.get("language") or "").strip().lower()
+        if language and len(language) <= 12:
+            data["hl"] = language
+            data["language"] = language
+        safe = str(f.get("safe") or "").strip().lower()
+        if safe in ("off", "medium", "high"):
+            data["safe"] = safe
+        for key in ("include_domains", "exclude_domains"):
+            vals = f.get(key)
+            if isinstance(vals, str):
+                vals = [v.strip() for v in vals.split(",") if v.strip()]
+            if isinstance(vals, list):
+                clean = [str(v).strip().lower()[:120]
+                         for v in vals if str(v).strip()][:20]
+                if clean:
+                    data[key] = clean
+        engines = f.get("engines")
+        if isinstance(engines, str):
+            engines = [e.strip() for e in engines.split(",") if e.strip()]
+        if isinstance(engines, list):
+            clean = [str(e).strip().lower() for e in engines if str(e).strip()][:5]
+            if len(clean) == 1:
+                data["engine"] = clean[0]
+        cat = str(f.get("category") or "").strip().lower()
+        if cat in ("academic", "code", "news", "publication",
+                   "financial_report", "people", "shopping", "github"):
+            data["category"] = cat
+        typ = str(f.get("type") or "").strip().lower()
+        if typ in ("web", "images", "news", "videos", "shopping", "places"):
+            data["type"] = typ
+        return SearchRequest(**data)
+
     async def research(self, query: str, *, max_sources: Optional[int] = None,
                         provider: Optional[str] = None,
                         model: Optional[str] = None,
-                        deadline: Optional[float] = None) -> Dict[str, Any]:
+                        deadline: Optional[float] = None,
+                        filters: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         max_sources = min(max_sources or self.max_sources, 20)
         deadline = deadline or self.deadline_seconds or None
         deadline_at = (time.monotonic() + deadline) if deadline else None
@@ -84,7 +133,7 @@ class Agent:
                 break
             try:
                 resp = await self.orchestrator.search(
-                    SearchRequest(q=q, num=min(10, max_sources), engine="auto")
+                    self._search_request(q, min(10, max_sources), filters)
                 )
             except Exception as exc:
                 steps.append({"step": "search", "query": q, "status": "failed",
@@ -104,44 +153,82 @@ class Agent:
             if len(seen_links) >= max_sources * 3:
                 break
 
-        # 4. Scrape top sources (limited)
+        # 4. Scrape top sources (limited, concurrently)
+        # Fetching pages one at a time made an extractive ask wait for the sum
+        # of every page's latency (~17s for five sources). Keep a sliding
+        # window of ``window`` fetches in flight, consume results in candidate
+        # order, and fill the window only when a failure leaves a shortfall.
+        # Output order, snippet fallbacks and the content budget stay identical.
         sources: List[Dict[str, Any]] = []
         candidates = list(seen_links.values())[: max_sources * 2]
-        for src in candidates:
-            if len(sources) >= max_sources:
-                break
-            if self._deadline_exceeded(deadline_at):
-                deadline_exceeded = True
-                steps.append({"step": "stop", "reason": "deadline_exceeded"})
-                break
+        scrape_timeout = min(8.0, max(1.0, float(self.settings.timeout or 8.0)))
+        if deadline_at is not None:
+            scrape_timeout = min(
+                scrape_timeout, max(0.1, deadline_at - time.monotonic()))
+        window = max(1, min(max_sources, 8))
+
+        async def _scrape_candidate(src: Dict[str, Any]) -> Dict[str, Any]:
+            return await asyncio.wait_for(
+                self.scraper(src["url"]), timeout=scrape_timeout)
+
+        pending: deque = deque()
+        queue = iter(candidates)
+
+        def _start_next() -> bool:
             try:
-                page = await self.scraper(src["url"])
-                content = (page.get("content") or "")[:3000]
-                content = content[: max(0, content_left)]
-                content_left -= len(content)
-                if not content.strip():
-                    raise ValueError("empty content")
-                steps.append({"step": "scrape", "url": src["url"], "status": "success"})
-                sources.append({
-                    "title": page.get("title") or src["title"],
-                    "url": src["url"],
-                    "snippet": src.get("snippet", ""),
-                    "content": content,
-                    "scraped": True,
-                })
-            except Exception as exc:
-                steps.append({"step": "scrape", "url": src["url"], "status": "failed",
-                              "error": str(exc)})
-                # Graceful fallback: keep the snippet-only source so the agent
-                # can still cite it even when the page cannot be fetched.
-                if src.get("snippet"):
+                src = next(queue)
+            except StopIteration:
+                return False
+            pending.append((src, asyncio.create_task(_scrape_candidate(src))))
+            return True
+
+        try:
+            while len(pending) < window and _start_next():
+                pass
+            while pending and len(sources) < max_sources:
+                if self._deadline_exceeded(deadline_at):
+                    deadline_exceeded = True
+                    steps.append({"step": "stop", "reason": "deadline_exceeded"})
+                    break
+                src, task = pending.popleft()
+                try:
+                    page = await task
+                    content = (page.get("content") or "")[:3000]
+                    content = content[: max(0, content_left)]
+                    content_left -= len(content)
+                    if not content.strip():
+                        raise ValueError("empty content")
+                    steps.append({"step": "scrape", "url": src["url"], "status": "success"})
                     sources.append({
-                        "title": src["title"],
+                        "title": page.get("title") or src["title"],
                         "url": src["url"],
                         "snippet": src.get("snippet", ""),
-                        "content": "",
-                        "scraped": False,
+                        "content": content,
+                        "scraped": True,
                     })
+                except Exception as exc:
+                    steps.append({"step": "scrape", "url": src["url"], "status": "failed",
+                                  "error": str(exc)})
+                    # Graceful fallback: keep the snippet-only source so the agent
+                    # can still cite it even when the page cannot be fetched.
+                    if src.get("snippet"):
+                        sources.append({
+                            "title": src["title"],
+                            "url": src["url"],
+                            "snippet": src.get("snippet", ""),
+                            "content": "",
+                            "scraped": False,
+                        })
+                while (len(sources) < max_sources and len(pending) < window
+                       and _start_next()):
+                    pass
+        finally:
+            for _, task in pending:
+                if not task.done():
+                    task.cancel()
+            if pending:
+                await asyncio.gather(
+                    *(task for _, task in pending), return_exceptions=True)
 
         # 5. Synthesize answer
         answer, provider_used, model_used = await self._synthesize(
@@ -309,7 +396,9 @@ class Agent:
                         max_sources: int = 8, max_sources_per_step: int = 3,
                         refine: bool = True, provider: Optional[str] = None,
                         model: Optional[str] = None,
-                        deadline: Optional[float] = None) -> Dict[str, Any]:
+                        deadline: Optional[float] = None,
+                        filters: Optional[Dict[str, Any]] = None,
+                        step_callback: Optional[Any] = None) -> Dict[str, Any]:
         """Autonomous multi-step research (PRD Phase 3 /ai/agent)."""
         max_steps = min(max_steps, 20)
         deadline = deadline or self.deadline_seconds or None
@@ -322,26 +411,33 @@ class Agent:
         used_llm = False
         deadline_exceeded = False
 
-        steps.append({"step": "plan", "goal": goal,
+        async def emit(step: Dict[str, Any]) -> None:
+            steps.append(step)
+            if step_callback is not None:
+                result = step_callback(step)
+                if inspect.isawaitable(result):
+                    await result
+
+        await emit({"step": "plan", "goal": goal,
                       "max_steps": max_steps, "refine": refine})
 
         for step_num in range(1, max_steps + 1):
             if self._deadline_exceeded(deadline_at):
                 deadline_exceeded = True
-                steps.append({"step": "stop", "reason": "deadline_exceeded"})
+                await emit({"step": "stop", "reason": "deadline_exceeded"})
                 break
             # --- search
             try:
                 resp = await self.orchestrator.search(
-                    SearchRequest(q=current_query, num=min(10, max_sources_per_step * 3),
-                                  engine="auto")
+                    self._search_request(current_query,
+                                         min(10, max_sources_per_step * 3), filters)
                 )
             except Exception as exc:
-                steps.append({"step": "search", "query": current_query,
+                await emit({"step": "search", "query": current_query,
                               "status": "failed", "error": str(exc)})
                 break
             search_results.append(resp.model_dump())
-            steps.append({"step": "search", "iteration": step_num,
+            await emit({"step": "search", "iteration": step_num,
                           "query": current_query,
                           "results": len(resp.organic_results),
                           "engine": resp.search_metadata.get("engine")})
@@ -361,7 +457,7 @@ class Agent:
                     content_left -= len(content)
                     if not content.strip():
                         raise ValueError("empty content")
-                    steps.append({"step": "scrape", "iteration": step_num,
+                    await emit({"step": "scrape", "iteration": step_num,
                                   "url": cand["url"], "status": "success"})
                     sources.append({
                         "title": page.get("title") or cand["title"],
@@ -371,7 +467,7 @@ class Agent:
                     })
                     step_sources += 1
                 except Exception as exc:
-                    steps.append({"step": "scrape", "iteration": step_num,
+                    await emit({"step": "scrape", "iteration": step_num,
                                   "url": cand["url"], "status": "failed",
                                   "error": str(exc)})
                     # Always add as a snippet-only source so we have data to synthesize
@@ -382,7 +478,7 @@ class Agent:
                     step_sources += 1
 
             if not step_sources and not resp.organic_results:
-                steps.append({"step": "stop", "reason": "no new information found"})
+                await emit({"step": "stop", "reason": "no new information found"})
                 break
 
             # --- decide: conclude or refine the query
@@ -391,26 +487,26 @@ class Agent:
                                                    step_num, max_steps,
                                                    provider=provider, model=model)
                 if decision.get("conclude"):
-                    steps.append({"step": "conclude",
+                    await emit({"step": "conclude",
                                   "reason": decision.get("reason", "sufficient")})
                     used_llm = True
                     break
                 if decision.get("next_query"):
                     current_query = decision["next_query"]
                     used_llm = True
-                    steps.append({"step": "refine", "iteration": step_num,
+                    await emit({"step": "refine", "iteration": step_num,
                                   "from": current_query,
                                   "to": decision["next_query"]})
                     continue
             # heuristic refinement fallback (no LLM or LLM silent)
             improved = self._heuristic_refine(goal, current_query, sources, step_num)
             if improved and improved != current_query and refine:
-                steps.append({"step": "refine", "iteration": step_num,
+                await emit({"step": "refine", "iteration": step_num,
                               "from": current_query, "to": improved,
                               "mode": "heuristic"})
                 current_query = improved
                 continue
-            steps.append({"step": "stop", "reason": "no further refinement suggested",
+            await emit({"step": "stop", "reason": "no further refinement suggested",
                           "iteration": step_num})
             break
 
@@ -419,7 +515,7 @@ class Agent:
             goal, sources, provider=provider, model=model,
             used_llm_flag=[used_llm],
         )
-        steps.append({"step": "synthesize", "sources_used": len(sources),
+        await emit({"step": "synthesize", "sources_used": len(sources),
                       "provider": provider_used})
         return {
             "answer": answer,
@@ -491,7 +587,8 @@ class Agent:
     async def research_stream(self, query: str, *, max_sources: Optional[int] = None,
                                provider: Optional[str] = None,
                                model: Optional[str] = None,
-                               deadline: Optional[float] = None):
+                               deadline: Optional[float] = None,
+                               filters: Optional[Dict[str, Any]] = None):
         """Yield SSE-friendly event dicts while running /ai/search."""
         max_sources = min(max_sources or self.max_sources, 20)
         deadline = deadline or self.deadline_seconds or None
@@ -510,7 +607,7 @@ class Agent:
                 break
             try:
                 resp = await self.orchestrator.search(
-                    SearchRequest(q=q, num=min(10, max_sources), engine="auto")
+                    self._search_request(q, min(10, max_sources), filters)
                 )
             except Exception as exc:
                 yield {"type": "search", "query": q, "status": "failed", "error": str(exc)}

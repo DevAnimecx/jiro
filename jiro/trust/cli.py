@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from jiro.config import Settings
-from jiro.db import Database
-from jiro.memory.app import build_memory_service
-from jiro.trust.graph import TrustEngine
+if TYPE_CHECKING:
+    from jiro.trust.graph import TrustEngine
 
 trust_app = typer.Typer(
     help=(
@@ -27,6 +25,11 @@ console = Console()
 
 
 async def _with_trust(action):
+    from jiro.config import Settings
+    from jiro.db import Database
+    from jiro.memory.app import build_memory_service
+    from jiro.trust.graph import TrustEngine
+
     settings = Settings.load()
     db = Database(settings.db_path)
     await db.connect()

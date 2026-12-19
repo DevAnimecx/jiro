@@ -60,7 +60,7 @@
  * @property {number} [timeout] - Request timeout in milliseconds
  */
 
-const VERSION = '0.6.1';
+const VERSION = '0.6.3';
 
 /**
  * Base error class for Jiro SDK errors.

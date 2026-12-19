@@ -131,7 +131,33 @@ class InstagramScraper(BaseSocialScraper):
                 log.debug("Instagram backend %s failed: %s", backend, e)
                 errors.append((backend, str(e)))
                 continue
-        
+
+        # Fallback 1: public post page OG meta served to crawl user agents.
+        try:
+            post = await self._scrape_post_bot_html(shortcode, url)
+            if self._post_has_content(post):
+                return post
+        except Exception as e:
+            log.debug("Instagram bot-UA post fallback failed: %s", e)
+
+        # Fallback 2: public embed page metadata (works in some regions).
+        try:
+            post = await self._scrape_post_embed(shortcode, url)
+            if self._post_has_content(post):
+                return post
+        except Exception as e:
+            log.debug("Instagram embed fallback failed: %s", e)
+
+        # Fallback 2: search index (Bing) for the shortcode.
+        try:
+            results = await self._web_search_posts(
+                shortcode, 5, site="instagram.com", url_must_contain=shortcode
+            )
+            if results:
+                return results[0]
+        except Exception as e:
+            log.debug("Instagram web search post fallback failed: %s", e)
+
         raise ValueError(f"All Instagram backends failed for {shortcode}: {errors}")
     
     async def scrape_profile(self, username: str) -> SocialProfile:
@@ -151,7 +177,13 @@ class InstagramScraper(BaseSocialScraper):
                 log.debug("Instagram profile backend %s failed: %s", backend, e)
                 errors.append((backend, str(e)))
                 continue
-        
+
+        # Fallback: Googlebot / mobile UA receives public OG meta tags.
+        try:
+            return await self._scrape_profile_bot_html(username)
+        except Exception as e:
+            log.debug("Instagram bot-UA profile fallback failed: %s", e)
+
         raise ValueError(f"All Instagram backends failed for profile {username}: {errors}")
     
     async def get_user_posts(self, username: str, limit: int = 25) -> List[SocialPost]:
@@ -160,38 +192,130 @@ class InstagramScraper(BaseSocialScraper):
         
         # Try mobile API first (best pagination)
         try:
-            return await self._get_feed_mobile(username, limit)
+            results = await self._get_feed_mobile(username, limit)
+            if results:
+                return results
         except Exception:
             log.debug("Mobile feed failed", exc_info=True)
         
         # GraphQL pagination
         try:
-            return await self._get_feed_graphql(username, limit)
+            results = await self._get_feed_graphql(username, limit)
+            if results:
+                return results
         except Exception:
             log.debug("GraphQL feed failed", exc_info=True)
         
         # Playwright
         try:
-            return await self._get_feed_playwright(username, limit)
+            results = await self._get_feed_playwright(username, limit)
+            if results:
+                return results
         except Exception:
             log.debug("Playwright feed failed", exc_info=True)
         
+        # Fallback: search index (Yahoo) restricted to post/reel URLs. A plain
+        # site:instagram.com query mostly returns profile and landing pages.
+        reserved = {"", "p", "reel", "reels", "signin", "login", "explore", "accounts", "about"}
+        for site in ("instagram.com/p", "instagram.com/reel"):
+            try:
+                results = await self._web_search_posts(username, max(limit * 2, 6), site=site)
+                posts = []
+                seen_urls = set()
+                for p in results:
+                    data = p.get("data", p) if isinstance(p, dict) else {}
+                    url = (p.get("url") if isinstance(p, dict) else "") or data.get("url") or ""
+                    if "/p/" not in url and "/reel/" not in url:
+                        continue
+                    tail = url.rstrip("/").rsplit("/", 1)[-1].split("?")[0].lower()
+                    if tail in reserved or url in seen_urls:
+                        continue
+                    seen_urls.add(url)
+                    posts.append(p)
+                    if len(posts) >= limit:
+                        break
+                if posts:
+                    return posts[:limit]
+            except Exception:
+                log.debug("Instagram web search timeline fallback failed", exc_info=True)
         return []
     
+    async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
+        """Alias for user posts timeline."""
+        return await self.get_user_posts(username.lstrip("@"), limit)
+
+    async def scrape_tag(self, tag: str, limit: int = 25) -> List[SocialPost]:
+        """Scrape posts for a hashtag (web search fallback)."""
+        tag = (tag or "").strip().lstrip("#").lstrip("@")
+        if "instagram.com" in tag:
+            match = re.search(r"/explore/tags/([^/?#]+)", tag)
+            if match:
+                tag = match.group(1)
+        if not tag:
+            return []
+        try:
+            results = await self._web_search_posts(f"#{tag}", limit, site="instagram.com")
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("Instagram tag web search failed", exc_info=True)
+        # HTML fallback: collect shortcodes from the tag page.
+        try:
+            html = await self._fetch_html(
+                f"https://www.instagram.com/explore/tags/{tag}/",
+                engine=f"{self.platform}:web",
+                headers=self._bot_headers(),
+            )
+            posts: List[SocialPost] = []
+            seen = set()
+            for kind, code in re.findall(r"/(p|reel)/([A-Za-z0-9_-]{6,})", html):
+                if code in seen:
+                    continue
+                seen.add(code)
+                posts.append(build_post(
+                    platform="instagram",
+                    post_type="reel" if kind == "reel" else "post",
+                    url=f"https://www.instagram.com/{kind}/{code}/",
+                    id=code,
+                    text="",
+                    timestamp=None,
+                    author={},
+                    engagement={},
+                    media=[],
+                    tags=[tag],
+                ))
+                if len(posts) >= limit:
+                    break
+            return posts
+        except Exception:
+            log.debug("Instagram tag HTML fallback failed", exc_info=True)
+        return []
+
     async def search(self, query: str, limit: int = 25) -> List[SocialPost]:
         """Search Instagram posts."""
         # Mobile API search
         try:
-            return await self._search_mobile(query, limit)
+            results = await self._search_mobile(query, limit)
+            if results:
+                return results
         except Exception:
             log.debug("Mobile search failed", exc_info=True)
         
         # Web search
         try:
-            return await self._search_web(query, limit)
+            results = await self._search_web(query, limit)
+            if results:
+                return results
         except Exception:
             log.debug("Web search failed", exc_info=True)
-        
+
+        # Last resort: search index (Bing)
+        try:
+            results = await self._web_search_posts(query, limit, site="instagram.com")
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("Instagram web search fallback failed", exc_info=True)
         return []
     
     async def scrape_comments(self, url: str, limit: int = 50) -> List[Dict[str, Any]]:
@@ -263,7 +387,7 @@ class InstagramScraper(BaseSocialScraper):
         """Get user feed via mobile API with pagination."""
         # First get user ID
         profile = await self._scrape_profile_mobile(username)
-        user_id = profile.data.get("id")
+        user_id = self._profile_data(profile).get("id")
         if not user_id:
             raise ValueError("Could not get user ID")
         
@@ -363,6 +487,179 @@ class InstagramScraper(BaseSocialScraper):
         
         return results
     
+    @staticmethod
+    def _bot_headers() -> Dict[str, str]:
+        return {
+            "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+
+    @staticmethod
+    def _parse_meta(html: str) -> Dict[str, str]:
+        import html as _html
+        data: Dict[str, str] = {}
+        for tag in re.findall(r"<meta\b[^>]*>", html, re.IGNORECASE):
+            attrs: Dict[str, str] = {}
+            for m in re.finditer(r'([\w:-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', tag):
+                attrs[m.group(1).lower()] = _html.unescape(m.group(2) or m.group(3) or "")
+            key = attrs.get("property") or attrs.get("name")
+            content = attrs.get("content", "")
+            if key and content:
+                data.setdefault(key.lower(), content)
+        return data
+
+    async def _scrape_post_bot_html(self, shortcode: str, url: str) -> SocialPost:
+        """Parse public post OG meta served to crawl/mobile user agents."""
+        page_url = f"https://www.instagram.com/p/{shortcode}/"
+        html = await self._fetch_html(
+            page_url, engine=f"{self.platform}:web", headers=self._bot_headers()
+        )
+        meta = self._parse_meta(html)
+        desc = meta.get("og:description") or meta.get("description") or ""
+        title = meta.get("og:title") or ""
+        if not desc and not title:
+            raise ValueError("Could not extract post metadata")
+        if "httpErrorPage" in html and not meta.get("og:image"):
+            raise ValueError("Error page returned")
+
+        likes = comments = None
+        m = re.search(r"([\d.,]+[KMB]?)\s+likes?", desc, re.IGNORECASE)
+        if m:
+            likes = normalize_number(m.group(1))
+        m = re.search(r"([\d.,]+[KMB]?)\s+comments?", desc, re.IGNORECASE)
+        if m:
+            comments = normalize_number(m.group(1))
+
+        author_username = ""
+        date_text = ""
+        caption = desc
+        m = re.search(
+            r"-\s+([A-Za-z0-9_.]+)\s+on\s+([^:]+):\s*(.*)$", desc, re.DOTALL
+        )
+        if m:
+            author_username = m.group(1)
+            date_text = m.group(2).strip()
+            caption = m.group(3).strip().strip('"').strip()
+        if not caption:
+            caption = title
+
+        og_url = meta.get("og:url", "")
+        if not author_username and og_url:
+            m = re.search(r"instagram\.com/([^/]+)/p/", og_url)
+            if m and m.group(1) not in ("p", "reel"):
+                author_username = m.group(1)
+
+        display_name = ""
+        m = re.match(r"(.+?)\s+on Instagram:", title)
+        if m:
+            display_name = m.group(1).strip()
+        if display_name.startswith("Instagram\u2019s @"):
+            display_name = display_name[len("Instagram\u2019s @"):].strip()
+        elif display_name.startswith("Instagram's @"):
+            display_name = display_name[len("Instagram's @"):].strip()
+
+        author: Dict[str, Any] = {
+            "username": author_username,
+            "display_name": display_name or author_username,
+            "profile_url": (
+                f"https://www.instagram.com/{author_username}/" if author_username else ""
+            ),
+        }
+        timestamp = None
+        if date_text:
+            try:
+                from datetime import datetime
+                timestamp = datetime.strptime(date_text, "%B %d, %Y").strftime("%Y-%m-%dT00:00:00Z")
+            except Exception:
+                timestamp = None
+
+        image = meta.get("og:image", "")
+        media = [{"type": "image", "url": image}] if image else []
+        return build_post(
+            platform="instagram",
+            post_type="post",
+            url=og_url or url,
+            id=shortcode,
+            shortcode=shortcode,
+            text=caption,
+            timestamp=timestamp,
+            author=author,
+            engagement={"likes": likes, "comments": comments},
+            media=media,
+        )
+
+    async def _scrape_post_embed(self, shortcode: str, url: str) -> SocialPost:
+        """Try public embed page metadata."""
+        embed_url = f"https://www.instagram.com/p/{shortcode}/embed/captioned/"
+        html = await self._fetch_html(embed_url, engine=f"{self.platform}:embed", headers=self._bot_headers())
+        meta = self._parse_meta(html)
+        desc = meta.get("og:description") or meta.get("description") or ""
+        if not desc or "httpErrorPage" in html:
+            raise ValueError("Embed page did not expose post metadata")
+        author_name = meta.get("og:title", "").replace(" on Instagram", "").strip()
+        image = meta.get("og:image", "")
+        media = [{"type": "image", "url": image}] if image else []
+        return build_post(
+            platform="instagram",
+            post_type="post",
+            url=url,
+            id=shortcode,
+            shortcode=shortcode,
+            text=desc,
+            timestamp=None,
+            author={"username": "", "display_name": author_name},
+            engagement={},
+            media=media,
+        )
+
+    async def _scrape_profile_bot_html(self, username: str) -> SocialProfile:
+        """Parse public profile OG meta served to crawl/mobile user agents."""
+        url = f"https://www.instagram.com/{username}/"
+        html = await self._fetch_html(
+            url, engine=f"{self.platform}:web", headers=self._bot_headers()
+        )
+        meta = self._parse_meta(html)
+        title = meta.get("og:title", "")
+        description = meta.get("description") or meta.get("og:description", "")
+        if not title or "Login" in title or not description:
+            raise ValueError("Could not extract profile metadata")
+        if "httpErrorPage" in html and not meta.get("og:title"):
+            raise ValueError("Error page returned")
+
+        display_name = re.sub(r"\s*\(@.*$", "", title).replace(" • Instagram photos and videos", "").strip()
+        followers = following = posts = None
+        m = re.search(r"([\d.,]+[KMB]?)\s+Followers", description, re.IGNORECASE)
+        if m:
+            followers = normalize_number(m.group(1))
+        m = re.search(r"([\d.,]+[KMB]?)\s+Following", description, re.IGNORECASE)
+        if m:
+            following = normalize_number(m.group(1))
+        m = re.search(r"([\d.,]+[KMB]?)\s+Posts", description, re.IGNORECASE)
+        if m:
+            posts = normalize_number(m.group(1))
+        bio = ""
+        m = re.search(r'on Instagram:\s*"(.*)"\s*$', description, re.DOTALL)
+        if m:
+            bio = m.group(1).strip()
+
+        author = {
+            "username": username,
+            "display_name": display_name or username,
+            "avatar": meta.get("og:image", ""),
+            "verified": False,
+            "followers": followers,
+            "following": following,
+            "posts_count": posts,
+            "bio": bio,
+            "profile_url": url,
+        }
+        return build_profile(
+            platform="instagram",
+            username=username,
+            url=url,
+            profile_data={"author": author, "engagement": {}},
+        )
+
     def _normalize_mobile_item(self, item: Dict[str, Any], url: str) -> SocialPost:
         """Normalize mobile API item."""
         user = item.get("user", {})
@@ -485,7 +782,7 @@ class InstagramScraper(BaseSocialScraper):
     async def _get_feed_graphql(self, username: str, limit: int) -> List[SocialPost]:
         """Get feed via GraphQL with pagination."""
         profile = await self._scrape_profile_graphql(username)
-        user_id = profile.data.get("id")
+        user_id = self._profile_data(profile).get("id")
         if not user_id:
             raise ValueError("Could not get user ID")
         
@@ -630,6 +927,8 @@ class InstagramScraper(BaseSocialScraper):
     # =========================================================================
     
     async def _scrape_playwright(self, url: str) -> SocialPost:
+        if not self.settings.get("scraping.browser_fallback", True):
+            raise ValueError("Browser fallback disabled")
         from jiro.browser import get_browser_page
 
         async with get_browser_page() as page:
@@ -659,6 +958,8 @@ class InstagramScraper(BaseSocialScraper):
             )
     
     async def _scrape_profile_playwright(self, username: str) -> SocialProfile:
+        if not self.settings.get("scraping.browser_fallback", True):
+            raise ValueError("Browser fallback disabled")
         from jiro.browser import get_browser_page
 
         async with get_browser_page() as page:
@@ -693,6 +994,8 @@ class InstagramScraper(BaseSocialScraper):
             )
     
     async def _get_feed_playwright(self, username: str, limit: int) -> List[SocialPost]:
+        if not self.settings.get("scraping.browser_fallback", True):
+            return []
         from jiro.browser import get_browser_page
 
         async with get_browser_page() as page:
@@ -754,10 +1057,13 @@ class InstagramScraper(BaseSocialScraper):
     # =========================================================================
     
     def extract_identifier(self, url: str) -> Optional[str]:
+        tag_match = re.search(r"instagram\.com/explore/tags/([^/?#]+)", url)
+        if tag_match:
+            return tag_match.group(1)
         shortcode = self._extract_shortcode(url)
         if shortcode:
             return shortcode
-        match = re.search(r"instagram\.com/([^/?]+)", url)
+        match = re.search(r"instagram\.com/([^/?#]+)", url)
         if match:
             return match.group(1)
         return None

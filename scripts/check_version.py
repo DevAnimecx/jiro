@@ -49,7 +49,7 @@ def main() -> int:
         ("jiro/mcp/apps/dashboard.html", _search("jiro/mcp/apps/dashboard.html", r'<span id="version">([^<]+)</span>')),
         ("llms.txt", _search("llms.txt", r"^- Version:\s*([0-9.]+)")),
         ("llms-full.txt", _search("llms-full.txt", r"^- Version:\s*([0-9.]+)")),
-        ("README.md", _search("README.md", r'^\*\*v([0-9.]+) "The Agentic Era"\*\*')),
+        ("README.md", _search("README.md", r'^\*\*v([0-9.]+) "[^"]+"\*\*')),
     ]
 
     if f"Jiro {version}" not in _read("data/site/meta.yaml"):

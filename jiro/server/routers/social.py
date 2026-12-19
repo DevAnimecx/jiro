@@ -14,15 +14,18 @@ from jiro.config import Settings
 from jiro.log import get_logger
 from jiro.scraping.social import (
     registry,
-    router as social_router,
     parse_social_url,
     BaseSocialScraper,
-    SocialPost,
-    SocialProfile,
     SocialScrapeError,
     RateLimitError,
     AuthRequiredError,
     NotFoundError,
+)
+from jiro.scraping.social.actions import (
+    SocialActionError,
+    execute_social_action,
+    normalize_post,
+    normalize_profile,  # noqa: F401 - re-exported for API/tests
 )
 from jiro.scraping.client import ScrapingClient
 from jiro.security import async_validate_target_url
@@ -42,17 +45,20 @@ router = APIRouter(tags=["social"])
 # ── Request/Response Models ──────────────────────────────────────────────────
 
 class SocialScrapeRequest(BaseModel):
-    url: str = Field(..., description="Social media URL to scrape")
+    url: str = Field("", description="Social media URL to scrape")
     platform: Optional[str] = Field(None, description="Force specific platform (auto-detect if omitted)")
     action: Optional[str] = Field(None, description="Action type: post, profile, timeline, etc.")
+    identifier: Optional[str] = Field(None, description="Username/identifier for profile/timeline actions")
+    limit: int = Field(20, ge=1, le=100, description="Max items for timeline/collection actions")
 
 
 class SocialScrapeResponse(BaseModel):
     platform: str
     type: str
     url: str
-    data: Dict[str, Any]
-    scraped_at: str
+    data: Any
+    scraped_at: Optional[str] = None
+    latency_ms: Optional[float] = None
 
 
 class SocialBatchRequest(BaseModel):
@@ -92,26 +98,6 @@ async def get_scraper(platform: str, client: ScrapingClient, settings: Settings)
         raise HTTPException(status_code=400, detail=str(e))
 
 
-def normalize_post(post: SocialPost) -> Dict[str, Any]:
-    """Convert SocialPost (or an already-normalized dict) to dict."""
-    if isinstance(post, dict):
-        return post
-    return post.to_dict()
-
-
-def normalize_profile(profile: SocialProfile) -> Dict[str, Any]:
-    """Convert SocialProfile (or an already-normalized dict) to dict."""
-    if isinstance(profile, dict):
-        return profile
-    return {
-        "platform": profile.platform,
-        "type": getattr(profile, "type", "profile"),
-        "url": profile.url,
-        "data": profile.data,
-        "scraped_at": profile.scraped_at,
-    }
-
-
 # ── Endpoints ────────────────────────────────────────────────────────────────
 
 @router.post("/social", response_model=SocialScrapeResponse, summary="Scrape any social media URL")
@@ -132,18 +118,28 @@ async def scrape_social(
     started = time.perf_counter()
     
     # Auto-detect platform if not specified
+    parsed: Dict[str, Any] = {}
     platform = body.platform
     if not platform:
+        if not body.url:
+            raise HTTPException(status_code=400, detail="url is required when platform is not specified")
         parsed = parse_social_url(body.url)
         platform = parsed.get("platform")
         if not platform:
             raise HTTPException(status_code=400, detail="Could not detect platform from URL")
 
     # SECURITY: Validate user-provided URL against SSRF before scraping
-    try:
-        await async_validate_target_url(body.url)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid URL")
+    if body.url and "://" in body.url:
+        try:
+            await async_validate_target_url(body.url)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid URL")
+
+    # Post-like actions and profile/timeline actions need a URL for profile scrape
+    # APIs that accept a URL, but the CLI may also pass a bare identifier.
+    url = body.url
+    if not url and body.identifier and platform:
+        url = body.identifier
 
     # Get scraper
     try:
@@ -156,24 +152,19 @@ async def scrape_social(
     # Determine action
     action = body.action
     if not action:
-        parsed = parse_social_url(body.url)
-        action = parsed.get("action", "post")
-    
+        if not parsed and body.url:
+            parsed = parse_social_url(body.url)
+        action = parsed.get("action") or "post"
+
     # Execute scrape
     try:
-        if action in ("post", "video", "pin", "message", "reel", "story"):
-            result = await scraper.scrape_post(body.url)
-            response = normalize_post(result)
-        elif action in ("profile", "channel", "user"):
-            identifier = social_router.extract_identifier(platform, body.url) or body.url.split("/")[-1]
-            result = await scraper.scrape_profile(identifier)
-            response = normalize_profile(result)
-        elif action == "timeline":
-            identifier = social_router.extract_identifier(platform, body.url) or body.url.split("/")[-1]
-            result = await scraper.scrape_timeline(identifier)
-            response = {"platform": platform, "type": "timeline", "url": body.url, "data": [normalize_post(p) for p in result]}
-        else:
-            raise HTTPException(status_code=400, detail=f"Unsupported action: {action}")
+        response = await execute_social_action(
+            scraper, platform, url, action, body.identifier, body.limit
+        )
+    except SocialActionError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.detail)
+    except HTTPException:
+        raise
     except RateLimitError as e:
         raise HTTPException(status_code=429, detail=f"Rate limited by {e.platform}")
     except AuthRequiredError as e:
@@ -184,10 +175,19 @@ async def scrape_social(
         # SECURITY: Log full error server-side, return generic message to client
         log.exception("Social scrape failed", extra={"platform": platform, "url": body.url, "error": str(e)})
         raise HTTPException(status_code=502, detail="Scraping failed")
-    except Exception:
-        # SECURITY: Log full exception server-side only, return generic message to client
+    except NotImplementedError as e:
+        raise HTTPException(status_code=501, detail=str(e))
+    except Exception as e:
+        from jiro.errors import EngineBlockedError as _Blocked, EngineError as _EngineError
+        from jiro.scraping.social.self_healing import EngineBlockedError as _HealBlocked
         log.exception("Social scrape failed", extra={"platform": platform, "url": body.url})
-        raise HTTPException(status_code=500, detail="Internal server error")
+        if isinstance(e, _Blocked) or isinstance(e, _HealBlocked):
+            raise HTTPException(status_code=429, detail=f"Scraping blocked by {platform} (rate-limited or bot wall)")
+        if isinstance(e, _EngineError):
+            code = getattr(e, "status_code", 502) if getattr(e, "status_code", 502) in (429, 502, 504) else 502
+            raise HTTPException(status_code=code, detail=f"Upstream request failed on {platform}")
+        detail = str(e).strip().splitlines()[0][:200] if str(e).strip() else "Scraping failed"
+        raise HTTPException(status_code=502, detail=f"Scraping failed: {detail}")
     
     latency_ms = (time.perf_counter() - started) * 1000
     await record_usage(request, endpoint="/social", status=200, latency_ms=latency_ms)
@@ -222,31 +222,36 @@ async def scrape_social_batch(
                 return {"url": url, "error": "Invalid URL", "status": "failed"}
             parsed = parse_social_url(url)
             platform = parsed.get("platform")
-            action = parsed.get("action", "post")
+            action = parsed.get("action") or "post"
             
             if not platform:
                 return {"url": url, "error": "Could not detect platform", "status": "failed"}
             
             scraper = await get_scraper(platform, client, settings)
-            
-            if action in ("post", "video", "pin", "message", "reel", "story"):
-                result = await scraper.scrape_post(url)
-                return {"url": url, "data": normalize_post(result), "platform": platform, "status": "success"}
-            elif action in ("profile", "channel", "user"):
-                identifier = social_router.extract_identifier(platform, url) or url.split("/")[-1]
-                result = await scraper.scrape_profile(identifier)
-                return {"url": url, "data": normalize_profile(result), "platform": platform, "status": "success"}
-            else:
-                return {"url": url, "error": f"Unsupported action: {action}", "status": "failed"}
+            data = await execute_social_action(scraper, platform, url, action, None, 20)
+            return {"url": url, "data": data, "platform": platform, "status": "success"}
+        except SocialActionError as e:
+            return {"url": url, "error": str(e.detail), "status": "failed"}
+        except HTTPException as e:
+            return {"url": url, "error": str(e.detail), "status": "failed"}
         except RateLimitError as e:
-            return {"url": url, "error": "Rate limited", "platform": e.platform, "status": "failed"}
+            return {"url": url, "error": f"Rate limited by {e.platform}", "platform": e.platform, "status": "failed"}
         except AuthRequiredError as e:
-            return {"url": url, "error": "Auth required", "platform": e.platform, "status": "failed"}
+            return {"url": url, "error": f"Authentication required for {e.platform}", "platform": e.platform, "status": "failed"}
         except NotFoundError as e:
-            return {"url": url, "error": "Not found", "platform": e.platform, "status": "failed"}
+            return {"url": url, "error": f"Content not found on {e.platform}", "platform": e.platform, "status": "failed"}
+        except NotImplementedError as e:
+            return {"url": url, "error": str(e), "status": "failed"}
         except Exception as e:
+            from jiro.errors import EngineBlockedError as _Blocked, EngineError as _EngineError
+            from jiro.scraping.social.self_healing import EngineBlockedError as _HealBlocked
             log.warning("batch scrape failed", extra={"url": url, "error": str(e)})
-            return {"url": url, "error": "Scraping failed", "status": "failed"}
+            if isinstance(e, (_Blocked, _HealBlocked)):
+                return {"url": url, "error": "Scraping blocked by platform (rate-limited or bot wall)", "status": "failed"}
+            if isinstance(e, _EngineError):
+                return {"url": url, "error": "Upstream request failed", "status": "failed"}
+            detail = str(e).strip().splitlines()[0][:200] if str(e).strip() else "Scraping failed"
+            return {"url": url, "error": f"Scraping failed: {detail}", "status": "failed"}
     
     if body.parallel:
         semaphore = asyncio.Semaphore(body.max_concurrent)
@@ -306,15 +311,30 @@ async def social_search(
             "results": [normalize_post(p) for p in results],
             "total": len(results),
         }
+    except HTTPException:
+        raise
     except RateLimitError as e:
         raise HTTPException(status_code=429, detail=f"Rate limited by {e.platform}")
     except AuthRequiredError as e:
         raise HTTPException(status_code=401, detail=f"Authentication required for {e.platform}")
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=f"Content not found on {e.platform}")
     except NotImplementedError as e:
         raise HTTPException(status_code=501, detail=str(e))
-    except Exception as e:
+    except SocialScrapeError as e:
         log.exception("Social search failed", extra={"platform": body.platform, "query": body.query})
-        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+        raise HTTPException(status_code=502, detail=f"Search failed: {str(e)[:200]}")
+    except Exception as e:
+        from jiro.errors import EngineBlockedError as _Blocked, EngineError as _EngineError
+        from jiro.scraping.social.self_healing import EngineBlockedError as _HealBlocked
+        log.exception("Social search failed", extra={"platform": body.platform, "query": body.query})
+        if isinstance(e, (_Blocked, _HealBlocked)):
+            raise HTTPException(status_code=429, detail=f"Search blocked by {body.platform} (rate-limited or bot wall)")
+        if isinstance(e, _EngineError):
+            code = getattr(e, "status_code", 502) if getattr(e, "status_code", 502) in (429, 502, 504) else 502
+            raise HTTPException(status_code=code, detail=f"Search failed on {body.platform}: upstream request error")
+        detail = str(e).strip().splitlines()[0][:200] if str(e).strip() else "Search failed"
+        raise HTTPException(status_code=502, detail=f"Search failed: {detail}")
     
     latency_ms = (time.perf_counter() - started) * 1000
     await record_usage(request, endpoint="/social/search", status=200, latency_ms=latency_ms)

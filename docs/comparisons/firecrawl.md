@@ -17,7 +17,7 @@ A practical comparison for teams choosing between a **hosted scraping API** and 
 | Watches / change diffs | Yes | No |
 | Self-healing scrapers | Yes | No |
 | Cited research in one command | `jiro agent "..."` | No |
-| MCP server | 26 tools, 2026-07-28 | Partial |
+| MCP server | 29 tools, 2026-07-28 | Partial |
 | Agent-to-agent delegation | Yes | No |
 | License | MIT | AGPL-3.0 (self-host) |
 | Cost | $0 + your infrastructure | Credits or your infrastructure |

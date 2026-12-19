@@ -42,8 +42,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${{ inputs.tag || github.ref_name }}"
-          gh release view "$tag" >/dev/null 2>&1 || \
+          version="${tag#v}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            exit 0
+          fi
+          notes="$(mktemp)"
+          awk -v v="$version" '
+            $0 ~ "^# Jiro " v "([^0-9.]|$)" { flag=1; print; next }
+            flag && /^# Jiro [0-9]/ { exit }
+            flag { print }
+          ' RELEASE_NOTES.md > "$notes"
+          if [ ! -s "$notes" ]; then
             gh release create "$tag" --title "$tag" --generate-notes
+          else
+            title="$(head -n 1 "$notes" | sed 's/^# //')"
+            gh release create "$tag" --title "$title" --notes-file "$notes"
+          fi
 
       - name: Attach distributions
         env:

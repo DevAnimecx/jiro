@@ -145,6 +145,17 @@ class TwitterScraper(BaseSocialScraper):
                 errors.append((backend, str(e)))
                 continue
         
+        # Public web search still indexes recent posts when the API is gated.
+        username = username.lstrip("@")
+        posts = await self._web_search_posts(
+            username,
+            limit,
+            site="x.com",
+            url_must_contain=f"/{username.lower()}/status/",
+        )
+        if posts:
+            return posts
+        
         raise ValueError(f"All Twitter backends failed for timeline {username}: {errors}")
     
     async def search(self, query: str, limit: int = 40) -> List[SocialPost]:
@@ -158,9 +169,20 @@ class TwitterScraper(BaseSocialScraper):
         
         # Nitter search
         try:
-            return await self._search_nitter(query, limit)
+            results = await self._search_nitter(query, limit)
+            if results:
+                return results
         except Exception as e:
             log.debug("Nitter search failed: %s", e)
+        
+        # Search-index fallback (no auth required). Results are public profile
+        # or status pages; return them as search_result posts rather than
+        # failing the whole search when X blocks unauthenticated endpoints.
+        results = await self._web_search_posts(query, limit, site="x.com")
+        if not results:
+            results = await self._web_search_posts(query, limit, site="twitter.com")
+        if results:
+            return results
         
         # Playwright search
         try:
@@ -225,7 +247,7 @@ class TwitterScraper(BaseSocialScraper):
             log.debug("Failed to get guest token: %s", e)
             return ""
     
-    def _get_auth_headers(self) -> Dict[str, str]:
+    async def _get_auth_headers(self) -> Dict[str, str]:
         """Get headers for GraphQL requests (guest or authenticated)."""
         headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
@@ -239,7 +261,7 @@ class TwitterScraper(BaseSocialScraper):
         if self.auth_token and self.ct0:
             headers["Cookie"] = f"auth_token={self.auth_token}; ct0={self.ct0}"
         else:
-            guest = asyncio.get_event_loop().run_until_complete(self._ensure_guest_token()) if self._ensure_guest_token else ""
+            guest = await self._ensure_guest_token()
             if guest:
                 headers["X-Guest-Token"] = guest
         
@@ -247,7 +269,7 @@ class TwitterScraper(BaseSocialScraper):
     
     async def _graphql_request(self, endpoint: str, variables: Dict[str, Any], features: Optional[Dict] = None) -> Dict[str, Any]:
         """Make a GraphQL request to Twitter/X API."""
-        headers = self._get_auth_headers()
+        headers = await self._get_auth_headers()
         
         params = {
             "variables": json.dumps(variables, separators=(",", ":")),
@@ -263,7 +285,7 @@ class TwitterScraper(BaseSocialScraper):
             # Token expired, try guest token
             self.guest_token = None
             self.guest_token_expires = 0
-            headers = self._get_auth_headers()
+            headers = await self._get_auth_headers()
             text, resp = await self.client.get(endpoint, engine=self.platform, params=params, extra_headers=headers)
         
         resp.raise_for_status()
@@ -312,7 +334,7 @@ class TwitterScraper(BaseSocialScraper):
         """Scrape timeline via GraphQL UserTweets with pagination."""
         # First get user ID
         profile = await self._scrape_profile_graphql(username)
-        user_id = profile.data.get("id")
+        user_id = self._profile_data(profile).get("id")
         if not user_id:
             raise ValueError("Could not get user ID")
         
@@ -615,7 +637,7 @@ class TwitterScraper(BaseSocialScraper):
     # =========================================================================
     
     async def _scrape_fxtwitter(self, tweet_id: str, url: str) -> SocialPost:
-        api_url = f"https://api.fxtwitter.com/tweet/{tweet_id}"
+        api_url = f"https://api.fxtwitter.com/status/{tweet_id}"
         data = await self._fetch_json(api_url)
         tweet = data.get("tweet", {})
         if not tweet:
@@ -623,9 +645,17 @@ class TwitterScraper(BaseSocialScraper):
         return self._normalize_fxtwitter(tweet, url)
     
     async def _scrape_profile_fxtwitter(self, username: str) -> SocialProfile:
-        api_url = f"https://api.fxtwitter.com/user/{username}"
-        data = await self._fetch_json(api_url)
-        user = data.get("user", {})
+        username = username.lstrip("@")
+        api_url = f"https://api.fxtwitter.com/{username}"
+        try:
+            data = await self._fetch_json(api_url)
+            user = data.get("user", {})
+        except Exception:
+            user = {}
+        if not user:
+            # Fall back to the author block of the user's latest tweet.
+            data = await self._fetch_json(f"https://api.fxtwitter.com/{username}/status/20")
+            user = data.get("tweet", {}).get("author", {})
         if not user:
             raise ValueError("Profile not found via FxTwitter")
         return self._normalize_profile_fxtwitter(user, username)

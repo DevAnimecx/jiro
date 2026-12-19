@@ -83,13 +83,28 @@ async def optional_auth_context(
 
 def require_scope(scope: str = "search"):
     async def _dep(
+        request: Request,
         ctx: AuthContext = Depends(get_auth_context),
         auth = Depends(get_auth_manager),
     ) -> AuthContext:
         if ctx.record is not None:
             await auth.authorize(ctx.record, scope=scope)
         elif scope != "search":  # anonymous only gets search
-            raise ForbiddenError(f"scope '{scope}' requires authentication")
+            settings: Settings = request.app.state.settings
+            # With auth disabled there is no key to authenticate against. Local
+            # admin commands (jiro keys / jiro usage run the in-process app with
+            # auth disabled) still require a key at the CLI layer; treat that
+            # trusted local caller as an admin instead of rejecting it.
+            if not settings.auth_enabled and scope == "admin":
+                ctx.record = {
+                    "id": None,
+                    "name": "local-cli",
+                    "role": "admin",
+                    "scopes": ["search", "scrape", "ai", "admin"],
+                    "revoked": False,
+                }
+            else:
+                raise ForbiddenError(f"scope '{scope}' requires authentication")
         return ctx
 
     return _dep

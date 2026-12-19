@@ -20,11 +20,6 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from jiro.config import Settings
-from jiro.db import Database
-from jiro.memory.app import build_memory_service
-from jiro.memory.types import MemoryType
-
 memory_app = typer.Typer(
     help="Inspect and curate durable memory (search, trust, diff, dream).",
     no_args_is_help=True,
@@ -38,6 +33,10 @@ def _owner() -> Optional[str]:
 
 
 async def _with_memory(action):
+    from jiro.config import Settings
+    from jiro.db import Database
+    from jiro.memory.app import build_memory_service
+
     settings = Settings.load()
     db = Database(settings.db_path)
     await db.connect()
@@ -69,6 +68,8 @@ def search(
     """Search memory and show the score breakdown."""
 
     async def action(stack) -> Dict[str, Any]:
+        from jiro.memory.types import MemoryType
+
         types = ()
         if scope != "all":
             try:
@@ -215,7 +216,10 @@ def forget(
         if memory_id:
             result = await stack.service.delete(
                 memory_id, owner_key_id=owner, hard=True)
-            removed["memories"] = 1 if result.get("deleted") else 0
+            removed["memories"] = (
+                0 if result.get("already_absent")
+                else (1 if result.get("deleted") else 0)
+            )
         if url:
             removed["snapshots"] = await stack.temporal.forget(
                 owner_key_id=owner, url=url)

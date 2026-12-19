@@ -10,26 +10,34 @@ adapters over :class:`~jiro.watch.manager.WatchManager`.
 
 from __future__ import annotations
 
-from jiro.watch.config import WatchConfig
-from jiro.watch.errors import (
-    WatchConflict,
-    WatchError,
-    WatchNotFound,
-    WatchUnavailable,
-    WatchValidationError,
-)
-from jiro.watch.manager import WatchManager, condition_matches, parse_duration
-from jiro.watch.rules import WatchRepository
-from jiro.watch.types import (
-    CheckStatus,
-    WatchCheck,
-    WatchEvent,
-    WatchEventType,
-    WatchKind,
-    WatchRule,
-    new_check_id,
-    new_rule_id,
-)
+from jiro._lazy import lazy_exports
+
+_CFG = "jiro.watch.config"
+_ERR = "jiro.watch.errors"
+_MANAGER = "jiro.watch.manager"
+_RULES = "jiro.watch.rules"
+_TYPES = "jiro.watch.types"
+
+lazy_exports(globals(), {
+    "WatchConfig": _CFG,
+    "WatchConflict": _ERR,
+    "WatchError": _ERR,
+    "WatchNotFound": _ERR,
+    "WatchUnavailable": _ERR,
+    "WatchValidationError": _ERR,
+    "WatchManager": _MANAGER,
+    "condition_matches": _MANAGER,
+    "parse_duration": _MANAGER,
+    "WatchRepository": _RULES,
+    "CheckStatus": _TYPES,
+    "WatchCheck": _TYPES,
+    "WatchEvent": _TYPES,
+    "WatchEventType": _TYPES,
+    "WatchKind": _TYPES,
+    "WatchRule": _TYPES,
+    "new_check_id": _TYPES,
+    "new_rule_id": _TYPES,
+})
 
 __all__ = [
     "CheckStatus",

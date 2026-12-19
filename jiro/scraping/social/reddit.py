@@ -6,6 +6,7 @@ browsing, and user post/comment history.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any, Dict, List, Optional
 
@@ -25,10 +26,11 @@ class RedditScraper(BaseSocialScraper):
     rate_limit_rpm = 60
     requires_auth = False
     
-    BACKENDS = ["old_reddit", "new_reddit", "playwright"]
+    BACKENDS = ["arctic", "old_reddit", "new_reddit", "playwright"]
     
     OLD_REDDIT_BASE = "https://old.reddit.com"
     NEW_REDDIT_BASE = "https://www.reddit.com"
+    ARCTIC_BASE = "https://arctic-shift.photon-reddit.com/api"
     
     # Time filter options
     TIME_FILTERS = ["hour", "day", "week", "month", "year", "all"]
@@ -69,7 +71,9 @@ class RedditScraper(BaseSocialScraper):
         
         for backend in backends:
             try:
-                if backend == "old_reddit":
+                if backend == "arctic":
+                    return await self._scrape_arctic_post(url)
+                elif backend == "old_reddit":
                     return await self._scrape_old_reddit(json_url, url)
                 elif backend == "new_reddit":
                     return await self._scrape_new_reddit(url)
@@ -89,7 +93,9 @@ class RedditScraper(BaseSocialScraper):
         
         for backend in backends:
             try:
-                if backend == "old_reddit":
+                if backend == "arctic":
+                    return await self._scrape_profile_arctic(username)
+                elif backend == "old_reddit":
                     return await self._scrape_profile_old(username)
                 elif backend == "new_reddit":
                     return await self._scrape_profile_new(username)
@@ -107,6 +113,13 @@ class RedditScraper(BaseSocialScraper):
         subreddit = subreddit.lstrip("r/")
         
         try:
+            results = await self._scrape_subreddit_arctic(subreddit, sort, limit, time_filter)
+            if results:
+                return results
+        except Exception:
+            log.debug("Arctic-shift subreddit failed", exc_info=True)
+        
+        try:
             return await self._scrape_subreddit_old(subreddit, sort, limit, time_filter)
         except Exception:
             log.debug("Old Reddit subreddit failed", exc_info=True)
@@ -122,21 +135,58 @@ class RedditScraper(BaseSocialScraper):
         """Search Reddit posts with sorting and time filters."""
         subreddit = subreddit.lstrip("r/") if subreddit else None
         
+        # Arctic-shift's full-text ``query`` search requires a subreddit or
+        # author; without one it answers HTTP 400, so only use it when scoped.
+        if subreddit:
+            try:
+                results = await self._search_arctic(query, limit, subreddit, sort, time_filter)
+                if results:
+                    return results
+            except Exception:
+                log.debug("Arctic-shift search failed", exc_info=True)
+
         try:
-            return await self._search_old(query, limit, subreddit, sort, time_filter)
+            results = await self._search_old(query, limit, subreddit, sort, time_filter)
+            if results:
+                return results
         except Exception:
             log.debug("Old Reddit search failed", exc_info=True)
         
         try:
-            return await self._search_new(query, limit, subreddit, sort, time_filter)
+            results = await self._search_new(query, limit, subreddit, sort, time_filter)
+            if results:
+                return results
         except Exception:
             log.debug("New Reddit search failed", exc_info=True)
         
+        # Public web search still indexes Reddit threads when the API is blocked.
+        results = await self._web_search_posts(
+            query, limit, site="reddit.com", url_must_contain="/comments/", extra_query=" ".join(
+                p for p in (subreddit, "") if p
+            )
+        )
+        if results:
+            return results
+
+        # Last resort: PullPush mirrors Reddit's public archive (slow/flaky).
+        try:
+            results = await self._search_pullpush(query, limit, subreddit, sort)
+            if results:
+                return results
+        except Exception:
+            log.debug("PullPush search failed", exc_info=True)
         return []
     
     async def scrape_comments(self, url: str, limit: int = 50, sort: str = "best") -> List[Dict[str, Any]]:
         """Scrape comments from a Reddit post with nested replies."""
         json_url = self._to_json_url(url)
+        
+        try:
+            comments = await self._get_comments_arctic(url, limit, sort)
+            if comments:
+                return comments
+        except Exception:
+            log.debug("Arctic-shift comments failed", exc_info=True)
         
         try:
             return await self._get_comments_old(json_url, limit, sort)
@@ -153,6 +203,13 @@ class RedditScraper(BaseSocialScraper):
     async def get_user_posts(self, username: str, post_type: str = "submitted", limit: int = 25, sort: str = "new") -> List[SocialPost]:
         """Get user's post or comment history."""
         try:
+            results = await self._get_user_posts_arctic(username, post_type, limit, sort)
+            if results:
+                return results
+        except Exception:
+            log.debug("Arctic-shift user posts failed", exc_info=True)
+        
+        try:
             return await self._get_user_posts_old(username, post_type, limit, sort)
         except Exception:
             log.debug("Old Reddit user posts failed", exc_info=True)
@@ -163,11 +220,257 @@ class RedditScraper(BaseSocialScraper):
             log.debug("New Reddit user posts failed", exc_info=True)
         
         return []
+
+    async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
+        """Get a user's recent submissions."""
+        return await self.get_user_posts(username, "submitted", limit, "new")
     
     def _get_backend_order(self) -> List[str]:
         if self.backend and self.backend != "auto":
             return [self.backend] + [b for b in self.BACKENDS if b != self.backend]
         return self.BACKENDS
+    
+    # =========================================================================
+    # Arctic-Shift Backend (public Reddit archive, no auth)
+    # =========================================================================
+    
+    async def _arctic_json(self, path: str, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Fetch from arctic-shift with retries.
+        
+        The public archive throttles aggressively and answers with HTTP 422
+        ``{"error": "Timeout. Maybe slow down a bit"}`` under load, so retry
+        with backoff before failing over.
+        """
+        url = f"{self.ARCTIC_BASE}{path}"
+        last_exc: Optional[Exception] = None
+        headers = {
+            "User-Agent": self._DEFAULT_HEADERS["User-Agent"],
+            "Accept": "application/json",
+        }
+        for attempt in range(4):
+            try:
+                await asyncio.sleep(0 if attempt == 0 else 2.0 + attempt)
+                _text, resp = await self.client.get(url, engine=f"{self.platform}:arctic", params=params, extra_headers=headers)
+                if resp.status_code == 200:
+                    return resp.json()
+                if resp.status_code == 400:
+                    raise ValueError(f"arctic-shift rejected request: {resp.text[:200]}")
+                last_exc = ValueError(f"arctic-shift HTTP {resp.status_code}")
+            except ValueError:
+                raise
+            except Exception as exc:
+                details = getattr(exc, "details", {}) or {}
+                status = details.get("status")
+                if status == 400:
+                    raise ValueError(f"arctic-shift rejected request: {exc}") from exc
+                last_exc = exc
+        raise last_exc or ValueError("arctic-shift request failed")
+    
+    def _normalize_arctic_post(self, data: Dict[str, Any], url: Optional[str] = None) -> SocialPost:
+        if not data or not data.get("id"):
+            raise ValueError("No post data found")
+        post_url = url
+        if not post_url:
+            permalink = data.get("permalink") or ""
+            if permalink.startswith("/"):
+                post_url = f"https://www.reddit.com{permalink}"
+            else:
+                post_url = f"https://www.reddit.com/r/{data.get('subreddit', '')}/comments/{data['id']}/"
+        return self._normalize_post(data, post_url)
+    
+    async def _scrape_arctic_post(self, url: str) -> SocialPost:
+        match = re.search(r"/comments/([a-z0-9]+)", url) or re.search(r"redd\.it/([a-z0-9]+)", url)
+        if not match:
+            raise ValueError("Could not extract post ID")
+        post_id = match.group(1)
+        data = await self._arctic_json("/posts/ids", {"ids": post_id})
+        posts = data.get("data") or []
+        if not posts:
+            raise ValueError(f"Post {post_id} not found in arctic-shift")
+        return self._normalize_arctic_post(posts[0], url=url)
+    
+    async def _scrape_profile_arctic(self, username: str) -> SocialProfile:
+        username = username.lstrip("u/")
+        data = await self._arctic_json("/users/search", {"author": username})
+        rows = data.get("data") or []
+        if not rows:
+            raise ValueError(f"User {username} not found in arctic-shift")
+        row = rows[0]
+        meta = row.get("_meta") or {}
+        profile_data = {
+            "name": row.get("author", username),
+            "id": row.get("id"),
+            "link_karma": meta.get("post_karma"),
+            "comment_karma": meta.get("comment_karma"),
+            "total_karma": meta.get("total_karma"),
+            "created_utc": meta.get("earliest_post_at"),
+        }
+        return self._normalize_profile(profile_data, username)
+    
+    async def _scrape_subreddit_arctic(
+        self, subreddit: str, sort: str, limit: int, time_filter: str
+    ) -> List[SocialPost]:
+        params = {"subreddit": subreddit, "limit": min(limit, 100), "sort": "desc"}
+        data = await self._arctic_json("/posts/search", params)
+        posts = data.get("data") or []
+        results = []
+        for post_data in posts:
+            if not post_data or not post_data.get("id"):
+                continue
+            results.append(self._normalize_arctic_post(post_data))
+            if len(results) >= limit:
+                break
+        return results
+    
+    async def _search_arctic(
+        self,
+        query: str,
+        limit: int,
+        subreddit: Optional[str],
+        sort: str,
+        time_filter: str,
+    ) -> List[SocialPost]:
+        if not subreddit:
+            raise ValueError("arctic-shift query search requires a subreddit")
+        params = {
+            "query": query,
+            "subreddit": subreddit,
+            "limit": min(limit, 100),
+            "sort": "desc",
+        }
+        data = await self._arctic_json("/posts/search", params)
+        posts = data.get("data") or []
+        results = []
+        for post_data in posts:
+            if not post_data or not post_data.get("id"):
+                continue
+            results.append(self._normalize_arctic_post(post_data))
+            if len(results) >= limit:
+                break
+        return results
+
+    async def _search_pullpush(
+        self,
+        query: str,
+        limit: int,
+        subreddit: Optional[str],
+        sort: str,
+    ) -> List[SocialPost]:
+        """Global Reddit search via the PullPush archive mirror."""
+        params: Dict[str, Any] = {
+            "q": query,
+            "size": min(max(limit, 1), 100),
+            "sort": "desc",
+        }
+        if subreddit:
+            params["subreddit"] = subreddit
+        _text, resp = await self.client.get("https://api.pullpush.io/reddit/search/submission/", engine=f"{self.platform}:pullpush",
+            params=params,
+            extra_headers={
+                "User-Agent": self._DEFAULT_HEADERS["User-Agent"],
+                "Accept": "application/json",
+            },
+            timeout=12.0,
+        )
+        if resp.status_code != 200:
+            raise ValueError(f"pullpush returned HTTP {resp.status_code}")
+        data = resp.json()
+        rows = data.get("data") or []
+        results: List[SocialPost] = []
+        for row in rows:
+            if not isinstance(row, dict) or not row.get("id"):
+                continue
+            try:
+                results.append(self._normalize_arctic_post(row))
+            except Exception:
+                log.debug("PullPush row normalize failed", exc_info=True)
+                continue
+            if len(results) >= limit:
+                break
+        return results
+    
+    def _normalize_arctic_comment(self, data: Dict[str, Any], depth: int = 0) -> Optional[Dict[str, Any]]:
+        body = data.get("body") or ""
+        if not body or body in ("[deleted]", "[removed]"):
+            return None
+        permalink = data.get("permalink") or ""
+        return {
+            "id": data.get("id"),
+            "author": data.get("author"),
+            "text": body,
+            "score": data.get("score"),
+            "created_utc": data.get("created_utc"),
+            "permalink": f"https://reddit.com{permalink}" if permalink.startswith("/") else permalink,
+            "is_submitter": data.get("is_submitter", False),
+            "depth": depth,
+            "replies": [],
+        }
+    
+    async def _get_comments_arctic(self, url: str, limit: int, sort: str) -> List[Dict[str, Any]]:
+        match = re.search(r"/comments/([a-z0-9]+)", url) or re.search(r"redd\.it/([a-z0-9]+)", url)
+        if not match:
+            raise ValueError("Could not extract post ID")
+        post_id = match.group(1)
+        data = await self._arctic_json(
+            "/comments/search", {"link_id": post_id, "limit": min(limit, 100)}
+        )
+        rows = data.get("data") or []
+        comments = []
+        for row in rows:
+            comment = self._normalize_arctic_comment(row)
+            if comment:
+                comments.append(comment)
+            if len(comments) >= limit:
+                break
+        return comments
+    
+    async def _get_user_posts_arctic(
+        self, username: str, post_type: str, limit: int, sort: str
+    ) -> List[SocialPost]:
+        username = username.lstrip("u/")
+        if post_type in ("comments", "comment"):
+            data = await self._arctic_json(
+                "/comments/search",
+                {"author": username, "limit": min(limit, 100), "sort": "desc"},
+            )
+            results = []
+            for row in data.get("data") or []:
+                body = row.get("body") or ""
+                if not body or body in ("[deleted]", "[removed]"):
+                    continue
+                permalink = row.get("permalink") or ""
+                comment_url = (
+                    f"https://www.reddit.com{permalink}"
+                    if permalink.startswith("/")
+                    else f"https://www.reddit.com/user/{username}"
+                )
+                results.append(build_post(
+                    platform="reddit",
+                    post_type="comment",
+                    url=comment_url,
+                    id=row.get("id", ""),
+                    text=body,
+                    timestamp=row.get("created_utc"),
+                    author={"username": row.get("author", username)},
+                    engagement={"likes": row.get("score")},
+                    media=[],
+                ))
+                if len(results) >= limit:
+                    break
+            return results
+        
+        data = await self._arctic_json(
+            "/posts/search",
+            {"author": username, "limit": min(limit, 100), "sort": "desc"},
+        )
+        results = []
+        for post_data in data.get("data") or []:
+            if not post_data or not post_data.get("id"):
+                continue
+            results.append(self._normalize_arctic_post(post_data))
+            if len(results) >= limit:
+                break
+        return results
     
     # =========================================================================
     # Old Reddit Backend (most reliable)
@@ -182,7 +485,7 @@ class RedditScraper(BaseSocialScraper):
         else:
             post_data = data.get("data", {})
         
-        if not post_data:
+        if not post_data or not post_data.get("id"):
             raise ValueError("No post data found")
         
         return self._normalize_post(post_data, original_url)
@@ -314,7 +617,7 @@ class RedditScraper(BaseSocialScraper):
         else:
             post_data = data.get("data", {})
         
-        if not post_data:
+        if not post_data or not post_data.get("id"):
             raise ValueError("No post data found")
         
         return self._normalize_post(post_data, url)

@@ -99,7 +99,8 @@ async def search_get(
     try:
         # v0.2.13: Use parallel search if requested
         if parallel:
-            result = await orchestrator.search_parallel(req, fresh=fresh)
+            result = await orchestrator.search_parallel(
+                req, fresh=fresh, num_engines=req.num_engines)
         else:
             result = await orchestrator.search(req, fresh=fresh)
     except EngineError as exc:
@@ -177,7 +178,8 @@ async def search_post(
     try:
         # v0.2.13: Use parallel search if requested
         if getattr(body, "parallel", False):
-            result = await orchestrator.search_parallel(body, fresh=body.fresh)
+            result = await orchestrator.search_parallel(
+                body, fresh=body.fresh, num_engines=body.num_engines)
         else:
             result = await orchestrator.search(body, fresh=body.fresh)
     except EngineError as exc:

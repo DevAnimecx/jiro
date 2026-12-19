@@ -27,10 +27,16 @@ class TikTokScraper(BaseSocialScraper):
     rate_limit_rpm = 60
     requires_auth = False
     
-    BACKENDS = ["internal_api", "oembed", "embed_page", "playwright"]
+    BACKENDS = ["internal_api", "tikwm", "oembed", "embed_page", "playwright"]
     
     OEMBED_URL = "https://www.tiktok.com/oembed"
     INTERNAL_API_BASE = "https://www.tiktok.com"
+    TIKWM_BASE = "https://tikwm.com/api/"
+    _TIKWM_HEADERS = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Referer": "https://tikwm.com/",
+        "Accept": "application/json, text/plain, */*",
+    }
     
     # Browser-like headers for internal API
     _DEFAULT_HEADERS = {
@@ -70,22 +76,39 @@ class TikTokScraper(BaseSocialScraper):
         
         backends = self._get_backend_order()
         errors = []
-        
-        for backend in backends:
+
+        for backend in [b for b in backends if b != "playwright"]:
             try:
                 if backend == "internal_api":
                     return await self._scrape_internal(video_id, url)
+                elif backend == "tikwm":
+                    return await self._scrape_tikwm(video_id, url)
                 elif backend == "oembed":
                     return await self._scrape_oembed(video_id, url)
                 elif backend == "embed_page":
                     return await self._scrape_embed(video_id, url)
-                elif backend == "playwright":
-                    return await self._scrape_playwright(url)
             except Exception as e:
                 log.debug("TikTok backend %s failed: %s", backend, e)
                 errors.append((backend, str(e)))
                 continue
-        
+
+        # Fallback: search index (Bing) for the video ID.
+        try:
+            results = await self._web_search_posts(
+                video_id, 5, site="tiktok.com", url_must_contain=video_id
+            )
+            if results:
+                return results[0]
+        except Exception as e:
+            log.debug("TikTok web search post fallback failed: %s", e)
+
+        if "playwright" in backends and self.settings.get("scraping.browser_fallback", True):
+            try:
+                return await self._scrape_playwright(url)
+            except Exception as e:
+                log.debug("TikTok backend playwright failed: %s", e)
+                errors.append(("playwright", str(e)))
+
         raise ValueError(f"All TikTok backends failed for video {video_id}: {errors}")
     
     async def scrape_profile(self, username: str) -> SocialProfile:
@@ -97,9 +120,42 @@ class TikTokScraper(BaseSocialScraper):
             return await self._scrape_profile_internal(username)
         except Exception:
             log.debug("Internal profile failed", exc_info=True)
+
+        # Fallback: TikWM public API
+        try:
+            return await self._scrape_profile_tikwm(username)
+        except Exception:
+            log.debug("TikWM profile failed", exc_info=True)
+
+        # Fallback: search index (Bing)
+        try:
+            results = await self._web_search_posts(username, 5, site="tiktok.com")
+            if results:
+                first = results[0]
+                fdata = first.get("data", {}) if isinstance(first, dict) else {}
+                fauthor = fdata.get("author", {}) if isinstance(fdata, dict) else {}
+                raw_title = fauthor.get("display_name", "") or ""
+                title = raw_title.split(" - ")[0].strip() if raw_title else username
+                return build_profile(
+                    platform="tiktok",
+                    username=username,
+                    url=f"https://www.tiktok.com/@{username}",
+                    profile_data={
+                        "author": {
+                            "username": username,
+                            "display_name": title or username,
+                            "verified": False,
+                            "bio": fdata.get("text", ""),
+                            "profile_url": f"https://www.tiktok.com/@{username}",
+                        },
+                        "engagement": {},
+                    },
+                )
+        except Exception:
+            log.debug("TikTok web search profile fallback failed", exc_info=True)
         
         # Try Playwright
-        if self.use_browser:
+        if self.use_browser and self.settings.get("scraping.browser_fallback", True):
             try:
                 return await self._scrape_profile_playwright(username)
             except Exception:
@@ -112,26 +168,103 @@ class TikTokScraper(BaseSocialScraper):
         username = username.lstrip("@")
         
         try:
-            return await self._get_user_videos_internal(username, limit)
+            results = await self._get_user_videos_internal(username, limit)
+            if results:
+                return results
         except Exception:
             log.debug("Internal user videos failed", exc_info=True)
+
+        # Fallback: TikWM user videos (blocked on some hosts, try anyway)
+        try:
+            results = await self._get_user_videos_tikwm(username, limit)
+            if results:
+                return results
+        except Exception:
+            log.debug("TikWM user videos failed", exc_info=True)
+
+        # Fallback: TikWM search filtered to the exact author (user/posts is
+        # blocked on some hosts). Avoid generic web search, which returns
+        # login pages instead of videos.
+        try:
+            candidates = await self._search_tikwm(username, max(limit * 3, 12))
+            posts = [
+                p for p in candidates
+                if (p.get("data", {}).get("author", {}).get("username", "") or "").lower()
+                == username.lower()
+            ]
+            if posts:
+                return posts[:limit]
+        except Exception:
+            log.debug("TikWM author search timeline fallback failed", exc_info=True)
         
-        if self.use_browser:
+        if self.use_browser and self.settings.get("scraping.browser_fallback", True):
             try:
                 return await self._get_user_videos_playwright(username, limit)
             except Exception:
                 log.debug("Playwright user videos failed", exc_info=True)
         
         return []
+
+    async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
+        """Alias for user videos timeline."""
+        return await self.get_user_videos(username.lstrip("@"), limit)
+
+    async def scrape_tag(self, tag: str, limit: int = 25) -> List[SocialPost]:
+        """Scrape videos for a hashtag (web search fallback)."""
+        tag = (tag or "").strip().lstrip("#").lstrip("@")
+        if "/" in tag:
+            tag = tag.rstrip("/").split("/")[-1]
+        if not tag:
+            return []
+        try:
+            results = await self._search_tikwm(f"#{tag}", limit)
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("TikWM tag search failed", exc_info=True)
+        try:
+            results = await self._search_tikwm(tag, limit)
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("TikWM tag search (plain) failed", exc_info=True)
+        try:
+            results = await self._web_search_posts(f"#{tag}", limit, site="tiktok.com")
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("TikTok tag web search failed", exc_info=True)
+        return []
     
     async def search(self, query: str, limit: int = 25) -> List[SocialPost]:
         """Search TikTok videos."""
         try:
-            return await self._search_internal(query, limit)
+            results = await self._search_internal(query, limit)
+            if results:
+                return results
         except Exception:
             log.debug("Internal search failed", exc_info=True)
+
+        # Fallback: TikWM public search API
+        try:
+            results = await self._search_tikwm(query, limit)
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("TikWM search failed", exc_info=True)
+
+        # Fallback: search index (Bing)
+        try:
+            results = await self._web_search_posts(query, limit, site="tiktok.com")
+            posts = [p for p in results if "/video/" in (p.get("url") or "")]
+            if posts:
+                return posts[:limit]
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("TikTok web search fallback failed", exc_info=True)
         
-        if self.use_browser:
+        if self.use_browser and self.settings.get("scraping.browser_fallback", True):
             try:
                 return await self._search_playwright(query, limit)
             except Exception:
@@ -146,7 +279,7 @@ class TikTokScraper(BaseSocialScraper):
         except Exception:
             log.debug("Internal trending failed", exc_info=True)
         
-        if self.use_browser:
+        if self.use_browser and self.settings.get("scraping.browser_fallback", True):
             try:
                 return await self._get_trending_playwright(limit)
             except Exception:
@@ -231,7 +364,7 @@ class TikTokScraper(BaseSocialScraper):
     def _extract_rehydration_data(self, html: str) -> Dict[str, Any]:
         """Extract data from __UNIVERSAL_DATA_FOR_REHYDRATION__ script tag."""
         match = re.search(
-            r'<script\s+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"\s+[^>]*>(.*?)</script>',
+            r'<script[^>]*id=["\']__UNIVERSAL_DATA_FOR_REHYDRATION__["\'][^>]*>(.*?)</script>',
             html,
             re.DOTALL,
         )
@@ -242,7 +375,7 @@ class TikTokScraper(BaseSocialScraper):
                 pass
         
         # Also try SIGI_STATE
-        match = re.search(r'<script\s+id="SIGI_STATE"\s+[^>]*>(.*?)</script>', html, re.DOTALL)
+        match = re.search(r'<script[^>]*id=["\']SIGI_STATE["\'][^>]*>(.*?)</script>', html, re.DOTALL)
         if match:
             try:
                 return json.loads(match.group(1))
@@ -251,6 +384,181 @@ class TikTokScraper(BaseSocialScraper):
         
         return {}
     
+    # =========================================================================
+    # TikWM Public API Backend (works when TikTok bot-walls HTML)
+    # =========================================================================
+
+    async def _tikwm_post(self, path: str, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """POST to the public TikWM API and return the ``data`` payload."""
+        await self._rate_limit()
+        url = f"{self.TIKWM_BASE}{path}"
+        text, resp = await self.client.post(url, engine=f"{self.platform}:tikwm", data=data or {}, extra_headers=dict(self._TIKWM_HEADERS))
+        if resp.status_code == 429:
+            raise RateLimitError("tiktok")
+        resp.raise_for_status()
+        payload = resp.json()
+        if not isinstance(payload, dict):
+            raise ValueError("TikWM returned an unexpected response")
+        if payload.get("code") != 0:
+            raise ValueError(payload.get("msg") or "TikWM request failed")
+        result = payload.get("data")
+        if not isinstance(result, dict):
+            raise ValueError("TikWM returned no data")
+        return result
+
+    def _normalize_tikwm_post(self, item: Dict[str, Any], url: str = "") -> SocialPost:
+        """Normalize a TikWM video/search item."""
+        author_data = item.get("author") or {}
+        username = (
+            author_data.get("unique_id")
+            or author_data.get("uniqueId")
+            or author_data.get("username")
+            or ""
+        )
+        video_id = str(item.get("video_id") or item.get("id") or "")
+        if not url and video_id:
+            url = (
+                f"https://www.tiktok.com/@{username}/video/{video_id}"
+                if username
+                else f"https://www.tiktok.com/video/{video_id}"
+            )
+        author = {
+            "username": username,
+            "display_name": author_data.get("nickname", "") or username,
+            "avatar": author_data.get("avatar", "") or author_data.get("avatarThumb", ""),
+            "verified": bool(author_data.get("verified", False)),
+            "profile_url": f"https://www.tiktok.com/@{username}" if username else "",
+        }
+        engagement = {
+            "likes": item.get("digg_count"),
+            "comments": item.get("comment_count"),
+            "shares": item.get("share_count"),
+            "views": item.get("play_count"),
+            "saves": item.get("collect_count"),
+        }
+        media = [{
+            "type": "video",
+            "url": item.get("play") or item.get("hdplay") or url,
+            "thumbnail": item.get("cover") or item.get("origin_cover") or "",
+            "duration": item.get("duration"),
+        }]
+        return build_post(
+            platform="tiktok",
+            post_type="video",
+            url=url,
+            id=video_id,
+            text=item.get("title") or item.get("desc") or "",
+            timestamp=item.get("create_time"),
+            author=author,
+            engagement=engagement,
+            media=media,
+        )
+
+    async def _scrape_tikwm(self, video_id: str, url: str) -> SocialPost:
+        """Scrape a video through the TikWM API."""
+        data = await self._tikwm_post("", {"url": url, "hd": "1"})
+        if not (data.get("id") or data.get("video_id")):
+            raise ValueError("TikWM returned no video data")
+        canonical = url
+        if "/video/" not in canonical:
+            username = (data.get("author") or {}).get("unique_id", "")
+            if username:
+                canonical = f"https://www.tiktok.com/@{username}/video/{video_id}"
+        return self._normalize_tikwm_post(data, canonical)
+
+    async def _scrape_profile_tikwm(self, username: str) -> SocialProfile:
+        """Scrape a profile through the TikWM user/info endpoint."""
+        data = await self._tikwm_post("user/info/", {"unique_id": username})
+        user = data.get("user") or {}
+        stats = data.get("stats") or {}
+        if not user:
+            raise ValueError("Profile not found")
+        handle = user.get("uniqueId") or user.get("unique_id") or username
+        profile_url = f"https://www.tiktok.com/@{handle}"
+        author = {
+            "username": handle,
+            "display_name": user.get("nickname", "") or handle,
+            "avatar": user.get("avatarLarger") or user.get("avatarMedium") or user.get("avatarThumb", ""),
+            "verified": bool(user.get("verified", False)),
+            "followers": stats.get("followerCount"),
+            "following": stats.get("followingCount"),
+            "posts_count": stats.get("videoCount"),
+            "bio": user.get("signature", ""),
+            "profile_url": profile_url,
+        }
+        engagement = {
+            "total_likes": stats.get("heartCount"),
+            "total_videos": stats.get("videoCount"),
+        }
+        return build_profile(
+            platform="tiktok",
+            username=handle,
+            url=profile_url,
+            profile_data={"author": author, "engagement": engagement, "id": user.get("id")},
+        )
+
+    async def _search_tikwm(self, query: str, limit: int = 25) -> List[SocialPost]:
+        """Search videos through the TikWM feed/search endpoint."""
+        data = await self._tikwm_post(
+            "feed/search/",
+            {"keywords": query, "count": str(min(max(limit, 1), 30)), "cursor": "0"},
+        )
+        videos = data.get("videos") or []
+        results: List[SocialPost] = []
+        for item in videos[:limit]:
+            if not isinstance(item, dict):
+                continue
+            video_id = item.get("video_id") or item.get("id")
+            if not video_id:
+                continue
+            username = (item.get("author") or {}).get("unique_id", "")
+            url = (
+                f"https://www.tiktok.com/@{username}/video/{video_id}"
+                if username
+                else f"https://www.tiktok.com/video/{video_id}"
+            )
+            results.append(self._normalize_tikwm_post(item, url))
+        return results
+
+    async def _get_user_videos_tikwm(self, username: str, limit: int) -> List[SocialPost]:
+        """Fetch a user's videos via TikWM (user/posts, then filtered search)."""
+        try:
+            data = await self._tikwm_post(
+                "user/posts/",
+                {"unique_id": username, "count": str(min(max(limit, 1), 30)), "cursor": "0"},
+            )
+            videos = data.get("videos") or []
+            results: List[SocialPost] = []
+            for item in videos[:limit]:
+                if not isinstance(item, dict):
+                    continue
+                video_id = item.get("video_id") or item.get("id")
+                if not video_id:
+                    continue
+                url = f"https://www.tiktok.com/@{username}/video/{video_id}"
+                results.append(self._normalize_tikwm_post(item, url))
+            if results:
+                return results
+        except Exception:
+            log.debug("TikWM user/posts failed, trying filtered search", exc_info=True)
+        for query, count in (
+            (username, max(limit * 3, 12)),
+            (f"tiktok.com/@{username}", 30),
+            (f"@{username}", 30),
+        ):
+            try:
+                candidates = await self._search_tikwm(query, count)
+            except Exception:
+                continue
+            results = [
+                p for p in candidates
+                if (p.get("data", {}).get("author", {}).get("username", "") or "").lower()
+                == username.lower()
+            ]
+            if results:
+                return results[:limit]
+        raise ValueError("TikWM user videos unavailable")
+
     async def _scrape_internal(self, video_id: str, url: str) -> SocialPost:
         """Scrape video via internal API (page HTML)."""
         video_url = f"{self.INTERNAL_API_BASE}/video/{video_id}"
@@ -277,32 +585,37 @@ class TikTokScraper(BaseSocialScraper):
         
         return self._normalize_internal(video_detail, url)
     
-    async def _scrape_profile_internal(self, username: str) -> SocialProfile:
-        """Scrape profile via internal API."""
+    async def _fetch_user_detail(self, username: str) -> Dict[str, Any]:
+        """Fetch the raw TikTok user-detail payload from the profile page."""
         profile_url = f"{self.INTERNAL_API_BASE}/@{username}"
         headers = self._get_headers()
-        
+
         text, resp = await self.client.get(profile_url, engine=self.platform, extra_headers=headers)
-        
+
         if resp.status_code == 429:
             raise RateLimitError("tiktok")
         resp.raise_for_status()
-        
+
         data = self._extract_rehydration_data(text)
-        
+
         default_scope = data.get("__DEFAULT_SCOPE__", {})
         user_detail = default_scope.get("webapp.user-detail", {}).get("userInfo", {})
-        
+
         if not user_detail or not user_detail.get("user"):
             raise ValueError("Profile not found")
-        
+
+        return user_detail
+
+    async def _scrape_profile_internal(self, username: str) -> SocialProfile:
+        """Scrape profile via internal API."""
+        user_detail = await self._fetch_user_detail(username)
         return self._normalize_profile_internal(user_detail, username)
     
     async def _get_user_videos_internal(self, username: str, limit: int) -> List[SocialPost]:
         """Get user videos via internal API with pagination."""
         # First get user profile to get secUid
-        profile = await self._scrape_profile_internal(username)
-        sec_uid = profile.data.get("secUid")
+        user_detail = await self._fetch_user_detail(username)
+        sec_uid = (user_detail.get("user") or {}).get("secUid", "")
         
         if not sec_uid:
             raise ValueError("Could not get user secUid")
@@ -564,6 +877,8 @@ class TikTokScraper(BaseSocialScraper):
         
         # Extract from embed page data
         video_info = data.get("video", {})
+        if not isinstance(video_info, dict) or not (video_info.get("desc") or video_info.get("author")):
+            raise ValueError("Embed page did not include video data")
         
         return build_post(
             platform="tiktok",
@@ -590,6 +905,8 @@ class TikTokScraper(BaseSocialScraper):
     
     async def _scrape_playwright(self, url: str) -> SocialPost:
         """Scrape via Playwright."""
+        if not self.settings.get("scraping.browser_fallback", True):
+            raise ValueError("Browser fallback disabled")
         from jiro.browser import get_browser_page
 
         async with get_browser_page() as page:
@@ -781,12 +1098,15 @@ class TikTokScraper(BaseSocialScraper):
             return results
     
     def extract_identifier(self, url: str) -> Optional[str]:
-        """Extract video ID or username from TikTok URL."""
+        """Extract video ID, username, or tag from TikTok URL."""
+        tag_match = re.search(r"tiktok\.com/tag/([^/?#]+)", url)
+        if tag_match:
+            return tag_match.group(1)
         video_id = self._extract_video_id(url)
         if video_id:
             return video_id
         
-        match = re.search(r"tiktok\.com/@([^/?]+)", url)
+        match = re.search(r"tiktok\.com/@([^/?#]+)", url)
         if match:
             return match.group(1)
         

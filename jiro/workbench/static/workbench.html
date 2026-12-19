@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="Jiro Workbench — search the web and your own files. Every answer has receipts.">
+  <title>Jiro Workbench — Receipts</title>
+  <link rel="stylesheet" href="/workbench/static/app.css">
+  <script src="/workbench/static/app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Workbench navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">J</div>
+        <div class="brand-text">
+          <div class="brand-name">Jiro <span class="brand-tag">Workbench</span></div>
+          <div class="brand-sub" id="brand-version">Receipts</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav" aria-label="Primary">
+        <button class="nav-item is-active" type="button" data-view="ask" aria-current="page">
+          <span class="nav-glyph" aria-hidden="true">?</span>
+          <span class="nav-label">Ask</span>
+          <span class="nav-hint">verified</span>
+        </button>
+        <button class="nav-item" type="button" data-view="search">
+          <span class="nav-glyph" aria-hidden="true">⌕</span>
+          <span class="nav-label">Search</span>
+          <span class="nav-hint">fast</span>
+        </button>
+        <button class="nav-item" type="button" data-view="collections">
+          <span class="nav-glyph" aria-hidden="true">▤</span>
+          <span class="nav-label">Collections</span>
+          <span class="nav-hint">private</span>
+        </button>
+        <button class="nav-item" type="button" data-view="provenance">
+          <span class="nav-glyph" aria-hidden="true">§</span>
+          <span class="nav-label">Provenance</span>
+          <span class="nav-hint">ledger</span>
+        </button>
+        <button class="nav-item" type="button" data-view="engines">
+          <span class="nav-glyph" aria-hidden="true">◉</span>
+          <span class="nav-label">Engines</span>
+          <span class="nav-hint">health</span>
+        </button>
+      </nav>
+
+      <section class="side-section" aria-label="Recent receipts">
+        <div class="side-head">
+          <span>Recent receipts</span>
+          <button id="refresh-history" class="icon-btn" type="button" title="Refresh receipt history" aria-label="Refresh receipt history">↻</button>
+        </div>
+        <div id="history-list" class="history-list">
+          <div class="side-empty">No receipts yet. Ask a question to create one.</div>
+        </div>
+      </section>
+
+      <div class="side-foot">
+        <div class="pill-row">
+          <span class="pill" id="engine-pill">offline-ready</span>
+          <span class="pill" id="ledger-pill">ledger —</span>
+        </div>
+        <div class="side-foot-row">
+          <button id="theme-toggle" class="ghost-btn" type="button" aria-label="Toggle color theme">Light mode</button>
+          <span class="version" id="version-label">v—</span>
+        </div>
+        <details class="key-box" id="key-box">
+          <summary>API key (auth-enabled instances)</summary>
+          <div class="key-row">
+            <label class="sr-only" for="api-key-input">API key</label>
+            <input id="api-key-input" type="password" autocomplete="off" placeholder="jsk_…">
+            <button id="api-key-save" class="ghost-btn" type="button">Use</button>
+          </div>
+          <p class="micro-copy">Stored for this tab only. Local instances without auth do not need one.</p>
+        </details>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="view-title">Ask</h1>
+          <p id="view-subtitle">Search the web and your own files. Every answer has receipts.</p>
+        </div>
+        <div class="topbar-actions" title="Local API health">
+          <span class="conn-dot" id="conn-dot" aria-hidden="true"></span>
+          <span class="conn-text" id="conn-text">Connecting…</span>
+        </div>
+      </header>
+
+      <div id="flash" class="flash" role="status" aria-live="polite"></div>
+
+      <!-- ───────────────────────────── ASK ───────────────────────────── -->
+      <section class="view is-active" id="view-ask" data-view="ask">
+        <div class="hero" id="ask-hero">
+          <div class="eyebrow">Receipts Engine</div>
+          <h2 class="hero-title">Ask anything. <span class="accent-text">Check the receipts.</span></h2>
+          <p class="hero-copy">Jiro searches the web and your private collections, then grounds each sentence in an exact quote from a saved snapshot. Unsupported claims are marked, conflicts are flagged, and when evidence is missing Jiro refuses.</p>
+        </div>
+
+        <form class="composer" id="ask-form" autocomplete="off">
+          <label class="sr-only" for="ask-input">Question</label>
+          <textarea id="ask-input" class="composer-input" rows="3" maxlength="2000" required placeholder="e.g. What changed in the EU AI Act transparency rules for general-purpose models?"></textarea>
+          <div class="composer-bar">
+            <div class="segmented" role="group" aria-label="Retrieval scope">
+              <button type="button" class="seg is-active" data-scope="web" aria-pressed="true">Web</button>
+              <button type="button" class="seg" data-scope="collection" aria-pressed="false">Collections</button>
+              <button type="button" class="seg" data-scope="both" aria-pressed="false">Both</button>
+            </div>
+            <div class="composer-right">
+              <label class="inline-field" for="ask-sources">Sources
+                <select id="ask-sources">
+                  <option value="3">3</option>
+                  <option value="5" selected>5</option>
+                  <option value="8">8</option>
+                  <option value="12">12</option>
+                </select>
+              </label>
+              <button class="primary-btn" id="ask-submit" type="submit">
+                <span class="btn-label">Ask with receipts</span>
+                <span class="kbd" aria-hidden="true">⌘↵</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="hint-row" id="ask-hint">Shortcut: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> to ask. Tip: add a private note in Collections, then switch scope to Both.</div>
+
+        <div id="ask-output" class="output" aria-live="polite"></div>
+
+        <div id="ask-empty" class="empty-grid">
+          <div class="mini-card">
+            <div class="step-num">01</div>
+            <h4>Ask across both worlds</h4>
+            <p>One question searches the web and your operator-registered private collections. Results keep a source label: web or private.</p>
+          </div>
+          <div class="mini-card">
+            <div class="step-num">02</div>
+            <h4>Read the receipts</h4>
+            <p>Each claim is marked verified, partial or unsupported, with the exact quote span, snapshot SHA-256 and engine that served it.</p>
+          </div>
+          <div class="mini-card">
+            <div class="step-num">03</div>
+            <h4>Verify and export</h4>
+            <p>Re-verify quotes against saved snapshots, then download a single-answer evidence bundle or a full hash-chained audit pack.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ──────────────────────────── SEARCH ──────────────────────────── -->
+      <section class="view" id="view-search" data-view="search">
+        <form class="composer composer-compact" id="search-form" autocomplete="off">
+          <label class="sr-only" for="search-input">Search query</label>
+          <div class="search-row">
+            <input id="search-input" class="composer-input single" type="search" maxlength="2000" required placeholder="Search the web or your collections…">
+            <button class="primary-btn" id="search-submit" type="submit"><span class="btn-label">Search</span></button>
+          </div>
+          <div class="composer-bar">
+            <div class="segmented" id="search-scope-group" role="group" aria-label="Search scope">
+              <button type="button" class="seg is-active" data-scope="web" aria-pressed="true">Web</button>
+              <button type="button" class="seg" data-scope="collection" aria-pressed="false">Collections</button>
+              <button type="button" class="seg" data-scope="both" aria-pressed="false">Both</button>
+            </div>
+            <div class="composer-right">
+              <label class="inline-field" for="search-engine">Engine
+                <select id="search-engine">
+                  <option value="auto" selected>Auto (race)</option>
+                  <option value="google">Google</option>
+                  <option value="bing">Bing</option>
+                  <option value="brave">Brave</option>
+                  <option value="duckduckgo">DuckDuckGo</option>
+                </select>
+              </label>
+              <label class="inline-field" for="search-num">Results
+                <select id="search-num">
+                  <option value="5">5</option>
+                  <option value="10" selected>10</option>
+                  <option value="20">20</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </form>
+        <div id="search-meta" class="result-meta"></div>
+        <div id="search-output" class="output" aria-live="polite"></div>
+        <div id="search-empty" class="empty-note">Search is instant and cache-aware. Use Collections for private BM25 search, or Both to query each side side-by-side.</div>
+      </section>
+
+      <!-- ────────────────────────── COLLECTIONS ───────────────────────── -->
+      <section class="view" id="view-collections" data-view="collections">
+        <div class="split">
+          <aside class="panel panel-list" aria-label="Collections">
+            <div class="panel-head">
+              <div>
+                <h3>Collections</h3>
+                <p class="muted">Private sources on this instance.</p>
+              </div>
+              <button id="new-collection-toggle" class="ghost-btn" type="button">+ New</button>
+            </div>
+            <form id="collection-create-form" class="stack-form is-hidden">
+              <label>Name
+                <input id="collection-name" maxlength="100" required placeholder="e.g. Board notes">
+              </label>
+              <label>Description
+                <input id="collection-desc" maxlength="500" placeholder="Optional">
+              </label>
+              <div class="form-actions">
+                <button class="primary-btn" type="submit">Create</button>
+                <button class="ghost-btn" type="button" id="collection-create-cancel">Cancel</button>
+              </div>
+            </form>
+            <div id="collections-list" class="collections-list">
+              <div class="empty-note">Loading…</div>
+            </div>
+            <div class="roots-box">
+              <div class="panel-subhead">Registered roots</div>
+              <div id="roots-list" class="roots-list"></div>
+              <p class="micro-copy">Files are only readable from operator-registered directories. API callers cannot name arbitrary server paths.</p>
+            </div>
+          </aside>
+
+          <section class="panel panel-detail" id="collection-detail" aria-label="Collection detail">
+            <div class="empty-state" id="collection-empty">
+              <div class="empty-glyph" aria-hidden="true">▤</div>
+              <h3>Pick or create a collection</h3>
+              <p>Collections are private to this instance. Add text, Markdown, HTML or JSON from registered roots, or ingest a URL through the SSRF and robots-checked scraper. Then ask with scope “Collections” or “Both”.</p>
+            </div>
+
+            <div id="collection-panel" class="is-hidden">
+              <div class="detail-head">
+                <div>
+                  <h3 id="collection-title">—</h3>
+                  <p id="collection-description" class="muted"></p>
+                </div>
+                <div class="detail-actions">
+                  <span id="collection-stats" class="pill"></span>
+                  <button id="collection-delete" class="danger-btn" type="button">Delete</button>
+                </div>
+              </div>
+
+              <form id="ingest-form" class="ingest-form" autocomplete="off">
+                <div class="segmented" id="ingest-mode" role="group" aria-label="Document source">
+                  <button type="button" class="seg is-active" data-mode="text" aria-pressed="true">Text</button>
+                  <button type="button" class="seg" data-mode="path" aria-pressed="false">File path</button>
+                  <button type="button" class="seg" data-mode="url" aria-pressed="false">URL</button>
+                </div>
+                <label id="ingest-title-wrap">Title
+                  <input id="ingest-title" maxlength="300" placeholder="Optional title">
+                </label>
+                <label id="ingest-text-wrap">Text
+                  <textarea id="ingest-text" rows="4" maxlength="2000000" placeholder="Paste a note, Markdown, HTML or JSON…"></textarea>
+                </label>
+                <label id="ingest-path-wrap" class="is-hidden">File path or root:// URI
+                  <input id="ingest-path" maxlength="2000" placeholder="root://docs/brief.md — or an absolute path inside a registered root">
+                </label>
+                <label id="ingest-url-wrap" class="is-hidden">URL
+                  <input id="ingest-url" type="url" maxlength="2000" placeholder="https://…">
+                </label>
+                <div class="form-actions">
+                  <button class="primary-btn" type="submit" id="ingest-submit">Add to collection</button>
+                  <span class="micro-copy">Text, Markdown, HTML, JSON, CSV · URLs pass SSRF + robots checks.</span>
+                </div>
+              </form>
+              <div id="ingest-feedback" class="inline-feedback" role="status" aria-live="polite"></div>
+
+              <div class="panel-subhead">Documents</div>
+              <div id="documents-list" class="documents-list"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ────────────────────────── PROVENANCE ────────────────────────── -->
+      <section class="view" id="view-provenance" data-view="provenance">
+        <div class="stat-grid">
+          <div class="stat">
+            <span class="stat-label">Ledger entries</span>
+            <strong id="stat-ledger">—</strong>
+            <span class="stat-sub">append-only, hash-chained</span>
+          </div>
+          <div class="stat" id="stat-chain-card">
+            <span class="stat-label">Chain integrity</span>
+            <strong id="stat-chain">—</strong>
+            <span class="stat-sub" id="stat-chain-sub">checked on load</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Evidence packets</span>
+            <strong id="stat-packets">—</strong>
+            <span class="stat-sub">sealed &amp; stored locally</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Private collections</span>
+            <strong id="stat-collections">—</strong>
+            <span class="stat-sub">SQLite FTS5 / BM25</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Retrieval ledger</h3>
+              <p class="muted">Every ask, verify, collection search and ingest appends one entry: query, principal, engines requested vs served, collection and document IDs, URLs, snapshot hashes, quote spans and model version.</p>
+            </div>
+            <div class="detail-actions">
+              <button id="prov-verify-btn" class="ghost-btn" type="button">Verify chain</button>
+              <a class="ghost-btn" href="/provenance/export?format=jsonl" download>Export JSONL</a>
+              <a class="ghost-btn" href="/provenance/export?format=a12" download>Export A12</a>
+              <a class="primary-btn" href="/provenance/audit-pack" download>Audit pack</a>
+            </div>
+          </div>
+          <div id="prov-verify-result" class="verify-banner is-hidden" role="status" aria-live="polite"></div>
+          <div class="ledger-table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th scope="col">Seq</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Event</th>
+                  <th scope="col">Query / resource</th>
+                  <th scope="col">Engine</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Entry hash</th>
+                  <th scope="col"><span class="sr-only">Details</span></th>
+                </tr>
+              </thead>
+              <tbody id="ledger-body"></tbody>
+            </table>
+          </div>
+          <div id="ledger-empty" class="empty-note is-hidden">No ledger entries yet. Ask a question or search a collection to create one.</div>
+        </div>
+        <p class="micro-copy disclaimer" id="prov-disclaimer">Receipts support record-keeping and review. They are not a legal certification or a guarantee of source accuracy.</p>
+      </section>
+
+      <!-- ──────────────────────────── ENGINES ─────────────────────────── -->
+      <section class="view" id="view-engines" data-view="engines">
+        <div class="stat-grid">
+          <div class="stat">
+            <span class="stat-label">Service</span>
+            <strong id="eng-status">—</strong>
+            <span class="stat-sub" id="eng-db">database —</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Uptime</span>
+            <strong id="eng-uptime">—</strong>
+            <span class="stat-sub">single local process</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Cache</span>
+            <strong id="eng-cache">—</strong>
+            <span class="stat-sub">SQLite / memory cache</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Version</span>
+            <strong id="eng-version">—</strong>
+            <span class="stat-sub">Receipts release</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Engine health</h3>
+              <p class="muted">Observed success, rolling outcomes and circuit-breaker state. An open breaker is a fallback, not an outage.</p>
+            </div>
+            <button id="engines-refresh" class="ghost-btn" type="button">Refresh</button>
+          </div>
+          <div id="engines-health" class="engines-grid"></div>
+          <div class="panel-subhead">Canary</div>
+          <div id="canary-box" class="canary-box"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Registered engines</h3>
+              <p class="muted">Search engines compiled into this Jiro build.</p>
+            </div>
+            <span class="pill" id="engines-count">—</span>
+          </div>
+          <div id="engines-list" class="engines-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

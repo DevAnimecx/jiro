@@ -4,14 +4,14 @@ Jiro is a self-hosted, MIT-licensed search and agent platform for AI agents. It
 aggregates 9 search engines and 12 social platforms behind one HTTP API, answers
 a question with a cited comparison table in one command, remembers what it
 learned in one SQLite file, watches pages, repairs its own scrapers, and serves
-a stateless MCP 2026-07-28 server with 26 tools.
+a stateless MCP 2026-07-28 server with 29 tools.
 
 This file is a factual snapshot. The repository and its docs are canonical.
 
 ## Identity
 
 - Name: Jiro
-- Version: 0.6.1, codename "The Agentic Era"
+- Version: 0.6.3, codename "Receipts"
 - Tagline: Agentic Search AI
 - Maintainer: Blackvault Technology
 - Repository: https://github.com/DevAnimecx/jiro
@@ -71,8 +71,26 @@ jiro keys create --name ci
   provenance on every result.
 - MCP Apps: a `dashboard` tool rendering engine health, threads, cache and trust
   inside an MCP Apps host; every button is a `tools/call`.
-- 26 MCP tools, 6 MCP skills, tasks/events/skills/apps extensions.
-- 115 HTTP paths, documented at `/docs` and `/openapi.json`.
+- Receipts: `jiro.receipts/v1` evidence packets with claim-level exact quote
+  spans, source URL, fetch time, snapshot SHA-256, engine requested vs served,
+  `verified | partial | unsupported` claim statuses, numeric/negation conflict
+  flags, and first-class `insufficient_evidence` refusals. `POST /ask`,
+  `POST /verify`, `jiro ask --verified`, `jiro verify`.
+- Private Collections: SQLite FTS5/BM25 over `.txt`, `.md`, `.markdown`,
+  `.html`, `.htm`, `.json`, `.jsonl`, `.csv`, `.log`, inline text and URLs,
+  from operator-registered roots (`collections.roots` /
+  `JIRO_COLLECTION_ROOTS`, `root://alias/rel`). Hits are labeled `private`.
+- Provenance: append-only hash-chained `retrieval_ledger` with SQLite triggers
+  refusing UPDATE/DELETE; JSONL and Article 12-oriented exports; audit pack zip
+  with SHA-256 manifest, packets and referenced snapshots; `jiro audit verify`.
+- Workbench: offline-first `/workbench` page served by the same process (Ask,
+  Search, Collections, Provenance/Audit, Engine Health), strict
+  `Content-Security-Policy: default-src 'self'`, no external assets.
+- 29 MCP tools (`ask`, `verify`, `collections` added), 6 MCP skills,
+  tasks/events/skills/apps extensions. `--profile minimal` (or
+  `JIRO_MCP_PROFILE=minimal`) limits tools to `search`, `get_context`,
+  `scrape`, `ask`, `verify`, `collections`.
+- 132 HTTP paths, documented at `/docs` and `/openapi.json`, plus `/workbench`.
 - Python, JavaScript/TypeScript and Go SDKs.
 - Docker image at ghcr.io/devanimecx/jiro (Alpine, non-root, no browser,
   gated under 500 MB) and a Helm chart in the repository.
@@ -178,11 +196,12 @@ Default protocol is `2026-07-28`: stateless, no `initialize`, no
 `Mcp-Name` validation, `server/discover`, `resultType`, cacheable list results.
 Legacy `2025-11-25`, `2025-03-26` and `2024-11-05` clients negotiate a session.
 
-The 26 tools are: search, get_context, scrape, smart_classify, compare_engines,
+The 29 tools are: search, get_context, scrape, smart_classify, compare_engines,
 list_engines, list_social_platforms, monitor_status, health_check, cache_stats,
 task_submit, task_status, task_cancel, plan_search, ai_search, search_hybrid,
 search_structured, social_scrape, social_search, social_batch, smart_search,
-search_graph, web_query, research_thread, dashboard, session_handoff.
+search_graph, web_query, research_thread, dashboard, ask, verify, collections,
+session_handoff.
 
 Six skills are served over `skill://jiro/<name>`: research, social, stealth,
 freshness, citation, memory.

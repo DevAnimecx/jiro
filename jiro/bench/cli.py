@@ -5,24 +5,27 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import typer
 from rich.console import Console
-from rich.table import Table
 from typer.core import TyperGroup
 
-from jiro.bench.queries import standard_queries
-from jiro.bench.runner import (
-    BenchReport,
-    HttpBenchClient,
-    SyntheticClient,
-    run_benchmark,
-    write_json,
-)
+if TYPE_CHECKING:
+    from jiro.bench.runner import BenchReport
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
+
+
+def run_benchmark(*args: Any, **kwargs: Any) -> Any:
+    """Lazy indirection so importing the CLI does not import httpx/bench runners.
+
+    Kept as a module-level function so ``monkeypatch.setattr(
+    "jiro.bench.cli.run_benchmark", ...)`` continues to work.
+    """
+    from jiro.bench.runner import run_benchmark as _run
+    return _run(*args, **kwargs)
 
 
 class DefaultBenchGroup(TyperGroup):
@@ -46,6 +49,7 @@ console = Console()
 
 def _client(base_url: str, *, offline: bool, simulate_ms: float,
             api_key: str, engine: str, timeout: float):
+    from jiro.bench.runner import HttpBenchClient, SyntheticClient
     if offline:
         return SyntheticClient(simulate_ms=simulate_ms)
     return HttpBenchClient(
@@ -53,6 +57,7 @@ def _client(base_url: str, *, offline: bool, simulate_ms: float,
 
 
 def _render(report: BenchReport) -> None:
+    from rich.table import Table
     table = Table(title="Jiro benchmark", header_style="bold")
     table.add_column("Metric")
     table.add_column("Value", justify="right")
@@ -95,6 +100,9 @@ def _execute(
     out: Optional[Path],
     allow_errors: bool,
 ) -> None:
+    from jiro.bench.queries import standard_queries
+    from jiro.bench.runner import write_json
+
     queries = standard_queries(limit=limit)
     if not queries:
         console.print("[red]No queries selected.[/red]")

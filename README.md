@@ -6,9 +6,9 @@
 
 **Agentic Search AI.** Self-hosted search, scraping and cited answers for agents.
 
-**9 search engines · 12 social platforms · 26 MCP tools · one MIT-licensed API**
+**9 search engines · 12 social platforms · 29 MCP tools · one MIT-licensed API**
 
-**v0.6.1 "The Agentic Era"** - one command, a cited answer, memory that keeps it.
+**v0.6.3 "Receipts"** - search the web and your own files. Every answer has receipts. Runs on your hardware.
 
 [![CI](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml/badge.svg)](https://github.com/DevAnimecx/jiro/actions/workflows/codeql.yml)
@@ -18,7 +18,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
 [![Container](https://img.shields.io/badge/ghcr.io-jiro-2496ed)](https://github.com/DevAnimecx/jiro/pkgs/container/jiro)
 
-[Quick start](#30-seconds) · [Docs](docs/README.md) · [Agent](docs/agent.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [MCP Apps](docs/mcp-apps.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [Benchmarks](docs/benchmarks.md) · [Performance](docs/performance.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
+[Quick start](#30-seconds) · [Receipts](docs/receipts.md) · [Docs](docs/README.md) · [Agent](docs/agent.md) · [MCP](docs/mcp.md) · [Code Mode](docs/codemode.md) · [MCP Apps](docs/mcp-apps.md) · [Agent-to-agent](docs/a2a.md) · [Web queries](docs/web_query.md) · [Trust graph](docs/trust.md) · [Live monitoring](docs/watch.md) · [Self-healing scrapers](docs/heal.md) · [Benchmarks](docs/benchmarks.md) · [Performance](docs/performance.md) · [AEO/GEO guide](docs/answer-engine-visibility.md) · [Comparisons](docs/comparisons/serpapi.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -58,23 +58,27 @@ What just happened: `agent` → discover → plan → parallel search → fetch 
 deterministic extraction → optional BYOK/Ollama synthesis → episodic + semantic
 memory → trust evidence. See [docs/agent.md](docs/agent.md).
 
-## What is new in 0.6.1
+## What is new in 0.6.3
 
-- **A CLI you can live in** - a home screen, `jiro search "..."` without the
-  `web` subcommand, an interactive prompt with history and completion,
-  scannable result cards, `--copy`/`--open`, and `jiro engines`.
-- **`jiro agent`** - one question becomes a cited comparison table, a saved
-  Markdown/JSON report, and a memory episode.
-- **Memory** - episodes, facts, URL snapshots, engine statistics and per-domain
-  trust in the same SQLite file. Repeat questions are cheap; changes are visible.
-- **Threads and watches** - durable, steerable research plus URL/topic/social
-  monitoring with diffs and alerts.
-- **Self-healing scrapers** - detect a broken selector, validate a repair against
-  sample pages, hot-patch or roll back.
-- **Stateless MCP** - `2026-07-28`, no handshake, no `Mcp-Session-Id`, six skills,
-  an MCP Apps dashboard, and agent-to-agent delegation by role.
-- **Smaller and measured** - Alpine non-root image gated under 500 MB, latency
-  budgets in CI, and `jiro bench` with 100 published queries.
+- **Receipts** - `jiro ask "..." --verified` and `POST /ask` return an evidence
+  packet where each claim carries an exact quote span, source URL, fetch time,
+  snapshot SHA-256 hash, engine requested vs served, and disagreement flags.
+  Unsupported claims are marked `unsupported`; when nothing supports the answer
+  Jiro refuses with `insufficient_evidence` instead of guessing.
+- **Collections** - private local search over registered folders and URLs with
+  SQLite FTS5 and BM25 ranking. `jiro collections create/ingest/search`, or use
+  the Workbench; hits are always labeled `private` and stay on your machine.
+- **Workbench** - `jiro up` serves an offline-first, self-contained web UI at
+  `/workbench` for Ask, Search, Collections, provenance and engine health. No
+  CDN, no Node build, strict same-origin CSP.
+- **Provenance ledger and audit packs** - every retrieval, verification and
+  ingest is hash-chained in SQLite with triggers that refuse updates/deletes.
+  `jiro audit export` and `jiro audit pack` produce portable exports and a
+  verifiable zip (`jiro audit verify pack.zip`).
+- **Distribution and migration** - `jiro connect --profile minimal` exposes only
+  the verified-answer MCP tools (`search`, `get_context`, `scrape`, `ask`,
+  `verify`, `collections`), and `jiro migrate cse` scans a project for Google
+  Custom Search Engine usage and translates CSE query parameters to Jiro.
 
 Full list: [RELEASE_NOTES.md](RELEASE_NOTES.md) and
 [CHANGELOG.md](CHANGELOG.md).
@@ -107,7 +111,7 @@ your agent -> Jiro -> Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Ya
 | Cited evidence, not just links | **Yes** | No |
 | One-command cited research | **Yes** | No |
 | Scrapers repair themselves | **Yes** | No |
-| MCP server for agents | **26 tools** | Rare |
+| MCP server for agents | **29 tools** | Rare |
 | Data leaves your network | **No** | Yes |
 | Query graphs with gap reporting | **Yes** | No |
 
@@ -117,14 +121,31 @@ your agent -> Jiro -> Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Ya
 pip install jirosearch
 
 jiro                                   # home screen: status and next steps
+jiro up                                # Workbench + API at http://127.0.0.1:8000/workbench
 jiro search "latest AI research"       # 9 engines, one command
 jiro search                            # interactive: history, completion, live toolbar
 jiro agent "compare vector databases"  # cited report, saved to memory
+jiro ask "When was Python released?" --verified   # verified answer + receipts
 ```
 
 Search output is a scannable card with clickable links. Add `--copy` to put the top
 URL on your clipboard, `--open` to open it, or `--json` for scripts. `jiro engines`
 lists every engine and the result types it supports.
+
+Verified answers and private collections:
+
+```bash
+jiro ask "When was Python first released?" --verified        # evidence packet
+jiro ask "What is our launch codename?" --scope collection   # private docs only
+jiro verify "Python was created by Guido van Rossum." --scope web
+jiro collections create "Notes"
+jiro collections ingest col_abc123 root://docs/launch.md
+jiro collections search "codename"
+jiro audit pack --out audit.zip && jiro audit verify audit.zip
+```
+
+See [docs/receipts.md](docs/receipts.md) for the packet schema, refusal rules,
+Collections, Workbench, provenance ledger and audit packs.
 
 Prefer HTTP? Start the server and call the API:
 
@@ -188,6 +209,48 @@ curl -X POST http://localhost:8000/v1/graph/search \
 - `plan_search` / `/v1/graph/plan` validates a graph without touching the network.
 - `gaps[]` records which branch failed and why instead of hiding it.
 - `session_handoff` packages a finished run for the next agent.
+
+## Receipts: answers with evidence
+
+`POST /ask` (and `jiro ask "..." --verified`) returns a **receipt-backed evidence
+packet** instead of an ungrounded answer. Every supported claim carries a quote
+that appears verbatim in the fetched page text or private collection snapshot:
+
+```json
+{
+  "schema": "jiro.receipts/v1",
+  "status": "verified",
+  "answer": "Python was created by Guido van Rossum [1] and first released in 1991 [1].",
+  "claims": [
+    {
+      "id": "clm_...",
+      "text": "Python was created by Guido van Rossum.",
+      "status": "verified",
+      "receipt": {
+        "url": "https://example.com/python",
+        "quote": "Python was created by Guido van Rossum",
+        "quote_start": 24, "quote_end": 61,
+        "snapshot_hash": "b3f1...",
+        "source_label": "web",
+        "fetched": true
+      }
+    }
+  ],
+  "counts": { "claims": 1, "verified": 1, "partial": 0, "unsupported": 0 },
+  "packet_hash": "9c02..."
+}
+```
+
+- Claims are marked `verified`, `partial` (snippet-only or conflicting sources)
+  or `unsupported`.
+- Numeric and negation disagreements across sources are flagged in
+  `flags`/`disagreements` and downgrade the packet rather than hiding the conflict.
+- If nothing supports the answer, the packet is still stored and sealed, with
+  `status: "insufficient_evidence"` and a first-class `refusal`.
+- `jiro verify` (or `POST /verify`) re-verifies a stored packet, a single claim,
+  an arbitrary claim, or an audit pack zip.
+- Snapshots are hashed (SHA-256) and kept locally, so quotes can be re-checked
+  offline later.
 
 ## Shaped context
 
@@ -257,9 +320,14 @@ Bluesky · Telegram · Pinterest
 Works with Claude Desktop, Claude Code, Cursor, OpenCode, Codex, VS Code, Zed, Cline and more.
 
 ```bash
-jiro connect            # writes each client's config, with backup and rollback
+jiro connect                              # writes each client's config, with backup and rollback
+jiro connect cursor --profile minimal     # only verified-answer tools: ask, verify, collections, ...
 jiro setup --uninstall --client cursor
 ```
+
+The `minimal` MCP profile exposes only `search`, `get_context`, `scrape`, `ask`,
+`verify` and `collections`; other tools return `INVALID_PARAMS` listing the
+available set. `--profile full` (the default) exposes all 29 tools.
 
 Manual config:
 
@@ -272,7 +340,7 @@ Manual config:
 ```
 
 <details>
-<summary><strong>All 26 MCP tools</strong></summary>
+<summary><strong>All 29 MCP tools</strong></summary>
 
 | Tool | What it does |
 |------|--------------|
@@ -300,7 +368,10 @@ Manual config:
 | `search_graph` | Execute a query graph, return the evidence packet |
 | `web_query` | Query the web like a database with SQL-like filters |
 | `research_thread` | Create, steer and collect a persistent research thread |
-| `dashboard` | Interactive MCP Apps panel: engines, threads, cache, trust |
+| `dashboard` | Interactive MCP Apps panel: engines, threads, cache, trust, receipts |
+| `ask` | Verified answer with evidence packet and receipts |
+| `verify` | Re-verify a stored packet, a claim, or an audit pack |
+| `collections` | Create, ingest, list and search private local collections |
 | `session_handoff` | Package a run as a brief for another agent |
 
 </details>
@@ -394,13 +465,16 @@ jiro/
   query/             SQL-like web queries (web_query)
   a2a/               Agent-to-agent delegation and peer registry
   codemode/          Python/JS stubs and the language-level sandbox
-  server/routers/    FastAPI endpoints (115 routes)
+  receipts/          Verified answers, evidence packets, claims, provenance ledger
+  collections/       Private local collections: registered roots, FTS5/BM25
+  workbench/         Offline-first Workbench UI served at /workbench
+  server/routers/    FastAPI endpoints (132 routes)
   graph/             Query graph: planner, executor, operators, evidence packets
   search/            Hybrid ranking, query expansion, reranking
   scraping/          9 engines, stealth client, 12 social platforms
   runtime/           Durable task execution, leases, recovery
   context.py         Budgeted context assembly (POST /context)
-  mcp/               MCP server: 26 tools, skills, apps, extensions
+  mcp/               MCP server: 29 tools, skills, apps, extensions
   dashboard.py       Local dashboard for humans
 ```
 
@@ -413,7 +487,7 @@ jiro/
 | Search engines | **9** | Google + others | 1 | No search |
 | Social platforms | **12** | No | No | No |
 | Cited evidence packets | **Yes** | No | Partial | No |
-| MCP server | **26 tools** | No | Yes | No |
+| MCP server | **29 tools** | No | Yes | No |
 | Price | **$0** | Usage-based | Usage-based | Usage-based |
 
 More detail: [vs SerpAPI](docs/comparisons/serpapi.md) · [vs Tavily](docs/comparisons/tavily.md) · [vs Firecrawl](docs/comparisons/firecrawl.md) · [vs Crawl4AI](docs/comparisons/crawl4ai.md) · [vs ScraperAPI](docs/comparisons/scraperapi.md).
@@ -444,7 +518,18 @@ to other engines. Add a residential proxy if Google reliability matters to you.
 
 **How is this different from SerpAPI?**
 SerpAPI returns links from Google and friends. Jiro searches 9 engines, reads the pages, and returns
-claims with resolvable source ids, plus social scraping and a 26-tool MCP server, all self-hosted.
+claims with resolvable source ids, plus social scraping and a 29-tool MCP server, all self-hosted.
+
+**Can I search my own files and notes?**
+Yes. Register folders with `collections.roots` (or `JIRO_COLLECTION_ROOTS`), ingest files, URLs or
+text into a private collection, and ask with `--scope collection` (or `both`). Every hit and claim
+is labeled `private` and nothing leaves your machine.
+
+**What makes a Jiro answer "verified"?**
+Each claim in a `jiro.receipts/v1` packet must match an exact quote span in a hashed snapshot of
+fetched page text or private collection content. Claims that only match a snippet are `partial`;
+claims with no supporting quote are `unsupported`; if no claim can be supported, Jiro refuses with
+`insufficient_evidence` instead of answering.
 
 **Which Python versions are supported?**
 Python 3.11 and newer.

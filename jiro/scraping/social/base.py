@@ -171,8 +171,17 @@ class BaseSocialScraper(ABC):
     
     @classmethod
     def extract_identifier_class(cls, url: str) -> Optional[str]:
-        """Class method to extract identifier without instantiation."""
-        return None
+        """Class method to extract identifier without instantiation.
+
+        Falls back to instantiating the scraper with default dependencies and
+        delegating to the instance ``extract_identifier`` implementation.
+        """
+        if cls is BaseSocialScraper:
+            return None
+        try:
+            return cls().extract_identifier(url)
+        except Exception:
+            return None
     
     @classmethod
     def can_handle_class(cls, url: str) -> bool:
@@ -249,6 +258,189 @@ class BaseSocialScraper(ABC):
                                False, latency, error_type=type(exc).__name__, error_message=str(exc))
             raise
     
+    async def _web_search_posts(
+        self,
+        query: str,
+        limit: int = 10,
+        *,
+        site: str = "",
+        url_must_contain: str = "",
+        extra_query: str = "",
+    ) -> List[SocialPost]:
+        """Fallback search via Bing when a platform's own search is blocked.
+
+        Many platforms now require auth or block datacenter traffic for their
+        native search endpoints. Bing still indexes public posts, so use it as
+        a last-resort source of real URLs/snippets.
+        """
+        from urllib.parse import quote_plus
+
+        from selectolax.lexbor import LexborHTMLParser as HTMLParser
+
+        from jiro.scraping.client import normalize_url as decode_engine_url
+        from jiro.scraping.social.normalizer import build_post
+
+        terms = []
+        if site:
+            terms.append(f"site:{site}")
+        terms.append(query)
+        if extra_query:
+            terms.append(extra_query)
+        search_url = (
+            "https://www.bing.com/search?q="
+            + quote_plus(" ".join(terms))
+            + f"&count={max(limit * 2, 10)}"
+        )
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+        results: List[SocialPost] = []
+
+        def _make_post(link: str, title: str, snippet: str) -> SocialPost:
+            username = ""
+            path = link.split("://", 1)[-1]
+            parts = [p for p in path.split("/") if p]
+            if len(parts) > 1:
+                head = parts[1].lower()
+                if head in ("r", "u", "user"):
+                    # Subreddit/user routes: don't mistake "r" for the author.
+                    username = ""
+                elif head in (
+                    "in", "company", "school", "showcase", "groups", "pages",
+                    "people", "posts", "p", "reel", "status", "video",
+                ) and len(parts) > 2:
+                    username = parts[2].lstrip("@")
+                else:
+                    username = parts[1].lstrip("@")
+            return build_post(
+                platform=self.platform,
+                post_type="search_result",
+                url=link,
+                id=link.rstrip("/").rsplit("/", 1)[-1],
+                text=snippet or title,
+                timestamp=None,
+                author={"username": username, "display_name": title},
+                engagement={},
+                media=[],
+            )
+
+        def _matches(link: str) -> bool:
+            if not link.startswith("http"):
+                return False
+            if site and site.lower() not in link.lower():
+                return False
+            if url_must_contain and url_must_contain.lower() not in link.lower():
+                return False
+            return True
+
+        try:
+            html = await self._fetch_html(
+                search_url, engine=f"{self.platform}:bing", headers=headers
+            )
+        except Exception as exc:
+            log.debug("%s web search fallback failed: %s", self.platform, exc)
+            html = ""
+
+        if html:
+            tree = HTMLParser(html)
+            for item in tree.css("li.b_algo"):
+                link_elem = item.css_first("h2 a") or item.css_first("a")
+                if not link_elem:
+                    continue
+                link = decode_engine_url(link_elem.attributes.get("href", ""))
+                if not _matches(link):
+                    continue
+                title = link_elem.text(strip=True)
+                snippet_elem = item.css_first("p") or item.css_first("div.b_caption")
+                snippet = snippet_elem.text(strip=True) if snippet_elem else ""
+                results.append(_make_post(link, title, snippet))
+                if len(results) >= limit:
+                    break
+
+        if results:
+            return results
+
+        # Bing frequently ignores ``site:`` or serves unrelated results from
+        # some regions. Yahoo still honors site filters for public profiles and
+        # pages, so use it as a second index before giving up.
+        import re
+        from urllib.parse import unquote
+
+        yahoo_engine = f"{self.platform}:yahoo"
+        yahoo_url = "https://search.yahoo.com/search?p=" + quote_plus(" ".join(terms))
+        # Seed Yahoo's consent/session cookies; the first search request from a
+        # cold session otherwise answers HTTP 500 with an empty body.
+        try:
+            await self._fetch_html(
+                "https://search.yahoo.com/", engine=yahoo_engine,
+                headers=headers, impersonate="firefox",
+            )
+        except Exception:
+            pass
+        for _attempt in range(4):
+            try:
+                yhtml = await self._fetch_html(
+                    yahoo_url, engine=yahoo_engine, headers=headers,
+                    impersonate="firefox",
+                )
+            except Exception as exc:
+                log.debug("%s yahoo search fallback failed: %s", self.platform, exc)
+                await asyncio.sleep(1.0)
+                continue
+            ytree = HTMLParser(yhtml)
+            seen = set()
+            for item in ytree.css("div.algo"):
+                link = ""
+                link_elem = None
+                for a in item.css("a[href]"):
+                    href = a.attributes.get("href", "")
+                    m = re.search(r"/RU=([^/]+)/RK=", href)
+                    if m:
+                        link = unquote(m.group(1))
+                        link_elem = a
+                        break
+                    if href.startswith("http"):
+                        link = decode_engine_url(href)
+                        link_elem = a
+                        break
+                if not link or link in seen or not _matches(link):
+                    continue
+                seen.add(link)
+                title = link_elem.text(strip=True) if link_elem is not None else ""
+                snippet_elem = item.css_first("div.compText") or item.css_first("p")
+                snippet = snippet_elem.text(strip=True) if snippet_elem else ""
+                results.append(_make_post(link, title, snippet))
+                if len(results) >= limit:
+                    break
+            if results:
+                return results
+            await asyncio.sleep(1.0)
+        return results
+
+    @staticmethod
+    def _profile_data(profile: Any) -> Dict[str, Any]:
+        """Return the normalized ``data`` mapping from a profile dict or object."""
+        if isinstance(profile, dict):
+            data = profile.get("data", profile)
+            return data if isinstance(data, dict) else {}
+        data = getattr(profile, "data", None)
+        return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _post_has_content(post: Any) -> bool:
+        """Whether a normalized post dict/object carries text or media."""
+        if not post:
+            return False
+        if isinstance(post, dict):
+            data = post.get("data", post)
+        else:
+            data = getattr(post, "data", {}) or {}
+        return bool(isinstance(data, dict) and (data.get("text") or data.get("media")))
+
     def _normalize_engagement(self, raw: Dict[str, Any]) -> SocialEngagement:
         """Normalize engagement metrics from platform-specific format."""
         return SocialEngagement(
@@ -356,7 +548,8 @@ class SocialScraperRegistry:
     
     def __init__(self) -> None:
         self._scrapers: Dict[str, type] = {}
-        self._instances: Dict[str, BaseSocialScraper] = {}
+        self._instances: Dict[Any, BaseSocialScraper] = {}
+        self._instance_refs: Dict[Any, tuple] = {}
     
     def register(self, scraper_class: type) -> type:
         """Register a scraper class."""
@@ -373,12 +566,19 @@ class SocialScraperRegistry:
         return self._scrapers[platform]
     
     def get_instance(self, platform: str, client: ScrapingClient, settings: Settings) -> BaseSocialScraper:
-        """Get or create scraper instance with self-healing."""
-        if platform not in self._instances:
+        """Get or create scraper instance with self-healing.
+
+        Instances are cached per (platform, client, settings) so separate apps
+        or test clients never reuse a scraper bound to a stale client/settings.
+        """
+        key = (platform, id(client), id(settings))
+        if key not in self._instances:
             scraper_class = self.get(platform)
             instance = scraper_class(client, settings)
-            self._instances[platform] = HealedScraper(instance)
-        return self._instances[platform]
+            self._instances[key] = HealedScraper(instance)
+            # Keep references alive so Python cannot reuse the ids above.
+            self._instance_refs[key] = (client, settings)
+        return self._instances[key]
     
     def find_by_url(self, url: str) -> Optional[type]:
         """Find scraper that can handle the URL."""
@@ -436,7 +636,9 @@ class HealedScraper:
         return await _heal_async(self._scraper, self._scraper.scrape_profile, username)
 
     async def search(self, query: str, limit: int = 25) -> List[SocialPost]:
-        return await _heal_async(self._scraper, self._scraper.search, query, limit)
+        return await _heal_async(
+            self._scraper, self._scraper.search, query, limit, accept_empty=True
+        )
 
     async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
         return await _heal_async(self._scraper, self._scraper.scrape_timeline, username, limit)

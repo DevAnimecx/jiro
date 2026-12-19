@@ -8,15 +8,22 @@ Public surface:
 * :func:`~jiro.trust.report.build_report` - ranked domains with intervals
 """
 
-from jiro.trust.graph import TrustEdge, TrustEngine, TrustGraph
-from jiro.trust.report import ReportEntry, TrustReport, beta_interval, build_report
-from jiro.trust.signal import (
-    DomainSignal,
-    Relation,
-    SignalReport,
-    SourceClaim,
-    derive_signals,
-)
+from jiro._lazy import lazy_exports
+
+lazy_exports(globals(), {
+    "TrustEdge": "jiro.trust.graph",
+    "TrustEngine": "jiro.trust.graph",
+    "TrustGraph": "jiro.trust.graph",
+    "ReportEntry": "jiro.trust.report",
+    "TrustReport": "jiro.trust.report",
+    "beta_interval": "jiro.trust.report",
+    "build_report": "jiro.trust.report",
+    "DomainSignal": "jiro.trust.signal",
+    "Relation": "jiro.trust.signal",
+    "SignalReport": "jiro.trust.signal",
+    "SourceClaim": "jiro.trust.signal",
+    "derive_signals": "jiro.trust.signal",
+})
 
 __all__ = [
     "DomainSignal",

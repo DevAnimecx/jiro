@@ -9,10 +9,32 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any, Callable, Dict, List, Optional
 
 ENGINE_ENUM = ["google", "bing", "duckduckgo", "brave", "youtube", "amazon", "ebay",
                "yandex", "baidu"]
+
+# Curated MCP tool profiles (0.6.3). "full" exposes every tool; "minimal" keeps
+# the small verified-answer surface for agents that pay per tool schema token.
+MCP_PROFILES = ("full", "minimal")
+MCP_MINIMAL_TOOLS = (
+    "search", "get_context", "scrape", "ask", "verify", "collections",
+)
+
+
+def resolve_mcp_profile(profile: Optional[str] = None) -> str:
+    """Return the active MCP profile from an explicit value or env var."""
+    raw = profile if profile is not None else os.environ.get("JIRO_MCP_PROFILE", "full")
+    value = str(raw or "full").strip().lower()
+    return value if value in MCP_PROFILES else "full"
+
+
+def filter_mcp_tools(tools: List[Dict[str, Any]],
+                     profile: Optional[str] = None) -> List[Dict[str, Any]]:
+    if resolve_mcp_profile(profile) == "minimal":
+        return [tool for tool in tools if tool.get("name") in MCP_MINIMAL_TOOLS]
+    return tools
 
 JIRO_SEARCH_SCHEMA: Dict[str, Any] = {
     "type": "object",
@@ -48,6 +70,59 @@ JIRO_AI_SEARCH_SCHEMA: Dict[str, Any] = {
         "max_sources": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
     },
     "required": ["query"],
+}
+
+JIRO_ASK_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "query": {"type": "string", "description": "Question to answer with receipts"},
+        "scope": {"type": "string", "enum": ["web", "collection", "both"],
+                  "default": "web",
+                  "description": "Search the web, private collections, or both"},
+        "max_sources": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
+        "collection_ids": {"type": "array", "items": {"type": "string"},
+                           "description": "Restrict private retrieval to these collection ids"},
+    },
+    "required": ["query"],
+}
+
+JIRO_VERIFY_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "claim": {"type": "string",
+                  "description": "A free-standing claim to verify against fresh retrieval"},
+        "packet_id": {"type": "string", "description": "A stored evidence packet to re-verify"},
+        "claim_id": {"type": "string",
+                     "description": "One claim inside packet_id to re-verify"},
+        "scope": {"type": "string", "enum": ["web", "collection", "both"],
+                  "default": "web"},
+        "max_sources": {"type": "integer", "minimum": 1, "maximum": 10, "default": 4},
+        "collection_ids": {"type": "array", "items": {"type": "string"},
+                           "description": "Restrict private retrieval to these collection ids"},
+    },
+}
+
+JIRO_COLLECTIONS_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "action": {"type": "string",
+                   "enum": ["list", "create", "ingest_text", "ingest_file",
+                            "ingest_url", "search", "documents", "delete_document",
+                            "delete"],
+                   "default": "list"},
+        "collection_id": {"type": "string", "description": "Target collection id"},
+        "name": {"type": "string", "description": "Collection name (action=create)"},
+        "description": {"type": "string"},
+        "query": {"type": "string", "description": "Search query (action=search)"},
+        "text": {"type": "string"},
+        "path": {"type": "string",
+                 "description": "File under a registered root, or root://alias/rel"},
+        "url": {"type": "string"},
+        "title": {"type": "string"},
+        "document_id": {"type": "string"},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+    },
+    "required": ["action"],
 }
 
 SOCIAL_SCRAPE_SCHEMA: Dict[str, Any] = {
@@ -209,9 +284,12 @@ SMART_SEARCH_SCHEMA: Dict[str, Any] = {
 }
 
 
-def mcp_tools() -> List[Dict[str, Any]]:
-    """MCP-style tool descriptors with rich schemas for Claude Codex, Hermes, Kimi, OpenCode, Manus."""
-    return [
+def mcp_tools(profile: Optional[str] = None) -> List[Dict[str, Any]]:
+    """MCP-style tool descriptors with rich schemas for Claude Codex, Hermes, Kimi, OpenCode, Manus.
+
+    ``profile`` (or ``JIRO_MCP_PROFILE``) selects "full" or "minimal".
+    """
+    tools = [
         {"name": "search",
          "description": "Web search across 9 engines (Google, Bing, Brave, DuckDuckGo, YouTube, Amazon, eBay, Yandex, Baidu). "
                         "Returns structured SERP results with titles, URLs, snippets, and metadata. "
@@ -516,7 +594,30 @@ def mcp_tools() -> List[Dict[str, Any]]:
              "interval_seconds": {"type": "integer", "minimum": 60, "maximum": 604800,
                                   "default": 3600},
          }}},
+        {"name": "ask",
+         "description": "Ask a question and get a verified answer with receipts: every claim "
+                        "is marked verified, partial or unsupported and tied to an exact quote "
+                        "span in a saved source snapshot, with the snapshot SHA-256, engine "
+                        "requested vs served, and conflict flags. Refuses when evidence is "
+                        "missing. Use scope='collection' or 'both' to include private "
+                        "collections. Example: query='What changed in the EU AI Act?', scope='web'.",
+         "inputSchema": JIRO_ASK_SCHEMA},
+        {"name": "verify",
+         "description": "Verify a claim or re-verify a stored evidence packet. With packet_id "
+                        "re-checks every claim's quote span and snapshot hash against the local "
+                        "store; with packet_id + claim_id re-checks one claim; with claim checks "
+                        "a free-standing sentence against fresh retrieval. Appends to the "
+                        "hash-chained provenance ledger.",
+         "inputSchema": JIRO_VERIFY_SCHEMA},
+        {"name": "collections",
+         "description": "Manage private local collections and search them with SQLite FTS5 / "
+                        "BM25. Actions: list, create, ingest_text, ingest_file (only files under "
+                        "operator-registered roots, or root://alias/rel), ingest_url (SSRF + "
+                        "robots checked), search, documents, delete_document, delete. "
+                        "Example: action='search', query='renewal terms'.",
+         "inputSchema": JIRO_COLLECTIONS_SCHEMA},
     ]
+    return filter_mcp_tools(tools, profile)
 
 
 class JiroTool:

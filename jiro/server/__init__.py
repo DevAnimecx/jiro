@@ -99,9 +99,31 @@ def create_app(settings: Optional[Settings] = None,
         orchestrator = SearchOrchestrator(settings, scraper_client, cache,
                                           semantic=semantic)
         llm = LLM(settings)
-        agent = Agent(settings, orchestrator, _scrape_for_agent(scraper_client), llm)
+        scrape_fn = _scrape_for_agent(scraper_client)
+        agent = Agent(settings, orchestrator, scrape_fn, llm)
         compliance = ComplianceManager(settings, db)
         compliance_audit = ComplianceLogger(settings)
+
+        # --- receipts, provenance ledger & private collections (0.6.3) -----
+        from jiro.collections import CollectionsService
+        from jiro.receipts import ProvenanceLedger, ReceiptsService, ReceiptsStore
+
+        collections_service = CollectionsService(db, settings, scraper=scrape_fn)
+        receipts_store = ReceiptsStore(db)
+        provenance_ledger = ProvenanceLedger(
+            db,
+            retention=str((settings.receipts or {}).get(
+                "ledger_retention", "indefinite")),
+        )
+        receipts_service = ReceiptsService(
+            settings, agent=agent, orchestrator=orchestrator, db=db,
+            store=receipts_store, ledger=provenance_ledger,
+            collections=collections_service,
+        )
+        app.state.collections = collections_service
+        app.state.receipts_store = receipts_store
+        app.state.provenance_ledger = provenance_ledger
+        app.state.receipts = receipts_service
 
         app.state.db = db
         app.state.cache = cache
@@ -475,7 +497,7 @@ def _add_favicon(app: FastAPI) -> None:
 
 
 def _mount_routers(app: FastAPI) -> None:
-    from jiro.server.routers import admin, ai, analytics, compliance, context, graph, jobs, ops, oauth, params, plugins, scrape, search, smart, social, stream, system, tasks
+    from jiro.server.routers import admin, ai, analytics, compliance, context, graph, jobs, llm_config, oauth, ops, params, plugins, scrape, search, smart, social, stream, system, tasks
     from jiro.server.routers import analytics_v2
 
     app.include_router(system.router)
@@ -489,6 +511,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(social.router)
     app.include_router(stream.router)
     app.include_router(admin.router)
+    app.include_router(llm_config.router)
     app.include_router(jobs.router)
     app.include_router(tasks.router)
     app.include_router(ops.router)
@@ -515,3 +538,12 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(create_skills_router())
     # MCP remote transports (Streamable HTTP + legacy SSE)
     app.include_router(create_mcp_router())
+    # Receipts: /ask, /verify, /receipts/*, /provenance/* and /collections/*.
+    from jiro.collections.api import router as collections_router
+    from jiro.receipts.api import prov_router as provenance_router
+    from jiro.receipts.api import router as receipts_router
+    from jiro.workbench.api import router as workbench_router
+    app.include_router(receipts_router)
+    app.include_router(provenance_router)
+    app.include_router(collections_router)
+    app.include_router(workbench_router)

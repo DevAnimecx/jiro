@@ -13,15 +13,21 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Type
+from urllib.parse import urlparse
 
 from jiro.config import Settings
 from jiro.log import get_logger
 from jiro.errors import EngineBlockedError, EngineError
 from jiro.models import OrganicResult, SearchRequest, SearchResponse
 from jiro.scraping.client import ScrapingClient
+from jiro.scraping.engine_catalog import (
+    ENGINE_BASE_URLS,
+    ENGINE_DESCRIPTIONS,
+    ENGINE_TYPES,
+)
 from jiro.scraping.health import default_health
 from jiro.scraping.latency import default_recorder
-from jiro.robots import RobotsManager
+from jiro.robots import ENGINE_SEARCH_PATHS, RobotsManager
 
 log = get_logger("jiro.engines")
 
@@ -48,30 +54,8 @@ def _record_substitution(meta: Dict[str, Any], requested_engine: str) -> None:
     meta["status"] = STATUS_PARTIAL if substituted else STATUS_SUCCESS
 
 
-# Optional type support table: engine -> list of supported search types.
-ENGINE_TYPES: Dict[str, List[str]] = {
-    "google": ["web", "images", "news", "videos", "shopping", "places"],
-    "bing": ["web", "images", "news", "videos"],
-    "duckduckgo": ["web", "images", "news"],
-    "brave": ["web", "videos"],
-    "youtube": ["videos"],
-    "amazon": ["web", "shopping"],
-    "ebay": ["web", "shopping"],
-    "yandex": ["web"],
-    "baidu": ["web"],
-}
-
-ENGINE_DESCRIPTIONS: Dict[str, str] = {
-    "google": "Google web search (may require proxies on datacenter IPs)",
-    "bing": "Bing web search — most reliable for direct HTTP scraping (web/images/news/videos)",
-    "duckduckgo": "DuckDuckGo (html/lite endpoints + vqd JSON API)",
-    "brave": "Brave Search (web, videos)",
-    "youtube": "YouTube video search — extracts video metadata, duration, channel, views",
-    "amazon": "Amazon product search — extracts price, rating, reviews, ASIN, Prime badge",
-    "ebay": "eBay product search — extracts price, condition, seller, shipping info",
-    "yandex": "Yandex search — Russian/CIS market, web results with domain info",
-    "baidu": "Baidu search — Chinese market, web results with source domains",
-}
+# Engine capability tables live in a lightweight catalog module so CLI
+# listings do not import every parser; re-exported here for existing callers.
 
 
 class BaseEngine:
@@ -283,9 +267,74 @@ class SearchOrchestrator:
         self.health = default_health()
         # Settled engine-race tasks, so a shutdown can cancel them.
         self._race_tasks: Set[asyncio.Task] = set()
+        # Advisory robots.txt warm-up tasks (keyed by engine, one per engine).
+        self._robots_warm: Dict[str, asyncio.Task] = {}
         
         # Lazy import hybrid searcher
         self._hybrid_searcher = None
+
+    def _warm_robots(self, engine_name: str) -> None:
+        """Warm the robots.txt cache without blocking the search request."""
+        existing = self._robots_warm.get(engine_name)
+        if existing is not None and not existing.done():
+            return
+
+        async def _load() -> None:
+            try:
+                if self.robots is not None:
+                    await self.robots.get_robots(engine_name)
+            except Exception:
+                pass
+
+        task = asyncio.create_task(_load())
+        self._robots_warm[engine_name] = task
+
+        def _cleanup(t: asyncio.Task, name: str = engine_name) -> None:
+            if self._robots_warm.get(name) is t:
+                self._robots_warm.pop(name, None)
+
+        task.add_done_callback(_cleanup)
+
+    async def _robots_precheck(self, engine_name: str, ua: str) -> Optional[Dict[str, Any]]:
+        """Robots gate before an engine attempt.
+
+        Strict mode awaits robots.txt and refuses disallowed paths. In the
+        default advisory mode a cold robots.txt fetch is warmed in the
+        background rather than blocking the query on a second origin
+        round-trip (which on a fresh one-shot CLI process was seconds of pure
+        latency); cached rules are still evaluated and crawl-delay is still
+        honoured.
+        """
+        if self.robots is None:
+            return None
+        base = ENGINE_BASE_URLS.get(engine_name)
+        if not base:
+            return None
+        path = ENGINE_SEARCH_PATHS.get(engine_name, "/")
+        search_url = base + path
+        if self.settings.robots_txt.get("strict_mode", False):
+            allowed = await self.robots.check_fetch(engine_name, search_url, ua)
+            if not allowed:
+                return {
+                    "engine": engine_name,
+                    "error": "disallowed by robots.txt",
+                    "error_code": "robots_txt_disallowed",
+                }
+        else:
+            host = urlparse(base).netloc
+            robots = self.robots._cache.get(host)
+            if (robots is not None
+                    and time.time() - robots.fetched_at < self.robots._ttl):
+                if not robots.can_fetch(ua, path):
+                    log.warning("robots.txt disallows search path, continuing anyway",
+                                extra={"engine": engine_name, "path": path})
+            else:
+                self._warm_robots(engine_name)
+
+        delay = self.robots.get_crawl_delay(engine_name, ua)
+        if delay:
+            await asyncio.sleep(delay)
+        return None
     
     @property
     def hybrid_searcher(self):
@@ -390,42 +439,10 @@ class SearchOrchestrator:
 
         for engine_name in engines:
             # Check robots.txt compliance before attempting
-            if self.robots is not None:
-                # Get the search URL that will be used
-                from jiro.robots import ENGINE_SEARCH_PATHS
-                base_urls = {
-                    "google": "https://www.google.com",
-                    "bing": "https://www.bing.com",
-                    "duckduckgo": "https://duckduckgo.com",
-                    "brave": "https://search.brave.com",
-                    "youtube": "https://www.youtube.com",
-                    "amazon": "https://www.amazon.com",
-                    "ebay": "https://www.ebay.com",
-                    "yandex": "https://yandex.com",
-                    "baidu": "https://www.baidu.com",
-                }
-                base = base_urls.get(engine_name)
-                if base:
-                    path = ENGINE_SEARCH_PATHS.get(engine_name, "/")
-                    search_url = base + path
-                    allowed = await self.robots.check_fetch(engine_name, search_url, ua)
-                    if not allowed:
-                        strict = self.settings.robots_txt.get("strict_mode", False)
-                        if strict:
-                            errors.append({"engine": engine_name,
-                                           "error": "disallowed by robots.txt",
-                                           "error_code": "robots_txt_disallowed"})
-                            continue
-                        # In non-strict mode, log warning but continue
-                        from jiro.log import get_logger
-                        log = get_logger("jiro.orchestrator")
-                        log.warning("robots.txt disallows search path, continuing anyway",
-                                   extra={"engine": engine_name, "path": path})
-
-                # Respect crawl-delay
-                delay = self.robots.get_crawl_delay(engine_name, ua)
-                if delay:
-                    await asyncio.sleep(delay)
+            robots_error = await self._robots_precheck(engine_name, ua)
+            if robots_error is not None:
+                errors.append(robots_error)
+                continue
 
             try:
                 engine_cls = self.registry.get(engine_name)
@@ -524,18 +541,16 @@ class SearchOrchestrator:
 
     @staticmethod
     def _filter_key(req: SearchRequest) -> str:
-        """Filters are part of the cache identity, not a post-processing step."""
-        return "|".join([
-            ",".join(req.include_domains or []),
-            ",".join(req.exclude_domains or []),
-            req.start_date or "",
-            req.end_date or "",
-            req.category or "",
-            req.time_range or "any",
-        ])
+        from jiro.cache import search_filter_key
+
+        return search_filter_key(req)
 
     def _cache_key(self, prefix: str, req: SearchRequest) -> str:
         """Build the cache identity for a request, filters included."""
+        if prefix == "search":
+            from jiro.cache import search_cache_key
+
+            return search_cache_key(self.cache, req)
         return self.cache.make_key(
             prefix, req.engine, req.q, req.type, req.num, req.start,
             req.location, req.language, req.safe, req.time_range, req.device,
@@ -607,35 +622,9 @@ class SearchOrchestrator:
         sequentially (the default, which prefers the requested engine) or
         concurrently with other engines when racing is enabled.
         """
-        if self.robots is not None:
-            from jiro.robots import ENGINE_SEARCH_PATHS
-            base_urls = {
-                "google": "https://www.google.com",
-                "bing": "https://www.bing.com",
-                "duckduckgo": "https://duckduckgo.com",
-                "brave": "https://search.brave.com",
-                "youtube": "https://www.youtube.com",
-                "amazon": "https://www.amazon.com",
-                "ebay": "https://www.ebay.com",
-                "yandex": "https://yandex.com",
-                "baidu": "https://www.baidu.com",
-            }
-            base = base_urls.get(engine_name)
-            if base:
-                path = ENGINE_SEARCH_PATHS.get(engine_name, "/")
-                search_url = base + path
-                allowed = await self.robots.check_fetch(engine_name, search_url, ua)
-                if not allowed:
-                    if self.settings.robots_txt.get("strict_mode", False):
-                        return {"error": {"engine": engine_name,
-                                          "error": "disallowed by robots.txt",
-                                          "error_code": "robots_txt_disallowed"}}
-                    log.warning("robots.txt disallows search path, continuing anyway",
-                                extra={"engine": engine_name, "path": path})
-
-            delay = self.robots.get_crawl_delay(engine_name, ua)
-            if delay:
-                await asyncio.sleep(delay)
+        robots_error = await self._robots_precheck(engine_name, ua)
+        if robots_error is not None:
+            return {"error": robots_error}
 
         try:
             engine_cls = self.registry.get(engine_name)
@@ -1049,9 +1038,12 @@ class SearchOrchestrator:
             if errors:
                 best_result.search_metadata["skipped_engines"] = errors
 
-            best_result.search_metadata["engines_queried"] = [e["engine"] for r, e in successful]
+            best_result.search_metadata["engines_queried"] = [
+                r.search_metadata.get("engine") for r, _ in successful
+                if r.search_metadata.get("engine")
+            ]
             best_result.search_metadata["parallel_search"] = True
-            best_result.search_metadata["engines_queried"] = engines
+            best_result.search_metadata["attempted_engines"] = engines
 
         # Cache the result
         best_result = self._apply_filters(req, best_result)

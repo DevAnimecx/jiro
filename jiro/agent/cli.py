@@ -9,12 +9,7 @@ from typing import Any, Optional
 
 import typer
 from rich.console import Console
-from rich.markdown import Markdown
-from rich.table import Table
 from typer.core import TyperGroup
-
-from jiro.agent.pipeline import AgentError
-from jiro.agent.runner import build_runtime
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -77,6 +72,9 @@ def agent_run(
         None, "--config", "-c", help="Config file path"),
 ) -> None:
     """Run the pipeline and write ``jiro_research/<slug>.{md,json}``."""
+    from jiro.agent.pipeline import AgentError
+    from jiro.agent.runner import build_runtime
+
     out_dir = out or (Path.cwd() / "jiro_research")
 
     async def work():
@@ -128,6 +126,9 @@ def agent_run(
 
 
 def _render(report: Any, out_dir: Path) -> None:
+    from rich.markdown import Markdown
+    from rich.table import Table
+
     console.print()
     title = "Jiro agent"
     if report.cached:

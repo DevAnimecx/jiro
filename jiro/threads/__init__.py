@@ -11,29 +11,35 @@ adapters over :class:`~jiro.threads.manager.ThreadManager`.
 
 from __future__ import annotations
 
-from jiro.threads.config import ThreadConfig
-from jiro.threads.errors import (
-    ThreadCancelled,
-    ThreadConflict,
-    ThreadError,
-    ThreadNotFound,
-    ThreadPaused,
-    ThreadUnavailable,
-    ThreadValidationError,
-)
-from jiro.threads.manager import ThreadManager
-from jiro.threads.state import ThreadRepository
-from jiro.threads.types import (
-    NodeKind,
-    NodeStatus,
-    SteeringAction,
-    ThreadNode,
-    ThreadRecord,
-    ThreadState,
-    new_node_id,
-    new_steering_id,
-    new_thread_id,
-)
+from jiro._lazy import lazy_exports
+
+_CFG = "jiro.threads.config"
+_ERR = "jiro.threads.errors"
+_MANAGER = "jiro.threads.manager"
+_STATE = "jiro.threads.state"
+_TYPES = "jiro.threads.types"
+
+lazy_exports(globals(), {
+    "ThreadConfig": _CFG,
+    "ThreadCancelled": _ERR,
+    "ThreadConflict": _ERR,
+    "ThreadError": _ERR,
+    "ThreadNotFound": _ERR,
+    "ThreadPaused": _ERR,
+    "ThreadUnavailable": _ERR,
+    "ThreadValidationError": _ERR,
+    "ThreadManager": _MANAGER,
+    "ThreadRepository": _STATE,
+    "NodeKind": _TYPES,
+    "NodeStatus": _TYPES,
+    "SteeringAction": _TYPES,
+    "ThreadNode": _TYPES,
+    "ThreadRecord": _TYPES,
+    "ThreadState": _TYPES,
+    "new_node_id": _TYPES,
+    "new_steering_id": _TYPES,
+    "new_thread_id": _TYPES,
+})
 
 __all__ = [
     "NodeKind",

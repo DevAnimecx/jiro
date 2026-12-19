@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import html as _html
 import json
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from jiro.scraping.social.base import BaseSocialScraper, SocialPost, SocialProfile, registry
 from jiro.scraping.social.normalizer import build_post, build_profile, normalize_number
@@ -80,39 +81,92 @@ class FacebookScraper(BaseSocialScraper):
         post_id = self._extract_post_id(url)
         if not post_id:
             raise ValueError("Could not extract post ID from URL")
-        await self._ensure_lsd_token(url)
-        
-        # Try to extract from JSON-LD in HTML
-        html = await self._fetch_html(url)
-        return self._extract_from_html(html, url)
+        try:
+            await self._ensure_lsd_token(url)
+            html = await self._fetch_html(url)
+            post = self._extract_from_html(html, url)
+            if self._post_has_content(post):
+                return post
+        except Exception as exc:
+            log.debug("Facebook HTML post extraction failed: %s", exc)
+
+        try:
+            results = await self._web_search_posts(
+                post_id, 5, site="facebook.com", url_must_contain=post_id
+            )
+            if results:
+                return results[0]
+            results = await self._web_search_posts(url, 5, site="facebook.com")
+            if results:
+                return results[0]
+        except Exception:
+            log.debug("Facebook web search post fallback failed", exc_info=True)
+        raise ValueError("Could not extract post data from Facebook page")
     
     async def scrape_profile(self, username: str) -> SocialProfile:
         """Scrape a Facebook profile/page."""
-        username = username.lstrip("@").rstrip("/")
-        url = f"https://facebook.com/{username}"
-        await self._ensure_lsd_token(url)
-        html = await self._fetch_html(url)
-        return self._extract_profile_from_html(html, url)
+        username = (username or "").strip().lstrip("@").rstrip("/")
+        if "facebook.com" in username:
+            url = username if username.startswith("http") else f"https://{username}"
+            ident = self.extract_identifier(url)
+            username = (ident or username).strip()
+        else:
+            url = f"https://www.facebook.com/{username}"
+        try:
+            await self._ensure_lsd_token(url)
+            html = await self._fetch_html(url)
+            profile = self._extract_profile_from_html(html, url)
+            pdata = self._profile_data(profile)
+            if pdata.get("display_name") or pdata.get("bio"):
+                return profile
+        except Exception as exc:
+            log.debug("Facebook HTML profile extraction failed: %s", exc)
+
+        try:
+            results = await self._web_search_posts(username, 3, site="facebook.com")
+            if results:
+                first = results[0]
+                fdata = first.get("data", {}) if isinstance(first, dict) else {}
+                fauthor = fdata.get("author", {}) if isinstance(fdata, dict) else {}
+                raw_title = fauthor.get("display_name", "") or first.get("title", "")
+                title = raw_title.split(" | ")[0].strip() if raw_title else username
+                return build_profile(
+                    platform="facebook",
+                    username=username,
+                    url=url,
+                    profile_data={
+                        "author": {
+                            "username": username,
+                            "display_name": title or username,
+                            "bio": fdata.get("text", ""),
+                            "profile_url": url,
+                        },
+                        "engagement": {},
+                    },
+                )
+        except Exception:
+            log.debug("Facebook web search profile fallback failed", exc_info=True)
+        raise ValueError("Could not extract profile data from Facebook page")
     
     async def search(self, query: str, limit: int = 25) -> List[SocialPost]:
-        """Search Facebook (requires auth)."""
-        # Try GraphQL search with dynamic LSD token
+        """Search Facebook (public HTML with search-index fallback)."""
         search_url = f"https://www.facebook.com/search/posts/?q={query}"
-        await self._ensure_lsd_token(search_url)
-        
-        self._get_headers()
-        if not self._lsd_token:
-            return []
-        
         try:
-            # Use Facebook's public search page
-            html = await self._fetch_html(search_url)
-            results = self._parse_search_results(html, limit)
-            if results:
-                return results
+            await self._ensure_lsd_token(search_url)
+            if self._lsd_token:
+                html = await self._fetch_html(search_url)
+                results = self._parse_search_results(html, limit)
+                if results:
+                    return results
         except Exception:
-            log.debug("silenced fallback", exc_info=True)
-        
+            log.debug("Facebook HTML search failed", exc_info=True)
+
+        try:
+            results = await self._web_search_posts(query, limit, site="facebook.com")
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("Facebook web search fallback failed", exc_info=True)
         return []
 
     def _parse_search_results(self, html: str, limit: int) -> List[SocialPost]:
@@ -173,21 +227,31 @@ class FacebookScraper(BaseSocialScraper):
             log.debug("silenced fallback", exc_info=True)
         return results
     
+    def _iter_ld(self, html: str) -> Iterable[Dict[str, Any]]:
+        """Yield JSON-LD objects, descending into @graph and mainEntity."""
+        for data in self._extract_json_ld(html):
+            if not isinstance(data, dict):
+                continue
+            yield data
+            graph = data.get("@graph")
+            if isinstance(graph, list):
+                for child in graph:
+                    if isinstance(child, dict):
+                        yield child
+            main = data.get("mainEntity")
+            if isinstance(main, dict):
+                yield main
+
     def _extract_from_html(self, html: str, url: str) -> SocialPost:
         """Extract post data from HTML using JSON-LD and meta tags."""
-        # Extract JSON-LD
-        json_ld_data = self._extract_json_ld(html)
-        
-        # Look for SocialMediaPosting or Article
         post_data = None
-        for data in json_ld_data:
-            if isinstance(data, dict):
-                types = data.get("@type", [])
-                if isinstance(types, str):
-                    types = [types]
-                if any(t in ["SocialMediaPosting", "Article", "VideoObject"] for t in types):
-                    post_data = data
-                    break
+        for data in self._iter_ld(html):
+            types = data.get("@type", [])
+            if isinstance(types, str):
+                types = [types]
+            if any(t in ["SocialMediaPosting", "Article", "VideoObject", "BlogPosting"] for t in types):
+                post_data = data
+                break
         
         if not post_data:
             post_data = self._extract_meta_tags(html)
@@ -199,18 +263,17 @@ class FacebookScraper(BaseSocialScraper):
     
     def _extract_profile_from_html(self, html: str, url: str) -> SocialProfile:
         """Extract profile/page data from HTML."""
-        json_ld_data = self._extract_json_ld(html)
-        
-        # Look for Person, ProfilePage, or Organization
         profile_data = None
-        for data in json_ld_data:
-            if isinstance(data, dict):
-                types = data.get("@type", [])
-                if isinstance(types, str):
-                    types = [types]
-                if any(t in ["Person", "ProfilePage", "Organization"] for t in types):
+        for data in self._iter_ld(html):
+            types = data.get("@type", [])
+            if isinstance(types, str):
+                types = [types]
+            if any(t in ["Person", "ProfilePage", "Organization", "Page"] for t in types):
+                if isinstance(data.get("mainEntity"), dict):
+                    profile_data = data["mainEntity"]
+                else:
                     profile_data = data
-                    break
+                break
         
         if not profile_data:
             profile_data = self._extract_meta_tags(html)
@@ -241,28 +304,16 @@ class FacebookScraper(BaseSocialScraper):
         return results
     
     def _extract_meta_tags(self, html: str) -> Dict[str, Any]:
-        """Extract Open Graph and Facebook meta tags."""
-        data = {}
-        
-        # Open Graph tags
-        og_pattern = r'<meta[^>]*property=["\']og:([^"\']+)["\'][^>]*content=["\']([^"\']*)["\']'
-        for match in re.finditer(og_pattern, html, re.IGNORECASE):
-            data[f"og:{match.group(1)}"] = match.group(2)
-        
-        # Facebook specific tags
-        fb_pattern = r'<meta[^>]*property=["\']fb:([^"\']+)["\'][^>]*content=["\']([^"\']*)["\']'
-        for match in re.finditer(fb_pattern, html, re.IGNORECASE):
-            data[f"fb:{match.group(1)}"] = match.group(2)
-        
-        # Twitter Card tags
-        twitter_pattern = r'<meta[^>]*name=["\']twitter:([^"\']+)["\'][^>]*content=["\']([^"\']*)["\']'
-        for match in re.finditer(twitter_pattern, html, re.IGNORECASE):
-            data[f"twitter:{match.group(1)}"] = match.group(2)
-        
-        # Standard meta tags
-        meta_pattern = r'<meta[^>]*name=["\']([^"\']+)["\'][^>]*content=["\']([^"\']*)["\']'
-        for match in re.finditer(meta_pattern, html, re.IGNORECASE):
-            data[match.group(1)] = match.group(2)
+        """Extract Open Graph and Facebook meta tags (any attribute order)."""
+        data: Dict[str, Any] = {}
+        for tag in re.findall(r"<meta\b[^>]*>", html, re.IGNORECASE):
+            attrs: Dict[str, str] = {}
+            for m in re.finditer(r'([\w:-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', tag):
+                attrs[m.group(1).lower()] = _html.unescape(m.group(2) or m.group(3) or "")
+            key = attrs.get("property") or attrs.get("name")
+            content = attrs.get("content", "")
+            if key and content:
+                data.setdefault(key.lower(), content)
         
         # Look for fb:profile_id or fb:page_id
         profile_id_pattern = r'"profile_id"\s*:\s*(\d+)'
@@ -319,16 +370,22 @@ class FacebookScraper(BaseSocialScraper):
     
     def _normalize_profile(self, data: Dict[str, Any], url: str) -> SocialProfile:
         """Normalize Facebook profile/page."""
-        # Extract username from URL
-        username = url.split("/")[-1].rstrip("/")
+        username = self.extract_identifier(url) or url.split("/")[-1].rstrip("/")
         
+        description = data.get("description", "") or data.get("og:description", "")
+        followers = normalize_number(data.get("followers_count") or data.get("fb:followers_count"))
+        if followers is None and description:
+            m = re.search(r"([\d.,]+\s*[KMB]?)\s+followers", description, re.IGNORECASE)
+            if m:
+                followers = normalize_number(m.group(1).replace(" ", ""))
+
         author = {
             "username": username,
             "display_name": data.get("name", "") or data.get("og:title", ""),
             "avatar": data.get("image", "") or data.get("og:image", ""),
             "verified": data.get("isVerified", False) or data.get("verified", False),
-            "followers": normalize_number(data.get("followers_count") or data.get("fb:followers_count")),
-            "bio": data.get("description", "") or data.get("og:description", ""),
+            "followers": followers,
+            "bio": description,
             "location": data.get("location", {}).get("name", "") if isinstance(data.get("location"), dict) else "",
         }
         
@@ -341,24 +398,39 @@ class FacebookScraper(BaseSocialScraper):
     
     async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
         """Get recent posts from a Facebook page."""
-        page_url = f"https://facebook.com/{username.lstrip('@')}"
-        await self._ensure_lsd_token(page_url)
-        html = await self._fetch_html(page_url, engine=self.platform)
-        return self._parse_page_posts(html, page_url, limit)
+        username = (username or "").strip().lstrip("@").rstrip("/")
+        if "facebook.com" in username:
+            page_url = username if username.startswith("http") else f"https://{username}"
+            username = (self.extract_identifier(page_url) or username).strip()
+        else:
+            page_url = f"https://www.facebook.com/{username}"
+        try:
+            await self._ensure_lsd_token(page_url)
+            html = await self._fetch_html(page_url, engine=self.platform)
+            results = self._parse_page_posts(html, page_url, limit)
+            if results:
+                return results
+        except Exception as exc:
+            log.debug("Facebook timeline HTML failed: %s", exc)
+        try:
+            results = await self._web_search_posts(username, limit, site="facebook.com")
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("Facebook web search timeline fallback failed", exc_info=True)
+        return []
 
     def _parse_page_posts(self, html: str, base_url: str, limit: int) -> List[SocialPost]:
         """Parse page posts from Facebook HTML."""
         results = []
         
         # Try JSON-LD
-        json_ld_data = self._extract_json_ld(html)
-        for data in json_ld_data:
-            if isinstance(data, dict):
-                types = data.get("@type", [])
-                if isinstance(types, str):
-                    types = [types]
-                if any(t in ["SocialMediaPosting", "Article", "BlogPosting"] for t in types):
-                    results.append(self._normalize_post(data, data.get("url", base_url)))
+        for data in self._iter_ld(html):
+            types = data.get("@type", [])
+            if isinstance(types, str):
+                types = [types]
+            if any(t in ["SocialMediaPosting", "Article", "BlogPosting"] for t in types):
+                results.append(self._normalize_post(data, data.get("url", base_url)))
         
         # Try __comet_data
         comet_match = re.search(r'__comet_data\s*=\s*({.+?});\s*\n', html, re.DOTALL)
@@ -397,11 +469,14 @@ class FacebookScraper(BaseSocialScraper):
             return post_id
         
         # Profile/page
-        match = re.search(r"facebook\.com/([^/?]+)", url)
+        match = re.search(r"facebook\.com/profile\.php\?id=(\d+)", url)
         if match:
             return match.group(1)
+        match = re.search(r"facebook\.com/([^/?#]+)", url)
+        if match and match.group(1) not in ("share", "sharer", "share.php", "profile.php"):
+            return match.group(1)
         
-        match = re.search(r"fb\.com/([^/?]+)", url)
+        match = re.search(r"fb\.com/([^/?#]+)", url)
         if match:
             return match.group(1)
         

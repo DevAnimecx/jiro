@@ -2,36 +2,82 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
-import socket
 import subprocess
 import sys
 import warnings
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
+
+# Non-interactive invocations (pipes, scripts, CI) do not need Typer's Rich
+# help renderer/traceback stack; importing Rich markdown/syntax costs ~0.5s on
+# `--help` and error paths. Interactive terminals keep the pretty formatting.
+if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+    os.environ.setdefault("TYPER_USE_RICH", "0")
 
 import typer
-import uvicorn
-from rich.console import Console
-from rich.panel import Panel
-from rich.progress import Progress, TextColumn
-from rich.table import Table
 from typer.core import TyperGroup
 
 from jiro import __version__
-from jiro.agent.cli import agent_app
-from jiro.bench.cli import bench_app
-from jiro.cli_memory import memory_app
-from jiro.cli_plugins import plugin_app
-from jiro.cli_thread import thread_app
-from jiro.config import Settings
-from jiro.heal.cli import heal_app
-from jiro.query.cli import query_app
-from jiro.trust.cli import trust_app
-from jiro.watch.cli import watch_app
-from jiro.a2a.cli import network_app
+
+
+# Built-in engines, kept as a literal so `jiro search` can reject a typo
+# without importing every parser and the HTTP client (~1.3s on Windows).
+_BUILTIN_ENGINE_NAMES = frozenset({
+    "google", "bing", "duckduckgo", "brave", "youtube",
+    "amazon", "ebay", "yandex", "baidu",
+})
+
+
+class _LazyModuleAttr:
+    """Resolve a module attribute only when a command actually touches it."""
+
+    def __init__(self, module_name: str, attribute: str) -> None:
+        self._module_name = module_name
+        self._attribute = attribute
+        self._value: Any = None
+
+    def _load(self) -> Any:
+        if self._value is None:
+            import importlib
+
+            self._value = getattr(
+                importlib.import_module(self._module_name), self._attribute)
+        return self._value
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        return self._load()(*args, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._load(), name)
+
+    # Rich's Progress wraps its console in ``with self.console:`` when it
+    # stops. Without these, a lazily-loaded console proxy fails there with
+    # "does not support the context manager protocol".
+    def __enter__(self) -> Any:
+        return self._load().__enter__()
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
+        return self._load().__exit__(exc_type, exc, tb)
+
+
+class _LazySettings:
+    """Proxy for jiro.config.Settings so non-config commands skip YAML import."""
+
+    def __getattr__(self, name: str) -> Any:
+        from jiro.config import Settings as _Settings
+
+        return getattr(_Settings, name)
+
+
+Settings: Any = _LazySettings()
+console = _LazyModuleAttr("jiro.cli_ui", "console")
+Console = _LazyModuleAttr("rich.console", "Console")
+Panel = _LazyModuleAttr("rich.panel", "Panel")
+Table = _LazyModuleAttr("rich.table", "Table")
+Progress = _LazyModuleAttr("rich.progress", "Progress")
+TextColumn = _LazyModuleAttr("rich.progress", "TextColumn")
 
 # Exit codes. Documented contract for scripts driving the CLI.
 #   0  success
@@ -67,8 +113,27 @@ def _force_utf8_stdio() -> None:
 # Fix Windows encoding issues
 if sys.platform == "win32":
     _force_utf8_stdio()
-    import asyncio
-    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+
+class _LazyAsyncio:
+    """Defer the (expensive) asyncio import until a command actually needs it."""
+
+    def _load(self) -> Any:
+        import asyncio as _asyncio
+
+        if sys.platform == "win32":
+            try:
+                _asyncio.set_event_loop_policy(_asyncio.WindowsSelectorEventLoopPolicy())
+            except Exception:
+                pass
+        globals()["asyncio"] = _asyncio
+        return _asyncio
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._load(), name)
+
+
+asyncio: Any = _LazyAsyncio()
 
 
 # Importing starlette.testclient emits a StarletteDeprecationWarning about httpx
@@ -120,7 +185,8 @@ search_app = typer.Typer(
 def _search_root(ctx: typer.Context) -> None:
     """Drop into interactive search when no subcommand is given."""
     if ctx.invoked_subcommand is None:
-        _interactive_search("google", "web", 10, "us", "en", False, 3, False, None)
+        engine = str(Settings.load(None).default_engine or "google").strip().lower()
+        _interactive_search(engine or "google", "web", 10, "us", "en", False, 3, False, None)
 
 
 keys_app = typer.Typer(help="Manage API keys.", no_args_is_help=True)
@@ -132,15 +198,11 @@ mcp_app = typer.Typer(help="MCP server and client setup.", no_args_is_help=False
 ai_app = typer.Typer(help="AI features: ask questions, setup providers, check status.", no_args_is_help=True)
 graph_app = typer.Typer(help="Budgeted query graphs and evidence packets.", no_args_is_help=True)
 
-# Durable task runtime commands (defined in a separate module to keep this
-# file focused; see jiro/cli_tasks.py).
-from jiro.cli_tasks import tasks_app
-
-console = Console()
-
 
 def _get_local_ip() -> str:
     """Get the local IP address of this machine."""
+    import socket
+
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
@@ -151,14 +213,13 @@ def _get_local_ip() -> str:
         return "127.0.0.1"
 
 
-import ipaddress
-
-
 ALLOWED_DEV_IP = "192.168.1.3"
 
 
 def _require_dev_ip():
     """Restrict dev commands to the developer's IP address."""
+    import ipaddress
+
     current_ip = _get_local_ip()
     if current_ip != ALLOWED_DEV_IP:
         try:
@@ -183,8 +244,12 @@ def _permissive_dev_ip():
 
 def version_callback(value: bool) -> None:
     if value:
-        from jiro.cli_ui import console as ui_console, accent
-        ui_console.print(accent(f"jiro v{__version__}"))
+        # Skip the Rich import (~0.2s) when output isn't a styled terminal.
+        if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
+            from jiro.cli_ui import console as ui_console, accent
+            ui_console.print(accent(f"jiro v{__version__}"))
+        else:
+            print(f"jiro v{__version__}")
         raise typer.Exit()
 
 
@@ -200,8 +265,119 @@ HELP_EPILOG = (
 )
 
 
+class JiroGroup(TyperGroup):
+    """Root CLI group: surface config errors as a clean usage failure."""
+
+    def invoke(self, ctx: Any) -> Any:
+        try:
+            return super().invoke(ctx)
+        except Exception as exc:
+            from jiro.config import ConfigNotFoundError
+
+            if not isinstance(exc, ConfigNotFoundError):
+                raise
+            from jiro.cli_ui import console as _c, error
+            _c.print(error(str(exc)))
+            raise typer.Exit(EXIT_USAGE)
+
+
+def _lazy_typer_app(name: str, module: str, attribute: str, help_text: str) -> Any:
+    """Placeholder Typer group that imports its module on first real use.
+
+    Root ``--help`` only needs each group's name and help text, so building the
+    tree no longer imports network/database code for commands that are never
+    invoked. Delegating ``make_context`` to the real Click group keeps the
+    original group class, callback, params and defaults intact.
+    """
+    from typer.core import TyperGroup as _TyperGroup
+
+    class _LazyGroup(_TyperGroup):
+        _real_group: Any = None
+
+        def _load_real(self) -> Any:
+            if self._real_group is None:
+                import importlib
+
+                from typer.main import get_command
+
+                mod = importlib.import_module(module)
+                self._real_group = get_command(getattr(mod, attribute))
+            return self._real_group
+
+        def make_context(self, info_name: Any, args: Any, parent: Any = None,
+                         **extra: Any) -> Any:
+            return self._load_real().make_context(
+                info_name, args, parent=parent, **extra)
+
+    return typer.Typer(
+        name=name,
+        help=help_text,
+        cls=_LazyGroup,
+        no_args_is_help=False,
+        add_completion=False,
+    )
+
+
+bench_app = _lazy_typer_app(
+    "bench", "jiro.bench.cli", "bench_app",
+    "Run the standard 100-query benchmark and report latency and accuracy.",
+)
+tasks_app = _lazy_typer_app(
+    "tasks", "jiro.cli_tasks", "tasks_app",
+    "Durable tasks: submit, inspect, cancel.",
+)
+memory_app = _lazy_typer_app(
+    "memory", "jiro.cli_memory", "memory_app",
+    "Inspect and curate durable memory (search, trust, diff, dream).",
+)
+thread_app = _lazy_typer_app(
+    "thread", "jiro.cli_thread", "thread_app",
+    "Spawn, steer, pause and collect persistent research threads.",
+)
+watch_app = _lazy_typer_app(
+    "watch", "jiro.watch.cli", "watch_app",
+    "Watch the web for changes and alert on them.",
+)
+heal_app = _lazy_typer_app(
+    "heal", "jiro.heal.cli", "heal_app",
+    "Detect and repair broken scraper selectors.",
+)
+query_app = _lazy_typer_app(
+    "query", "jiro.query.cli", "query_app",
+    "Query the web like a database with a restricted SQL dialect.",
+)
+trust_app = _lazy_typer_app(
+    "trust", "jiro.trust.cli", "trust_app",
+    "Source reputation: ranked report, one domain's evidence, or a manual override.",
+)
+network_app = _lazy_typer_app(
+    "network", "jiro.a2a.cli", "network_app",
+    "Agent-to-agent peers: add, list, remove, discover and delegate.",
+)
+plugin_app = _lazy_typer_app(
+    "plugins", "jiro.cli_plugins", "plugin_app",
+    "Manage search engine plugins",
+)
+agent_app = _lazy_typer_app(
+    "agent", "jiro.agent.cli", "agent_app",
+    "Research a question end to end: search, read, compare, cite, remember.",
+)
+collections_app = _lazy_typer_app(
+    "collections", "jiro.cli_receipts", "collections_app",
+    "Private local collections: ingest files/URLs, search with FTS5/BM25.",
+)
+audit_app = _lazy_typer_app(
+    "audit", "jiro.cli_receipts", "audit_app",
+    "Provenance ledger: verify chains, export records, build audit packs.",
+)
+migrate_app = _lazy_typer_app(
+    "migrate", "jiro.cli_receipts", "migrate_app",
+    "Migration helpers (Google Custom Search Engine → Jiro).",
+)
+
 app = typer.Typer(
     name="jiro",
+    cls=JiroGroup,
     help="Jiro Search API - local-first, AI-native web search & scraping.\n\n" + HELP_EPILOG,
     no_args_is_help=False,
     add_completion=False,
@@ -225,6 +401,9 @@ app.add_typer(trust_app, name="trust")
 app.add_typer(network_app, name="network")
 app.add_typer(agent_app, name="agent")
 app.add_typer(bench_app, name="bench")
+app.add_typer(collections_app, name="collections")
+app.add_typer(audit_app, name="audit")
+app.add_typer(migrate_app, name="migrate")
 
 
 @app.callback(invoke_without_command=True)
@@ -243,23 +422,21 @@ def main(
 # --------------------------------------------------------------------------
 # serve
 # --------------------------------------------------------------------------
-@app.command(help="Start the Jiro API server.")
-def serve(
-    host: str = typer.Option(None, help="Bind host (default: from config)"),
-    port: int = typer.Option(None, help="Bind port (default: from config)"),
-    workers: int = typer.Option(None, help="Number of workers"),
-    reload: bool = typer.Option(False, "--reload", help="Auto-reload on code changes"),
-    open_docs: bool = typer.Option(False, "--open", "-o", help="Open the API docs in a browser"),
-    insecure: bool = typer.Option(
-        False, "--insecure",
-        help="Allow binding to 0.0.0.0 with auth DISABLED (dangerous; only for sandboxes)",
-    ),
-    config: str = typer.Option(None, "--config", "-c", help="Path to config.yaml"),
+def _launch_server(
+    *,
+    host: Optional[str],
+    port: Optional[int],
+    workers: Optional[int],
+    reload: bool,
+    open_target: Optional[str],
+    insecure: bool,
+    config: Optional[str],
 ) -> None:
     settings = Settings.load(config)
     _host = host or settings.host
     _port = port or settings.port
     _workers = workers or settings.workers
+    display_host = "127.0.0.1" if _host in ("0.0.0.0", "::", "") else _host
     if sys.platform == "win32":
         _workers = 1
     if insecure:
@@ -281,15 +458,17 @@ def serve(
         db_path=settings.db_path,
     ))
     ui_console.print()
-    if open_docs:
+    if open_target:
         import threading
         import webbrowser
 
-        display_host = "127.0.0.1" if _host in ("0.0.0.0", "::", "") else _host
+        target_path = "/workbench" if open_target == "workbench" else "/docs"
         threading.Timer(
-            1.5, lambda: webbrowser.open(f"http://{display_host}:{_port}/docs")
+            1.5,
+            lambda: webbrowser.open(f"http://{display_host}:{_port}{target_path}"),
         ).start()
 
+    import uvicorn
     uvicorn.run(
         "jiro.server:create_app",
         factory=True,
@@ -302,13 +481,188 @@ def serve(
     )
 
 
+@app.command("serve", help="Start the Jiro API server (Workbench, REST, MCP).")
+def serve(
+    host: str = typer.Option(None, help="Bind host (default: from config)"),
+    port: int = typer.Option(None, help="Bind port (default: from config)"),
+    workers: int = typer.Option(None, help="Number of workers"),
+    reload: bool = typer.Option(False, "--reload", help="Auto-reload on code changes"),
+    open_docs: bool = typer.Option(False, "--open", "-o", help="Open the API docs in a browser"),
+    insecure: bool = typer.Option(
+        False, "--insecure",
+        help="Allow binding to 0.0.0.0 with auth DISABLED (dangerous; only for sandboxes)",
+    ),
+    config: str = typer.Option(None, "--config", "-c", help="Path to config.yaml"),
+) -> None:
+    _launch_server(
+        host=host,
+        port=port,
+        workers=workers,
+        reload=reload,
+        open_target="docs" if open_docs else None,
+        insecure=insecure,
+        config=config,
+    )
+
+
+@app.command(
+    "up",
+    help="Start Jiro and open the offline Workbench: ask, receipts, collections.",
+)
+def up(
+    host: str = typer.Option(None, help="Bind host (default: from config)"),
+    port: int = typer.Option(None, help="Bind port (default: from config)"),
+    open_workbench: bool = typer.Option(False, "--open", "-o", help="Open the Workbench in a browser"),
+    config: str = typer.Option(None, "--config", "-c", help="Path to config.yaml"),
+) -> None:
+    settings = Settings.load(config)
+    display_host = "127.0.0.1" if (host or settings.host) in ("0.0.0.0", "::", "") else (host or settings.host)
+    _port = port or settings.port
+    from jiro.cli_ui import console as ui_console
+    ui_console.print(
+        f"  Workbench  http://{display_host}:{_port}/workbench\n"
+        "  Connect an agent  jiro connect --profile minimal"
+    )
+    _launch_server(
+        host=host,
+        port=port,
+        workers=None,
+        reload=False,
+        open_target="workbench" if open_workbench else None,
+        insecure=False,
+        config=config,
+    )
+
+
+# --------------------------------------------------------------------------
+# superjiro
+# --------------------------------------------------------------------------
+@app.command(
+    "superjiro",
+    help="Start Jiro + SuperJiro (the full Next.js UI) and open the pond.",
+)
+def superjiro_cmd(
+    host: str = typer.Option(None, help="Bind host for the Jiro backend"),
+    port: int = typer.Option(None, help="Jiro backend port (default: from config)"),
+    ui_port: int = typer.Option(3001, "--ui-port", help="SuperJiro UI port"),
+    dev: bool = typer.Option(False, "--dev", help="Run SuperJiro in next dev mode"),
+    open_browser: bool = typer.Option(
+        True, "--open/--no-open", help="Open SuperJiro in a browser",
+    ),
+    config: str = typer.Option(None, "--config", "-c", help="Path to config.yaml"),
+) -> None:
+    import secrets
+    import shutil
+    import subprocess
+    import threading
+    import webbrowser
+    from pathlib import Path
+
+    from jiro.cli_ui import console as ui_console
+
+    root = Path(os.environ.get("SUPERJIRO_DIR") or
+                (Path(__file__).resolve().parents[2] / "jiro-superjiro")).expanduser()
+    if not (root / "package.json").exists():
+        ui_console.print(
+            f"[red]SuperJiro app not found at {root}[/red]\n"
+            "Set SUPERJIRO_DIR to the jiro-superjiro folder."
+        )
+        raise typer.Exit(1)
+
+    pnpm = shutil.which("pnpm.cmd") or shutil.which("pnpm") or "pnpm"
+    if not (root / "node_modules").exists():
+        ui_console.print(
+            f"[yellow]SuperJiro dependencies are not installed.[/yellow]\n"
+            f"Run: cd {root} && pnpm install"
+        )
+        raise typer.Exit(1)
+
+    settings = Settings.load(config)
+    _host = host or settings.host
+    _port = port or settings.port
+    jiro_url = f"http://127.0.0.1:{_port}"
+    ui_url = f"http://127.0.0.1:{ui_port}"
+
+    # Shared bridge token used by SuperJiro's Next server to call /admin/llm.
+    token_file = Path(os.environ.get(
+        "SUPERJIRO_TOKEN_FILE",
+        str(Path("~/.jiro/superjiro/bridge-token").expanduser()),
+    ))
+    token_file.parent.mkdir(parents=True, exist_ok=True)
+    token = os.environ.get("JIRO_SUPERJIRO_TOKEN", "").strip()
+    if not token:
+        try:
+            token = token_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            token = ""
+    if not token:
+        token = secrets.token_urlsafe(32)
+        token_file.write_text(token, encoding="utf-8")
+    os.environ["JIRO_SUPERJIRO_TOKEN"] = token
+    os.environ["SUPERJIRO_TOKEN_FILE"] = str(token_file)
+
+    child_env = os.environ.copy()
+    child_env["SUPERJIRO_JIRO_URL"] = jiro_url
+    child_env["SUPERJIRO_JIRO_API_KEY"] = (
+        os.environ.get("JIRO_API_KEY") or settings.api_key or ""
+    )
+    child_env["SUPERJIRO_UI_PORT"] = str(ui_port)
+
+    if not dev and not (root / ".next" / "BUILD_ID").exists():
+        ui_console.print("[dim]Building SuperJiro (first run)...[/dim]")
+        built = subprocess.run([pnpm, "exec", "next", "build"],
+                               cwd=str(root), env=child_env)
+        if built.returncode != 0:
+            ui_console.print("[red]SuperJiro build failed.[/red]")
+            raise typer.Exit(built.returncode)
+
+    next_cmd = [pnpm, "exec", "next", "dev" if dev else "start", "-p", str(ui_port)]
+    try:
+        ui_proc = subprocess.Popen(next_cmd, cwd=str(root), env=child_env)
+    except OSError as exc:
+        ui_console.print(f"[red]Could not start SuperJiro: {exc}[/red]")
+        raise typer.Exit(1)
+
+    os.environ["JIRO_SERVER__HOST"] = _host
+    os.environ["JIRO_SERVER__PORT"] = str(_port)
+    if config:
+        os.environ["JIRO_CONFIG"] = config
+
+    ui_console.print(
+        f"\n  SuperJiro   {ui_url}\n"
+        f"  Jiro API    {jiro_url}\n"
+        "  Ctrl+C stops both services.\n"
+    )
+    if open_browser:
+        threading.Timer(2.5, lambda: webbrowser.open(ui_url)).start()
+
+    import uvicorn
+    try:
+        uvicorn.run(
+            "jiro.server:create_app",
+            factory=True,
+            host=_host,
+            port=_port,
+            workers=1,
+            timeout_graceful_shutdown=30,
+            log_level=settings.logging.get("level", "info"),
+        )
+    finally:
+        if ui_proc.poll() is None:
+            ui_proc.terminate()
+            try:
+                ui_proc.wait(timeout=5)
+            except Exception:
+                ui_proc.kill()
+
+
 # --------------------------------------------------------------------------
 # search
 # --------------------------------------------------------------------------
 @search_app.command("web", help="Search the web.")
 def search_web(
     q: str = typer.Argument(None, help="Search query (leave empty for interactive mode)"),
-    engine: str = typer.Option("google", "--engine", "-e", help="google, bing, duckduckgo, brave, …"),
+    engine: Optional[str] = typer.Option(None, "--engine", "-e", help="google, bing, duckduckgo, brave, …"),
     type: str = typer.Option("web", "--type", "-t", help="web, images, news, videos, shopping"),
     num: int = typer.Option(10, "--num", "-n", help="Results to return"),
     location: str = typer.Option("us", "--location", "-l"),
@@ -321,27 +675,64 @@ def search_web(
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
+    # Resolve the configured default only when the user did not name an engine.
+    # The option used to hard-code "google", which silently ignored
+    # scraping.default_engine and made a properly configured DuckDuckGo install
+    # try Google first, substitute, and exit 3.
+    if engine is None:
+        engine = str(Settings.load(config).default_engine or "google")
     # Reject an unknown engine up front. Previously it fell through to an empty
     # result set that exited 0, so a typo looked like a successful search that
-    # happened to find nothing.
-    from jiro.scraping.engines import _build_registry
-    registry = _build_registry()
-    known = registry.names()
-    if engine not in known:
-        from jiro.cli_ui import error_panel
-        console.print(error_panel(
-            f"Unknown engine '{engine}'.",
-            hint=f"Available: {', '.join(known)}\nRun `jiro engines` for capabilities.",
-            title="Unknown engine",
-        ))
-        raise typer.Exit(EXIT_USAGE)
+    # happened to find nothing. Built-ins are checked against a literal first so
+    # a normal search does not import the full engine stack just to validate.
+    engine = (engine or "").strip().lower()
+    if not engine:
+        engine = "google"
+    if engine not in _BUILTIN_ENGINE_NAMES:
+        from jiro.scraping.engines import _build_registry
+        known = _build_registry().names()
+        if engine not in known:
+            from jiro.cli_ui import error_panel
+            console.print(error_panel(
+                f"Unknown engine '{engine}'.",
+                hint=f"Available: {', '.join(known)}\nRun `jiro engines` for capabilities.",
+                title="Unknown engine",
+            ))
+            raise typer.Exit(EXIT_USAGE)
 
     if interactive or q is None:
         _interactive_search(engine, type, num, location, language, parallel, num_engines, json_output, config)
-    else:
-        asyncio.run(_cli_search(q, engine, type, num, location, language,
-                                parallel, num_engines, json_output, config,
-                                copy=copy, open_result=open_result))
+        return
+
+    # Exact cache hit for a machine-readable search runs synchronously: no
+    # asyncio event loop and no Rich import before stdout gets the JSON. The
+    # regular async path below still handles misses and human output.
+    if json_output and not parallel and not copy and not open_result:
+        from jiro.cli_runtime import cached_search_json
+        cached = cached_search_json(config, {
+            "q": q, "engine": engine, "type": type, "num": num,
+            "location": location, "language": language,
+            "parallel": parallel, "num_engines": num_engines,
+        })
+        if cached is not None:
+            sys.stdout.write(json.dumps(cached, indent=2, default=str) + "\n")
+            meta = cached.get("search_metadata", {})
+            if meta.get("engine_substituted"):
+                requested = meta.get("engine_requested", engine)
+                served = meta.get("engine", "?")
+                sys.stderr.write(
+                    f"  ! '{requested}' unavailable - these results came from "
+                    f"'{served}', a different index than requested.\n"
+                )
+                for skip in meta.get("skipped_engines") or []:
+                    if skip.get("engine") == requested and skip.get("error"):
+                        sys.stderr.write(f"  {requested}: {skip['error']}\n")
+                raise typer.Exit(EXIT_SUBSTITUTED)
+            return
+
+    asyncio.run(_cli_search(q, engine, type, num, location, language,
+                            parallel, num_engines, json_output, config,
+                            copy=copy, open_result=open_result))
 
 
 def _interactive_search(engine, type, num, location, language, parallel, num_engines, json_output, config):
@@ -455,24 +846,29 @@ async def _cli_search(
     copy: bool = False,
     open_result: bool = False,
 ):
-    from jiro.cli_ui import (
-        search_result_card, console, error_panel, search_progress,
-        copy_to_clipboard, open_url, success, warning, dim, CYAN,
-    )
+    from jiro.cli_runtime import open_runtime
     warnings.filterwarnings("ignore")
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+
+    async def _do_search():
+        async with open_runtime(config) as runtime:
+            return await runtime.search_get({
+                "q": q, "engine": engine, "type": type, "num": num,
+                "location": location, "language": language,
+                "parallel": parallel, "num_engines": num_engines,
+            })
 
     try:
-        with search_progress(engine, q):
-            with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-                resp = client.get("/search.json", params={
-                    "q": q, "engine": engine, "type": type, "num": num,
-                    "location": location, "language": language,
-                    "parallel": parallel, "num_engines": num_engines,
-                })
-                data = resp.json()
+        if json_output:
+            # JSON callers do not need Rich (spinner, cards, tables). Importing
+            # it here cost ~0.27s on every uncached machine-readable search.
+            resp = await _do_search()
+        else:
+            from jiro.cli_ui import search_progress
+            with search_progress(engine, q):
+                resp = await _do_search()
+        data = resp.json()
     except Exception as exc:
+        from jiro.cli_ui import console, error_panel
         console.print(error_panel(
             f"Search failed: {exc}",
             hint="Run `jiro doctor` if this keeps happening.",
@@ -480,6 +876,7 @@ async def _cli_search(
         raise typer.Exit(EXIT_FAILURE)
 
     if resp.status_code >= 400:
+        from jiro.cli_ui import console, error_panel
         detail = data.get("detail") or data.get("error") or resp.text
         console.print(error_panel(
             f"{engine}: {detail}",
@@ -497,6 +894,10 @@ async def _cli_search(
         # that no longer parses.
         sys.stdout.write(json.dumps(data, indent=2, default=str) + "\n")
     else:
+        from jiro.cli_ui import (
+            search_result_card, console, copy_to_clipboard, open_url,
+            success, warning, dim, CYAN,
+        )
         card = search_result_card(
             q, results,
             engine=meta.get("engine", engine),
@@ -536,10 +937,14 @@ async def _cli_search(
         #
         # With --json the warning goes to stderr: stdout carries the JSON
         # payload and nothing else, or consumers cannot parse it.
+        from jiro.cli_ui import warning, dim
         requested = meta.get("engine_requested", engine)
         served = meta.get("engine", "?")
         reasons = meta.get("skipped_engines") or []
-        warn_console = Console(stderr=True) if json_output else console
+        if json_output:
+            warn_console = Console(stderr=True)
+        else:
+            warn_console = console
         warn_console.print(warning(
             f"'{requested}' unavailable - these results came from '{served}', "
             f"a different index than requested."
@@ -575,28 +980,28 @@ def _is_url(text: str) -> bool:
 @app.command("engines", help="List search engines and what each one supports.")
 def engines_command(
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
+    config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.scraping.engines import (
-        _build_registry, ENGINE_DESCRIPTIONS, ENGINE_TYPES,
+    from jiro.scraping.engine_catalog import engine_info
+    from jiro.scraping.engine_catalog import (
+        BUILTIN_ENGINE_NAMES, ENGINE_DESCRIPTIONS, ENGINE_TYPES,
     )
-    from jiro.cli_ui import console, rule, dim, Table, box, ORANGE, CYAN, DIM, YELLOW
 
-    names = _build_registry().names()
+    try:
+        default_engine = str(Settings.load(config).default_engine or "google").strip().lower()
+    except Exception:
+        default_engine = "google"
+    default_engine = default_engine or "google"
+    names = list(BUILTIN_ENGINE_NAMES)
 
     if json_output:
         print(json.dumps({
-            "default": "google",
-            "engines": [
-                {
-                    "name": name,
-                    "types": ENGINE_TYPES.get(name, ["web"]),
-                    "description": ENGINE_DESCRIPTIONS.get(name, ""),
-                }
-                for name in names
-            ],
+            "default": default_engine,
+            "engines": engine_info(),
         }, indent=2))
         return
 
+    from jiro.cli_ui import console, rule, dim, Table, box, ORANGE, CYAN, DIM, YELLOW
     table = Table(
         box=box.SIMPLE,
         show_header=True,
@@ -610,7 +1015,7 @@ def engines_command(
     from rich.text import Text
     for name in names:
         label = Text(name)
-        if name == "google":
+        if name == default_engine:
             label.append("  default", style=f"bold {YELLOW}")
         table.add_row(
             label,
@@ -649,8 +1054,6 @@ def scrape(
       jiro scrape example.com
       jiro scrape "free SaaS directories"
     """
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
     from jiro.cli_ui import (
         error_panel, work_progress, copy_to_clipboard, open_url, success, warning,
     )
@@ -665,11 +1068,21 @@ def scrape(
         ))
         raise typer.Exit(EXIT_USAGE)
 
+    format = (format or "").strip().lower()
+    if format not in ("markdown", "text", "html", "json"):
+        console.print(error_panel(
+            f"Unsupported format '{format or '(empty)'}'.",
+            hint="Use --format markdown, text, html or json.",
+            title="Invalid format",
+        ))
+        raise typer.Exit(EXIT_USAGE)
+
     # Auto-prepend https:// if no scheme is provided but looks like a domain
     if not _is_url(url):
         # Treat as search query - search first, then scrape top result
         asyncio.run(_scrape_search_query(
             url, format, config, full=full, copy=copy, open_result=open_result,
+            json_output=json_output,
         ))
         return
 
@@ -678,28 +1091,30 @@ def scrape(
 
     try:
         with work_progress(f"Reading {url}"):
-            with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-                resp = client.post("/scrape", json={"url": url, "format": format})
-                data = resp.json()
+            resp, data = asyncio.run(_scrape_via_runtime(url, format, config))
     except Exception as exc:
         console.print(error_panel(f"Could not read {url}: {exc}", hint="Run `jiro doctor`."))
         raise typer.Exit(EXIT_FAILURE)
 
-    if json_output:
+    if resp.status_code != 200:
+        if json_output:
+            print(json.dumps(data, indent=2, default=str))
+        else:
+            console.print(error_panel(
+                _format_api_error(resp),
+                hint="The page may block scrapers. Try another URL.",
+            ))
+        raise typer.Exit(EXIT_FAILURE)
+    if json_output or format == "json":
         print(json.dumps(data, indent=2, default=str))
         return
-    if resp.status_code != 200:
-        console.print(error_panel(
-            str(data.get("error") or data.get("detail") or resp.text),
-            hint="The page may block scrapers. Try another URL.",
-        ))
-        raise typer.Exit(EXIT_FAILURE)
 
     from jiro.cli_ui import scrape_result_card
     card = scrape_result_card(
         _safe_print(data.get("title", "")),
         data.get("url", ""),
         _safe_print(data.get("content", "")),
+        max_chars=999999 if full else 3000,
     )
     console.print()
     console.print(card)
@@ -720,6 +1135,15 @@ def scrape(
         )
 
 
+async def _scrape_via_runtime(url: str, fmt: str, config: Optional[str]):
+    """Run one scrape through the lightweight CLI runtime."""
+    from jiro.cli_runtime import open_runtime
+
+    async with open_runtime(config) as runtime:
+        resp = await runtime.scrape({"url": url, "format": fmt})
+        return resp, resp.json()
+
+
 async def _scrape_search_query(
     query: str,
     format: str,
@@ -727,18 +1151,18 @@ async def _scrape_search_query(
     full: bool = False,
     copy: bool = False,
     open_result: bool = False,
+    json_output: bool = False,
 ) -> None:
     """Search for a query and scrape the first result."""
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.cli_ui import (
         error_panel, work_progress, copy_to_clipboard, open_url, success, warning,
     )
 
     try:
-        with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
+        async with open_runtime(config) as runtime:
             with work_progress(f"Searching for '{query}'"):
-                resp = client.get("/search.json", params={
+                resp = await runtime.search_get({
                     "q": query, "engine": "google", "type": "web", "num": 1,
                     "location": "us", "language": "en",
                 })
@@ -764,7 +1188,7 @@ async def _scrape_search_query(
                 target_url = f"https://{target_url}"
 
             with work_progress(f"Reading {target_url}"):
-                resp = client.post("/scrape", json={"url": target_url, "format": format})
+                resp = await runtime.scrape({"url": target_url, "format": format})
                 data = resp.json()
     except typer.Exit:
         raise
@@ -773,11 +1197,17 @@ async def _scrape_search_query(
         raise typer.Exit(EXIT_FAILURE)
 
     if resp.status_code != 200:
-        console.print(error_panel(
-            str(data.get("error") or data.get("detail") or resp.text),
-            hint="The page may block scrapers. Try the URL directly.",
-        ))
+        if json_output:
+            print(json.dumps(data, indent=2, default=str))
+        else:
+            console.print(error_panel(
+                _format_api_error(resp),
+                hint="The page may block scrapers. Try the URL directly.",
+            ))
         raise typer.Exit(EXIT_FAILURE)
+    if json_output or format == "json":
+        print(json.dumps(data, indent=2, default=str))
+        return
 
     from jiro.cli_ui import scrape_result_card
     card = scrape_result_card(
@@ -808,41 +1238,109 @@ async def _scrape_search_query(
 # --------------------------------------------------------------------------
 # ai
 # --------------------------------------------------------------------------
-@app.command(help="Ask a research question (agentic search with citations).")
+@app.command(help="Ask a research question. --verified returns an evidence packet with receipts.")
 def ask(
     query: str = typer.Argument(..., help="Research question"),
     max_sources: int = typer.Option(5, "--max-sources"),
     json_output: bool = typer.Option(False, "--json"),
+    verified: bool = typer.Option(
+        False, "--verified", help="Return a verified answer with an evidence packet"),
+    scope: Optional[str] = typer.Option(
+        None, "--scope", help="web | collection | both (implies --verified)"),
+    collection_id: List[str] = typer.Option(
+        None, "--collection-id",
+        help="Collection id for collection/both scope (repeatable; implies --verified)"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
+    if verified or scope or collection_id:
+        from jiro.cli_receipts import run_verified_ask
+
+        selected_scope = (scope or ("both" if collection_id else "web")).strip().lower()
+        if selected_scope not in ("web", "collection", "both"):
+            console.print(
+                f"[red]Unknown scope: {scope} (choose: web, collection, both)[/]")
+            raise typer.Exit(2)
+        raise typer.Exit(run_verified_ask(
+            query,
+            max_sources=max_sources,
+            scope=selected_scope,
+            collection_ids=list(collection_id or []),
+            json_output=json_output,
+            config=config,
+        ))
     from jiro.cli_ui import warning
-    console.print(warning("Tip: Use 'jiro ai ask' instead for more options."))
+    tip = warning("Tip: Use 'jiro ai ask' instead for more options.")
+    if json_output:
+        from rich.console import Console as _RichConsole
+        _RichConsole(stderr=True).print(tip)
+    else:
+        console.print(tip)
     _run_ai_ask(query, max_sources, json_output, config)
 
 
+@app.command("verify", help="Verify a claim with receipts, a stored packet, or an audit pack.")
+def verify(
+    claim: Optional[str] = typer.Argument(None, help="Claim text to verify"),
+    packet: Optional[str] = typer.Option(None, "--packet", "-p", help="Stored evidence packet id"),
+    claim_id: Optional[str] = typer.Option(
+        None, "--claim-id", help="Verify one claim inside --packet"),
+    pack: Optional[str] = typer.Option(
+        None, "--pack", help="Audit pack zip to verify offline"),
+    scope: Optional[str] = typer.Option(
+        None, "--scope", help="web | collection | both"),
+    collection_id: List[str] = typer.Option(
+        None, "--collection-id", help="Collection id for collection/both scope (repeatable)"),
+    max_sources: int = typer.Option(4, "--max-sources", "-n"),
+    json_output: bool = typer.Option(False, "--json", "-j"),
+    config: str = typer.Option(None, "--config", "-c"),
+) -> None:
+    if pack:
+        if claim or packet:
+            console.print("[red]Pass --pack on its own, or a claim/--packet.[/]")
+            raise typer.Exit(2)
+        from jiro.cli_receipts import run_audit_verify
+
+        raise typer.Exit(run_audit_verify(pack, json_output=json_output, config=config))
+    from jiro.cli_receipts import run_verify
+
+    selected_scope = (scope or ("collection" if collection_id else None))
+    if selected_scope is not None:
+        selected_scope = selected_scope.strip().lower()
+        if selected_scope not in ("web", "collection", "both"):
+            console.print(
+                f"[red]Unknown scope: {scope} (choose: web, collection, both)[/]")
+            raise typer.Exit(2)
+    raise typer.Exit(run_verify(
+        claim=claim,
+        packet=packet,
+        claim_id=claim_id,
+        scope=selected_scope,
+        collection_ids=list(collection_id or []),
+        max_sources=max_sources,
+        json_output=json_output,
+        config=config,
+    ))
+
+
 def _run_ai_ask(query: str, max_sources: int, json_output: bool, config: str) -> None:
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.cli_ui import console, rule, Text, Panel, box, error
     from rich.status import Status
 
-    # NOTE: Starlette's TestClient dropped the ``timeout`` kwarg. Per-request
-    # timeouts are now expressed via ``backend_options={"timeout": ...}``.
-    backend_options = {"timeout": 120.0}
+    async def _research():
+        async with open_runtime(config) as runtime:
+            return await asyncio.wait_for(
+                runtime.ai_search(query, max_sources=max_sources), timeout=120.0)
+
     with Status("Researching...", console=console, spinner="dots"):
-        with TestClient(
-            create_app(_quiet_settings(Settings.load(config))),
-            backend_options=backend_options,
-        ) as client:
-            resp = client.post("/ai/search", json={"query": query,
-                                                   "max_sources": max_sources})
-            data = resp.json()
+        resp = asyncio.run(_research())
+        data = resp.json()
 
     if resp.status_code != 200:
         console.print(error(data.get('error', data.get('detail', resp.text))))
         raise typer.Exit(1)
     if json_output:
-        console.print(json.dumps(data, indent=2, default=str))
+        print(json.dumps(data, indent=2, default=str))
         return
 
     console.print()
@@ -1116,9 +1614,16 @@ def ai_test(
 # mcp
 # --------------------------------------------------------------------------
 def _run_mcp_server(transport: str, host: str | None, port: int | None,
-                    config: str | None) -> None:
-    from jiro.cli_ui import console as _c, accent
+                    config: str | None, profile: str | None = None) -> None:
+    from jiro.cli_ui import console as _c, accent, error
     settings = Settings.load(config)
+    if profile is not None:
+        from jiro.ai.tools import MCP_PROFILES
+        selected = str(profile).strip().lower()
+        if selected not in MCP_PROFILES:
+            _c.print(error(f"Unknown MCP profile: {profile} (choose: {', '.join(MCP_PROFILES)})"))
+            raise typer.Exit(2)
+        os.environ["JIRO_MCP_PROFILE"] = selected
     if transport == "http":
         _host = host or settings.host
         _port = port or settings.port
@@ -1140,11 +1645,13 @@ def mcp_default(
                                   help="stdio | http (Streamable HTTP + SSE)"),
     host: str = typer.Option(None, "--host", help="HTTP bind host"),
     port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
+    profile: str = typer.Option(None, "--profile",
+                                help="Tool profile: full (everything) | minimal (verified-answer tools)"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
     """Run the MCP server when no subcommand is given."""
     if ctx.invoked_subcommand is None:
-        _run_mcp_server(transport, host, port, config)
+        _run_mcp_server(transport, host, port, config, profile=profile)
 
 
 @mcp_app.command("mcp", help="Start the MCP server for AI agents.")
@@ -1153,9 +1660,11 @@ def mcp(
                                   help="stdio | http (Streamable HTTP + SSE)"),
     host: str = typer.Option(None, "--host", help="HTTP bind host"),
     port: int = typer.Option(None, "--port", help="HTTP port (default from config)"),
+    profile: str = typer.Option(None, "--profile",
+                                help="Tool profile: full (everything) | minimal (verified-answer tools)"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    _run_mcp_server(transport, host, port, config)
+    _run_mcp_server(transport, host, port, config, profile=profile)
 
 
 # --------------------------------------------------------------------------
@@ -1175,17 +1684,24 @@ def mcp_setup(
     api_key: Optional[str] = typer.Option(
         None, "--api-key", help="Bearer key for a remote server with auth enabled"
     ),
+    profile: str = typer.Option(
+        "full", "--profile", help="MCP tool profile: full | minimal"
+    ),
 ) -> None:
     from jiro.mcp_setup import run_auto_setup, run_setup, list_supported_clients
     from jiro.cli_ui import error
+    if profile not in ("full", "minimal"):
+        console.print(error(f"Unknown MCP profile: {profile} (choose: full, minimal)"))
+        raise typer.Exit(2)
     if auto or not client:
-        raise typer.Exit(run_auto_setup(server_url=server, api_key=api_key))
+        raise typer.Exit(run_auto_setup(server_url=server, api_key=api_key, profile=profile))
     valid = [c["id"] for c in list_supported_clients()]
     if client not in valid:
         console.print(error(f"Unknown client: {client}"))
         console.print(f"Supported: {', '.join(valid)}")
         raise typer.Exit(1)
-    raise typer.Exit(run_setup(client, force=force, server_url=server, api_key=api_key))
+    raise typer.Exit(run_setup(client, force=force, server_url=server, api_key=api_key,
+                               profile=profile))
 
 
 @mcp_app.command("status", help="Detect configured MCP clients.")
@@ -1209,6 +1725,9 @@ def connect(
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would change"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print JSON"),
     list_clients: bool = typer.Option(False, "--list", help="List supported clients"),
+    profile: str = typer.Option(
+        "full", "--profile", help="MCP tool profile: full (everything) | minimal (verified-answer tools)"
+    ),
 ) -> None:
     """Configure a client's MCP config so it can use Jiro.
 
@@ -1219,9 +1738,16 @@ def connect(
     from jiro.mcp_setup import list_supported_clients, run_connect
 
     if list_clients:
-        for item in list_supported_clients():
+        clients = list_supported_clients()
+        if json_output:
+            print(json.dumps(clients, indent=2, default=str))
+            return
+        for item in clients:
             console.print(f"  [bold]{item['id']:<12}[/] {item['name']} ({item['mode']})")
         return
+    if profile not in ("full", "minimal"):
+        console.print(f"[red]Unknown MCP profile: {profile} (choose: full, minimal)[/]")
+        raise typer.Exit(2)
     raise typer.Exit(run_connect(
         client,
         server_url=server,
@@ -1229,12 +1755,40 @@ def connect(
         force=force,
         dry_run=dry_run,
         json_output=json_output,
+        profile=profile,
     ))
 
 
 # --------------------------------------------------------------------------
 # keys
 # --------------------------------------------------------------------------
+def _format_api_error(resp: Any) -> str:
+    """Turn an HTTP error response into one readable line."""
+    try:
+        data = resp.json()
+    except Exception:
+        return (getattr(resp, "text", "") or f"HTTP {getattr(resp, 'status_code', '?')}").strip()
+    if isinstance(data, dict):
+        detail = data.get("detail", data.get("error"))
+    else:
+        detail = data
+    if isinstance(detail, list):
+        parts = []
+        for item in detail:
+            if isinstance(item, dict):
+                loc = ".".join(str(x) for x in item.get("loc", []) if x != "body")
+                msg = item.get("msg", str(item))
+                parts.append(f"{loc}: {msg}" if loc else msg)
+            else:
+                parts.append(str(item))
+        return "; ".join(parts) or str(data)
+    if isinstance(detail, dict):
+        return json.dumps(detail, default=str)
+    if detail:
+        return str(detail)
+    return str(data) if data else (getattr(resp, "text", "") or "Request failed")
+
+
 def _admin_key_required() -> str:
     """Return the admin key, or fail fast with an actionable message.
 
@@ -1260,29 +1814,31 @@ def keys_create(
     admin_key: Optional[str] = typer.Option(None, "--admin-key", envvar="JIRO_ADMIN_KEY"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.cli_ui import console as _c, success, error, warning, Panel, box
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        headers = {"X-API-Key": admin_key or _admin_key_required()}
-        resp = client.post("/api-keys", json={"name": name, "role": role,
-                                              "rate_limit_rpm": rate_limit},
-                           headers=headers)
-        if resp.status_code != 200:
-            _c.print(error(resp.json().get('error', resp.text)))
-            raise typer.Exit(1)
-        data = resp.json()
-        key_panel = Panel(
-            f"[bold white]{data['api_key']}[/]",
-            title="[bold #f97316]New API Key[/]",
-            border_style="#f97316",
-            box=box.DOUBLE_EDGE,
-            padding=(0, 1),
-        )
-        _c.print(success("Key created"))
-        _c.print(key_panel)
-        _c.print(warning("Store it now - it will not be shown again."))
+    _ = admin_key or _admin_key_required()
+
+    async def _create():
+        async with open_runtime(config) as runtime:
+            return await runtime.create_key(
+                name=name, role=role, rate_limit_rpm=rate_limit)
+
+    resp = asyncio.run(_create())
+    if resp.status_code != 200:
+        _c.print(error(_format_api_error(resp)))
+        raise typer.Exit(1)
+    data = resp.json()
+    key_panel = Panel(
+        f"[bold white]{data['api_key']}[/]",
+        title="[bold #f97316]New API Key[/]",
+        border_style="#f97316",
+        box=box.DOUBLE_EDGE,
+        padding=(0, 1),
+    )
+    _c.print(success("Key created"))
+    _c.print(key_panel)
+    _c.print(warning("Store it now - it will not be shown again."))
 
 
 @keys_app.command("list", help="List API keys (requires an admin key).")
@@ -1291,31 +1847,34 @@ def keys_list(
     config: str = typer.Option(None, "--config", "-c"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
 ) -> None:
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.cli_ui import console as _c, error
     from rich.table import Table
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        headers = {"X-API-Key": admin_key or _admin_key_required()}
-        resp = client.get("/api-keys", headers=headers)
-        if resp.status_code != 200:
-            _c.print(error(resp.json().get('error', resp.text)))
-            raise typer.Exit(1)
-        keys = resp.json()
-        if json_output:
-            print(json.dumps(keys, indent=2, default=str))
-            return
-        table = Table(title="API keys")
-        table.add_column("ID")
-        table.add_column("Name")
-        table.add_column("Prefix")
-        table.add_column("Role")
-        table.add_column("Created")
-        for k in keys:
-            table.add_row(k["id"][:12], k["name"], k["key_prefix"], k["role"],
-                          k["created_at"][:10])
-        _c.print(table)
+    _ = admin_key or _admin_key_required()
+
+    async def _list():
+        async with open_runtime(config) as runtime:
+            return await runtime.list_keys()
+
+    resp = asyncio.run(_list())
+    if resp.status_code != 200:
+        _c.print(error(_format_api_error(resp)))
+        raise typer.Exit(1)
+    keys = resp.json()
+    if json_output:
+        print(json.dumps(keys, indent=2, default=str))
+        return
+    table = Table(title="API keys")
+    table.add_column("ID")
+    table.add_column("Name")
+    table.add_column("Prefix")
+    table.add_column("Role")
+    table.add_column("Created")
+    for k in keys:
+        table.add_row(k["id"][:12], k["name"], k["key_prefix"], k["role"],
+                      k["created_at"][:10])
+    _c.print(table)
 
 
 @keys_app.command("revoke", help="Revoke an API key (requires an admin key).")
@@ -1324,17 +1883,20 @@ def keys_revoke(
     admin_key: Optional[str] = typer.Option(None, "--admin-key", envvar="JIRO_ADMIN_KEY"),
     config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.cli_ui import console as _c, success, error
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        headers = {"X-API-Key": admin_key or _admin_key_required()}
-        resp = client.delete(f"/api-keys/{key_id}", headers=headers)
-        if resp.status_code != 200:
-            _c.print(error(resp.json().get('error', resp.text)))
-            raise typer.Exit(1)
-        _c.print(success(f"Key {key_id} revoked"))
+    _ = admin_key or _admin_key_required()
+
+    async def _revoke():
+        async with open_runtime(config) as runtime:
+            return await runtime.revoke_key(key_id)
+
+    resp = asyncio.run(_revoke())
+    if resp.status_code != 200:
+        _c.print(error(_format_api_error(resp)))
+        raise typer.Exit(1)
+    _c.print(success(f"Key {key_id} revoked"))
 
 
 # --------------------------------------------------------------------------
@@ -1347,29 +1909,32 @@ def usage(
     config: str = typer.Option(None, "--config", "-c"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
 ) -> None:
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.cli_ui import console as _c, error
     from rich.table import Table
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        headers = {"X-API-Key": admin_key or _admin_key_required()}
-        resp = client.get("/usage", params={"days": days}, headers=headers)
-        if resp.status_code != 200:
-            _c.print(error(resp.json().get('error', resp.text)))
-            raise typer.Exit(1)
-        data = resp.json()
-        if json_output:
-            print(json.dumps(data, indent=2, default=str))
-            return
-        _c.print(f"requests: [bold]{data['requests']}[/]  "
-                      f"cached: {data['cached']}  tokens: {data['tokens_in'] + data['tokens_out']}")
-        table = Table(title=f"By endpoint (last {days} days)")
-        table.add_column("Endpoint")
-        table.add_column("Requests")
-        for row in data["by_endpoint"]:
-            table.add_row(row["endpoint"], str(row["n"]))
-        _c.print(table)
+    _ = admin_key or _admin_key_required()
+
+    async def _usage():
+        async with open_runtime(config) as runtime:
+            return await runtime.usage(days=days)
+
+    resp = asyncio.run(_usage())
+    if resp.status_code != 200:
+        _c.print(error(_format_api_error(resp)))
+        raise typer.Exit(1)
+    data = resp.json()
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
+    _c.print(f"requests: [bold]{data['requests']}[/]  "
+                  f"cached: {data['cached']}  tokens: {data['tokens_in'] + data['tokens_out']}")
+    table = Table(title=f"By endpoint (last {days} days)")
+    table.add_column("Endpoint")
+    table.add_column("Requests")
+    for row in data["by_endpoint"]:
+        table.add_row(row["endpoint"], str(row["n"]))
+    _c.print(table)
 
 
 # --------------------------------------------------------------------------
@@ -1400,7 +1965,6 @@ def config_show(
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON (default)"),
 ) -> None:
     import copy
-    from jiro.cli_ui import error, dim
 
     SECRET_KEYS = {"api_key", "secret", "token", "password", "private_key", "auth_token", "sessionid", "c_user"}
 
@@ -1421,12 +1985,14 @@ def config_show(
 
     if section:
         if section not in data:
+            from jiro.cli_ui import dim, error
+
             console.print(error(f"Unknown section: '{section}'"))
             console.print(dim(f"Available: {', '.join(sorted(data.keys()))}"))
             raise typer.Exit(1)
         data = {section: data[section]}
 
-    console.print(json.dumps(data, indent=2, default=str))
+    print(json.dumps(data, indent=2, default=str))
 
 
 # --------------------------------------------------------------------------
@@ -1824,9 +2390,10 @@ def dev_install(
 @app.command(help="Show Jiro system status and health.")
 def status(
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
+    config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
     """Show system status, version, and component health."""
-    asyncio.run(_run_status(json_output))
+    _run_status(json_output, config)
 
 
 def _storage_summary(db_path: str) -> dict[str, int]:
@@ -1864,18 +2431,9 @@ def _storage_summary(db_path: str) -> dict[str, int]:
     return counts
 
 
-async def _run_status(json_output: bool = False) -> None:
+def _run_status(json_output: bool = False, config: str = None) -> None:
     """Check system status."""
     from pathlib import Path
-    from jiro.cli_ui import (
-        console, rule, success, warning, make_mini_logo, Table, box, Align,
-    )
-
-    console.print()
-    console.print(Align.center(make_mini_logo()), style="bold")
-    console.print()
-    console.print(rule(f"System Status  v{__version__}"))
-    console.print()
 
     # Check components
     checks = []
@@ -1886,7 +2444,7 @@ async def _run_status(json_output: bool = False) -> None:
     # Config check
     settings = None
     try:
-        settings = Settings.load()
+        settings = Settings.load(config)
         checks.append(("Config", True, "Loaded"))
     except Exception as e:
         checks.append(("Config", False, str(e)))
@@ -1931,18 +2489,17 @@ async def _run_status(json_output: bool = False) -> None:
     except Exception as e:
         checks.append(("MCP Server", False, str(e)))
 
-    # Social check
+    # Social check (catalog avoids importing all scrapers just to count them)
     try:
-        from jiro.scraping.social import SocialRouter
-        SocialRouter()
-        checks.append(("Social Scrapers", True, "12 platforms"))
+        from jiro.scraping.social_catalog import SOCIAL_PLATFORMS
+        checks.append(("Social Scrapers", True, f"{len(SOCIAL_PLATFORMS)} platforms"))
     except Exception as e:
         checks.append(("Social Scrapers", False, str(e)))
 
     # Search check
     try:
-        from jiro.ai.tools import ENGINE_ENUM
-        checks.append(("Search Engines", True, f"{len(ENGINE_ENUM)} engines"))
+        from jiro.scraping.engine_catalog import BUILTIN_ENGINE_NAMES
+        checks.append(("Search Engines", True, f"{len(BUILTIN_ENGINE_NAMES)} engines"))
     except Exception as e:
         checks.append(("Search Engines", False, str(e)))
 
@@ -1963,6 +2520,16 @@ async def _run_status(json_output: bool = False) -> None:
             "total": len(checks),
         }, indent=2, default=str))
         return
+
+    # Human-readable header only after the JSON branch so --json stays parseable
+    from jiro.cli_ui import (
+        console, rule, success, warning, make_mini_logo, Table, box, Align,
+    )
+    console.print()
+    console.print(Align.center(make_mini_logo()), style="bold")
+    console.print()
+    console.print(rule(f"System Status  v{__version__}"))
+    console.print()
 
     # Print results
     table = Table(box=box.SIMPLE_HEAVY, show_header=True, header_style="bold orange1", padding=(0, 2))
@@ -1994,22 +2561,29 @@ async def _run_status(json_output: bool = False) -> None:
 def doctor(
     fix: bool = typer.Option(False, "--fix", help="Auto-fix issues where possible"),
     json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
+    config: str = typer.Option(None, "--config", "-c"),
 ) -> None:
     """Run 15+ diagnostics with auto-healing."""
-    asyncio.run(_run_doctor(json_output, fix))
+    asyncio.run(_run_doctor(json_output, fix, config))
 
 
-async def _run_doctor(json_output: bool = False, do_fix: bool = False) -> None:
+async def _run_doctor(json_output: bool = False, do_fix: bool = False, config: str = None) -> None:
+    import io as _io
     from pathlib import Path
+    from rich.console import Console as _RichConsole
     from jiro.cli_ui import (
         console, rule, success, error, warning, dim, make_mini_logo, Align, Text,
     )
 
-    console.print()
-    console.print(Align.center(make_mini_logo()), style="bold")
-    console.print()
-    console.print(rule("Doctor — System Diagnostics"))
-    console.print()
+    if json_output:
+        # Collect diagnostics silently; only the JSON document goes to stdout.
+        console = _RichConsole(file=_io.StringIO(), no_color=True, width=80)
+    else:
+        console.print()
+        console.print(Align.center(make_mini_logo()), style="bold")
+        console.print()
+        console.print(rule("Doctor — System Diagnostics"))
+        console.print()
 
     checks = []
 
@@ -2044,26 +2618,31 @@ async def _run_doctor(json_output: bool = False, do_fix: bool = False) -> None:
         _check("Dependencies", "pass", f"{len(required)} packages installed")
 
     # 3. Config
+    loaded_settings = None
     try:
-        Settings.load()
+        loaded_settings = Settings.load(config)
         _check("Config", "pass", "Loaded")
     except Exception as e:
         _check("Config", "fail", str(e), "Run: jiro config init")
         if do_fix:
             try:
                 Settings.init()
+                loaded_settings = Settings.load(config)
                 _check("Config", "pass", "Initialized")
             except Exception as e2:
                 _check("Config", "fail", f"Auto-init failed: {e2}")
 
-    # 4. Database
+    # 4. Database (use the configured path, matching status)
     try:
-        db_path = Path("~/.jiro/jiro.db").expanduser()
+        if loaded_settings is not None:
+            db_path = Path(loaded_settings.db_path).expanduser()
+        else:
+            db_path = Path("~/.jiro/jiro.db").expanduser()
         if db_path.exists():
             size_mb = db_path.stat().st_size / (1024 * 1024)
-            _check("Database", "pass", f"{size_mb:.1f} MB")
+            _check("Database", "pass", f"{size_mb:.1f} MB at {db_path}")
         else:
-            _check("Database", "warn", "Not created yet (will be created on first use)")
+            _check("Database", "warn", f"Not created yet ({db_path})")
     except Exception as e:
         _check("Database", "fail", str(e))
 
@@ -2194,6 +2773,101 @@ def _try_import(pkg: str) -> bool:
 # --------------------------------------------------------------------------
 # social
 # --------------------------------------------------------------------------
+_SOCIAL_PROFILE_URLS = {
+    "twitter": "https://x.com/{ident}",
+    "threads": "https://www.threads.net/@{ident}",
+    "instagram": "https://www.instagram.com/{ident}/",
+    "tiktok": "https://www.tiktok.com/@{ident}",
+    "youtube": "https://www.youtube.com/@{ident}",
+    "bluesky": "https://bsky.app/profile/{ident}",
+    "hackernews": "https://news.ycombinator.com/user?id={ident}",
+    "reddit": "https://www.reddit.com/user/{ident}/",
+    "linkedin": "https://www.linkedin.com/in/{ident}/",
+    "facebook": "https://www.facebook.com/{ident}",
+    "telegram": "https://t.me/{ident}",
+    "pinterest": "https://www.pinterest.com/{ident}/",
+}
+
+
+def _social_profile_url(platform: str, username: str) -> str:
+    value = (username or "").strip()
+    if value.startswith(("http://", "https://")):
+        return value
+    ident = value.lstrip("@").strip("/")
+    template = _SOCIAL_PROFILE_URLS.get(platform, "https://{platform}.com/{ident}")
+    if platform not in _SOCIAL_PROFILE_URLS:
+        return f"https://{platform}.com/{ident}"
+    return template.format(ident=ident)
+
+
+def _social_item_lines(post: Any, index: int = 0) -> list[str]:
+    """Render one normalized post/profile/result dict into plain lines."""
+    if not isinstance(post, dict):
+        return [str(post)]
+    d = post.get("data", post) if isinstance(post.get("data"), dict) else post
+    author = d.get("author") if isinstance(d.get("author"), dict) else {}
+    text = (d.get("text") or d.get("title") or d.get("content") or d.get("bio")
+            or d.get("description") or "")
+    if not isinstance(text, str):
+        text = str(text)
+    name = (d.get("display_name") or author.get("display_name") or d.get("username")
+            or author.get("username") or "")
+    lines: list[str] = []
+    prefix = f"{index}. " if index else ""
+    if name:
+        lines.append(f"{prefix}{name}" + (f" (@{author.get('username') or d.get('username')})"
+                                          if (author.get("username") or d.get("username")) else ""))
+    elif text:
+        lines.append(prefix + text.splitlines()[0][:120])
+    if text and (name or index):
+        lines.append(text[:2000])
+    elif text and not lines:
+        lines.append(text[:2000])
+    meta = []
+    if d.get("username") and d.get("username") != name:
+        meta.append(f"username: {d.get('username')}")
+    if d.get("followers") is not None:
+        meta.append(f"followers: {d.get('followers')}")
+    if d.get("timestamp"):
+        meta.append(f"timestamp: {d.get('timestamp')}")
+    if post.get("url"):
+        meta.append(f"url: {post.get('url')}")
+    elif d.get("profile_url"):
+        meta.append(f"url: {d.get('profile_url')}")
+    if meta:
+        lines.append(" | ".join(str(m) for m in meta))
+    return lines
+
+
+def _render_social_text(payload: Dict[str, Any], fmt: str = "markdown") -> str:
+    platform = payload.get("platform", "")
+    typ = payload.get("type", "")
+    data = payload.get("data")
+    lines: list[str] = []
+    if isinstance(data, list):
+        header = f"{platform} {typ} ({len(data)} items)".strip()
+        lines.append(f"# {header}" if fmt == "markdown" else header)
+        for i, item in enumerate(data, 1):
+            lines.append("")
+            lines.extend(_social_item_lines(item, i))
+    elif isinstance(data, dict):
+        author = data.get("author") if isinstance(data.get("author"), dict) else {}
+        title = (data.get("display_name") or author.get("display_name")
+                 or data.get("username") or author.get("username") or platform or typ)
+        header = f"{title} ({platform}/{typ})".strip()
+        lines.append(f"# {header}" if fmt == "markdown" else header)
+        body = _social_item_lines(payload)
+        # Drop the heading duplicate if the renderer produced it.
+        if body and body[0] == title:
+            body = body[1:]
+        if body:
+            lines.append("")
+            lines.extend(body)
+        if payload.get("url") and f"url: {payload.get('url')}" not in "\n".join(lines):
+            lines.append(f"url: {payload.get('url')}")
+    return "\n".join(lines).strip()
+
+
 @social_app.command("scrape", help="Scrape a social media URL.")
 def social_scrape(
     url: str = typer.Argument(..., help="Social media URL to scrape"),
@@ -2204,29 +2878,34 @@ def social_scrape(
 
 
 async def _cli_social_scrape(url, format, config):
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.scraping.social import router as social_router
-    from jiro.cli_ui import console as _c, error, dim, warning
+    from jiro.cli_ui import console as _c, error, warning, Text
+
+    fmt = (format or "json").lower()
+    if fmt not in ("json", "markdown", "text"):
+        _c.print(error(f"Unsupported format '{format}'. Use: json, markdown, text"))
+        raise typer.Exit(EXIT_USAGE)
 
     platform = social_router.detect_platform(url)
     if not platform:
         _c.print(error(f"Could not detect platform for URL: {url}"))
         raise typer.Exit(1)
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        resp = client.post("/social", json={"url": url, "format": format})
-        data = resp.json()
+    async with open_runtime(config) as runtime:
+        resp = await runtime.social_scrape({"url": url})
         if resp.status_code != 200:
-            _c.print(error(data.get('error', data.get('detail', resp.text))))
+            _c.print(error(_format_api_error(resp)))
             raise typer.Exit(1)
-        if format == "json":
-            _c.print(json.dumps(data, indent=2, default=str))
-        else:
-            content = data.get("data", {}).get("content", "")
-            title = data.get("data", {}).get("title", "")
-            _c.print(f"[bold]{title}[/]  {dim(f'({url})')}")
-            _c.print(content[:4000] if content else warning("No content extracted"))
+        data = resp.json()
+    if fmt == "json":
+        print(json.dumps(data, indent=2, default=str))
+        return
+    rendered = _render_social_text(data, fmt)
+    if rendered:
+        _c.print(Text(rendered))
+    else:
+        _c.print(warning("No content extracted"))
 
 
 @social_app.command("search", help="Search on a social platform.")
@@ -2241,39 +2920,135 @@ def social_search(
 
 
 async def _cli_social_search(query, platform, limit, json_output, config):
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
-    from jiro.cli_ui import console as _c, error, dim
-    from rich.table import Table
+    from jiro.cli_runtime import open_runtime
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        resp = client.post("/social/search", json={
+    async with open_runtime(config) as runtime:
+        resp = await runtime.social_search({
             "query": query,
             "platform": platform,
             "limit": limit,
         })
-        data = resp.json()
         if resp.status_code != 200:
-            _c.print(error(data.get('error', data.get('detail', resp.text))))
+            from jiro.cli_ui import console as _c, error
+            _c.print(error(_format_api_error(resp)))
             raise typer.Exit(1)
+        data = resp.json()
 
-        if json_output:
-            _c.print(json.dumps(data, indent=2, default=str))
-            return
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
 
-        results = data.get("results", [])
-        _c.print(f"[bold]{platform}[/] - " + dim(f"{len(results)} results for '{query}'"))
-        table = Table(title=f"Social search: {query}")
-        table.add_column("#", justify="right")
-        table.add_column("Title")
-        table.add_column("Author")
-        table.add_column("URL", overflow="fold")
-        for i, r in enumerate(results, 1):
-            title = r.get("title", r.get("content", "")[:80])
-            author = r.get("author", {}).get("name", "") if isinstance(r.get("author"), dict) else r.get("author", "")
-            url = r.get("url", "")
-            table.add_row(str(i), title, author, url)
-        _c.print(table)
+    from jiro.cli_ui import console as _c, Text
+    from rich.table import Table
+    results = data.get("results", [])
+    _c.print(Text(f"{platform} - {len(results)} results for '{query}'"))
+    table = Table(title=f"Social search: {query}")
+    table.add_column("#", justify="right")
+    table.add_column("Title")
+    table.add_column("Author")
+    table.add_column("URL", overflow="fold")
+    for i, r in enumerate(results, 1):
+        d = r.get("data", r) if isinstance(r.get("data"), dict) else r
+        title = (r.get("title") or d.get("text") or d.get("content") or "")
+        title = " ".join(str(title).split())[:100]
+        author_info = d.get("author", r.get("author", {}))
+        if isinstance(author_info, dict):
+            author = (author_info.get("username") or author_info.get("name")
+                      or author_info.get("display_name") or "")
+        else:
+            author = str(author_info)
+        url = r.get("url", "")
+        table.add_row(Text(str(i)), Text(str(title)), Text(str(author)), Text(str(url)))
+    _c.print(table)
+
+
+@social_app.command("platforms", help="List supported social media platforms.")
+def social_platforms(
+    json_output: bool = typer.Option(False, "--json", help="Print raw JSON"),
+    config: str = typer.Option(None, "--config", "-c"),
+) -> None:
+    from jiro.scraping.social_catalog import social_platforms as _platform_rows
+
+    data = _platform_rows()
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
+
+    from jiro.cli_ui import console as _c, Text
+    from rich.table import Table
+
+    table = Table(title="Social platforms")
+    table.add_column("Platform")
+    table.add_column("Actions")
+    table.add_column("Auth")
+    for p in data:
+        table.add_row(
+            Text(str(p.get("platform", ""))),
+            Text(", ".join(p.get("supported_actions", []))),
+            Text("yes" if p.get("requires_auth") else "no"),
+        )
+    _c.print(table)
+
+
+@social_app.command("search-everywhere", help="Search across all social platforms.")
+def social_search_everywhere(
+    query: str = typer.Argument(..., help="Search query"),
+    limit: int = typer.Option(10, "--limit", "-n"),
+    platform: List[str] = typer.Option(
+        None, "--platform", "-p", help="Limit to a platform (repeatable)"
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Print raw JSON"),
+    config: str = typer.Option(None, "--config", "-c"),
+) -> None:
+    asyncio.run(_cli_social_search_everywhere(query, limit, platform, json_output, config))
+
+
+async def _cli_social_search_everywhere(query, limit, platforms, json_output, config):
+    from jiro.cli_runtime import open_runtime
+
+    payload: Dict[str, Any] = {"query": query, "limit": limit}
+    if platforms:
+        payload["platforms"] = platforms
+
+    async with open_runtime(config) as runtime:
+        resp = await runtime.social_search_everywhere(payload)
+        if resp.status_code != 200:
+            from jiro.cli_ui import console as _c, error
+            _c.print(error(_format_api_error(resp)))
+            raise typer.Exit(1)
+        data = resp.json()
+
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
+
+    from jiro.cli_ui import console as _c, Text
+    from rich.table import Table
+    results = data.get("results", [])
+    _c.print(Text(f"{len(results)} results for '{query}' across {len(data.get('platforms_searched', []))} platforms"))
+    table = Table(title=f"Social search everywhere: {query}")
+    table.add_column("#", justify="right")
+    table.add_column("Platform")
+    table.add_column("Title")
+    table.add_column("Author")
+    table.add_column("URL", overflow="fold")
+    for i, r in enumerate(results, 1):
+        d = r.get("data", r) if isinstance(r.get("data"), dict) else r
+        title = " ".join(str(r.get("title") or d.get("text") or d.get("content") or "").split())[:100]
+        author_info = d.get("author", r.get("author", {}))
+        if isinstance(author_info, dict):
+            author = (author_info.get("username") or author_info.get("name")
+                      or author_info.get("display_name") or "")
+        else:
+            author = str(author_info)
+        table.add_row(
+            Text(str(i)),
+            Text(str(r.get("platform") or data.get("platform") or "")),
+            Text(title),
+            Text(str(author)),
+            Text(str(r.get("url", ""))),
+        )
+    _c.print(table)
 
 
 @social_app.command("batch", help="Batch scrape multiple social URLs.")
@@ -2287,37 +3062,34 @@ def social_batch(
 
 
 async def _cli_social_batch(urls, parallel, json_output, config):
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    from jiro.cli_runtime import open_runtime
     from jiro.cli_ui import console as _c, error, success
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        resp = client.post("/social/batch", json={
-            "urls": urls,
-            "parallel": parallel,
-        })
-        data = resp.json()
+    async with open_runtime(config) as runtime:
+        resp = await runtime.social_batch({"urls": urls, "parallel": parallel})
         if resp.status_code != 200:
-            _c.print(error(data.get('error', resp.text)))
+            _c.print(error(_format_api_error(resp)))
             raise typer.Exit(1)
+        data = resp.json()
 
-        if json_output:
-            _c.print(json.dumps(data, indent=2, default=str))
-            return
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
 
-        results = data.get("results", [])
-        succeeded = sum(1 for r in results if r.get("status") == "success")
-        failed = sum(1 for r in results if r.get("status") != "success")
-        _c.print(f"[bold]Batch scrape complete:[/] {succeeded} succeeded, {failed} failed")
-        for r in results:
-            status = success("+") if r.get("status") == "success" else error("-")
-            url = r.get("url", "")
-            if r.get("status") == "success":
-                platform = r.get("result", {}).get("platform", "?")
-                _c.print(f"  {status} {platform}: {url}")
-            else:
-                err = r.get("error", "unknown")
-                _c.print(f"  {status} {url} - {err}")
+    results = data.get("results", [])
+    succeeded = sum(1 for r in results if r.get("status") == "success")
+    failed = sum(1 for r in results if r.get("status") != "success")
+    _c.print(f"[bold]Batch scrape complete:[/] {succeeded} succeeded, {failed} failed")
+    for r in results:
+        status = success("+") if r.get("status") == "success" else error("-")
+        url = r.get("url", "")
+        if r.get("status") == "success":
+            data_obj = r.get("data") if isinstance(r.get("data"), dict) else {}
+            platform = data_obj.get("platform") or r.get("platform", "?")
+            _c.print(f"  {status} {platform}: {url}")
+        else:
+            err = r.get("error", "unknown")
+            _c.print(f"  {status} {url} - {err}")
 
 
 @social_app.command("profile", help="Scrape a social media profile.")
@@ -2331,40 +3103,49 @@ def social_profile(
 
 
 async def _cli_social_profile(username, platform, json_output, config):
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
-    from jiro.cli_ui import console as _c, error, warning, dim
+    from jiro.cli_runtime import open_runtime
+    from jiro.cli_ui import console as _c, error, dim, Text
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        resp = client.post("/social/search", json={
-            "query": username,
+    profile_url = _social_profile_url(platform, username)
+    async with open_runtime(config) as runtime:
+        resp = await runtime.social_scrape({
+            "url": profile_url,
             "platform": platform,
-            "limit": 1,
+            "action": "profile",
+            "identifier": username,
         })
-        data = resp.json()
         if resp.status_code != 200:
-            _c.print(error(data.get('error', data.get('detail', resp.text))))
+            _c.print(error(_format_api_error(resp)))
             raise typer.Exit(1)
+        data = resp.json()
 
-        if json_output:
-            _c.print(json.dumps(data, indent=2, default=str))
-            return
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
 
-        results = data.get("results", [])
-        if not results:
-            _c.print(warning(f"No profile found for '{username}' on {platform}"))
-            return
-        r = results[0]
-        author = r.get("author", {})
-        _c.print(f"[bold]{author.get('display_name', author.get('name', username))}[/]  "
-                      + dim(f"@{author.get('username', username)}"))
-        _c.print(f"Platform: [cyan]{platform}[/]")
-        bio = r.get("text", r.get("content", ""))
-        if bio:
-            _c.print(f"\n{bio[:500]}")
-        url = r.get("url", "")
-        if url:
-            _c.print(f"\n{dim(url)}")
+    d = data.get("data") if isinstance(data.get("data"), dict) else {}
+    author = d.get("author") if isinstance(d.get("author"), dict) else {}
+    display = d.get("display_name") or author.get("display_name") or d.get("username") or username
+    handle = d.get("username") or author.get("username") or username
+    _c.print(Text(f"{display}"))
+    _c.print(Text(f"@{handle}  ·  {platform}"))
+    bio = d.get("bio") or d.get("description") or d.get("text") or ""
+    if bio:
+        _c.print()
+        _c.print(Text(str(bio)[:1000]))
+    stats = []
+    if d.get("followers") is not None:
+        stats.append(f"followers: {d.get('followers')}")
+    if d.get("following") is not None:
+        stats.append(f"following: {d.get('following')}")
+    if d.get("posts_count") is not None:
+        stats.append(f"posts: {d.get('posts_count')}")
+    if stats:
+        _c.print(Text("  ".join(stats)))
+    url = data.get("url") or d.get("profile_url") or ""
+    if url:
+        _c.print()
+        _c.print(dim(str(url)))
 
 
 @social_app.command("timeline", help="Scrape a social media user timeline.")
@@ -2379,41 +3160,45 @@ def social_timeline(
 
 
 async def _cli_social_timeline(username, platform, limit, json_output, config):
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
-    from jiro.cli_ui import console as _c, error, warning, dim
+    from jiro.cli_runtime import open_runtime
+    from jiro.cli_ui import console as _c, error, warning, Text
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        resp = client.post("/social/search", json={
-            "query": username,
+    profile_url = _social_profile_url(platform, username)
+    async with open_runtime(config) as runtime:
+        resp = await runtime.social_scrape({
+            "url": profile_url,
             "platform": platform,
+            "action": "timeline",
+            "identifier": username,
             "limit": limit,
         })
-        data = resp.json()
         if resp.status_code != 200:
-            _c.print(error(data.get('error', data.get('detail', resp.text))))
+            _c.print(error(_format_api_error(resp)))
             raise typer.Exit(1)
+        data = resp.json()
 
-        if json_output:
-            _c.print(json.dumps(data, indent=2, default=str))
-            return
+    if json_output:
+        print(json.dumps(data, indent=2, default=str))
+        return
 
-        results = data.get("results", [])
-        if not results:
-            _c.print(warning(f"No timeline posts found for '{username}' on {platform}"))
-            return
-        _c.print(f"[bold]{platform}[/] timeline for [cyan]{username}[/]: "
-                      f"{dim(f'{len(results)} posts')}\n")
-        for i, r in enumerate(results, 1):
-            title = r.get("title", r.get("content", "")[:100])
-            ts = r.get("timestamp", "")
-            url = r.get("url", "")
-            _c.print(f"[bold]{i}.[/] {title[:120]}")
-            if ts:
-                _c.print(f"   {dim(ts)}")
-            if url:
-                _c.print(f"   [blue]{url}[/]")
-            _c.print("")
+    results = data.get("data") if isinstance(data.get("data"), list) else []
+    if not results:
+        _c.print(warning(f"No timeline posts found for '{username}' on {platform}"))
+        return
+    _c.print(Text(f"{platform} timeline for {username}: {len(results)} posts"))
+    _c.print()
+    for i, r in enumerate(results, 1):
+        d = r.get("data", r) if isinstance(r.get("data"), dict) else r
+        title = d.get("text") or d.get("title") or d.get("content") or ""
+        title = " ".join(str(title).split())[:160]
+        ts = d.get("timestamp") or r.get("timestamp") or ""
+        url = r.get("url", "")
+        _c.print(Text(f"{i}. {title}"))
+        if ts:
+            _c.print(Text(f"   {ts}"))
+        if url:
+            _c.print(Text(f"   {url}"))
+        _c.print("")
 
 
 @app.command(help="Clear the Jiro cache.")
@@ -2510,9 +3295,8 @@ def bench(
     import time
     from statistics import mean, median, stdev
 
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
     from jiro.cli_ui import console as _c, accent, rule
+    from jiro.cli_runtime import open_runtime
     from rich.table import Table
 
     _c.print(accent("Benchmarking Jiro") + f" ({iterations} iterations)")
@@ -2521,33 +3305,37 @@ def bench(
     search_times = []
     scrape_times = []
 
-    with TestClient(create_app(_quiet_settings(Settings.load(config)))) as client:
-        # Benchmark search
-        _c.print(rule("Search benchmarks"))
-        for i in range(iterations):
-            start = time.perf_counter()
-            resp = client.post("/search", json={"query": query, "num_results": 5})
-            elapsed = time.perf_counter() - start
-            search_times.append(elapsed)
-            status = "ok" if resp.status_code == 200 else f"err:{resp.status_code}"
-            _c.print(f"  [{i+1}/{iterations}] {elapsed:.3f}s [{status}]")
+    async def _run_bench() -> None:
+        async with open_runtime(config) as runtime:
+            # Benchmark search
+            _c.print(rule("Search benchmarks"))
+            for i in range(iterations):
+                start = time.perf_counter()
+                resp = await runtime.search_get({"q": query, "num": 5})
+                elapsed = time.perf_counter() - start
+                search_times.append(elapsed)
+                status = "ok" if resp.status_code == 200 else f"err:{resp.status_code}"
+                _c.print(f"  [{i+1}/{iterations}] {elapsed:.3f}s [{status}]")
 
-        # Benchmark scrape
-        _c.print()
-        _c.print(rule("Scrape benchmarks"))
-        test_urls = [
-            "https://example.com",
-            "https://httpbin.org/html",
-            "https://quotes.toscrape.com",
-        ]
-        for i in range(iterations):
-            url = test_urls[i % len(test_urls)]
-            start = time.perf_counter()
-            resp = client.post("/scrape", json={"url": url, "format": "markdown"})
-            elapsed = time.perf_counter() - start
-            scrape_times.append(elapsed)
-            status = "ok" if resp.status_code == 200 else f"err:{resp.status_code}"
-            _c.print(f"  [{i+1}/{iterations}] {elapsed:.3f}s [{status}] {url}")
+            # Benchmark scrape
+            _c.print()
+            _c.print(rule("Scrape benchmarks"))
+            test_urls = [
+                "https://example.com",
+                "https://httpbin.org/html",
+                "https://quotes.toscrape.com",
+            ]
+            for i in range(iterations):
+                url = test_urls[i % len(test_urls)]
+                start = time.perf_counter()
+                resp = await runtime.scrape({"url": url, "format": "markdown"})
+                elapsed = time.perf_counter() - start
+                scrape_times.append(elapsed)
+                status = "ok" if resp.status_code == 200 else f"err:{resp.status_code}"
+                _c.print(f"  [{i+1}/{iterations}] {elapsed:.3f}s [{status}] {url}")
+
+    import asyncio
+    asyncio.run(_run_bench())
 
     if json_output:
         def _stats(times):
@@ -2627,12 +3415,17 @@ def setup_command(
 
 
 def _graph_request(path: str, payload: dict, config: Optional[str]):
-    from jiro.server import create_app
-    from starlette.testclient import TestClient
+    import asyncio
 
-    settings = _quiet_settings(Settings.load(config))
-    with TestClient(create_app(settings)) as client:
-        return client.post(path, json=payload)
+    from jiro.cli_runtime import open_runtime
+
+    async def _send():
+        async with open_runtime(config) as runtime:
+            if path.endswith("/search"):
+                return await runtime.graph_search(payload)
+            return await runtime.graph_plan(payload)
+
+    return asyncio.run(_send())
 
 
 @graph_app.command("plan", help="Dry-run a query graph and print its cost estimate.")

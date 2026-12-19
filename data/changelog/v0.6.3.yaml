@@ -1,0 +1,33 @@
+version: "0.6.3"
+date: "2026-12-19"
+title: "Receipts"
+subtitle: "Search the web and your own files. Every answer has receipts: verified claims with exact quote spans and hashed snapshots, private local collections, an offline Workbench, a hash-chained provenance ledger and audit packs."
+tags:
+  - Receipts
+  - Workbench
+  - MCP
+changes:
+  - type: feature
+    text: "Receipts Engine: POST /ask and jiro ask --verified return jiro.receipts/v1 evidence packets where each claim carries an exact quote span, source URL, fetch time, snapshot SHA-256, engine requested vs served and disagreement flags"
+  - type: feature
+    text: "Claims are marked verified, partial or unsupported; numeric and negation conflicts across related sources are flagged and downgrade the packet"
+  - type: feature
+    text: "Refusals: when no source supports a claim, Jiro returns a stored, hash-sealed insufficient_evidence packet with a first-class refusal reason instead of guessing"
+  - type: feature
+    text: "jiro verify and POST /verify re-check a claim, a stored packet, one claim in a packet, or an audit pack offline against hashed snapshots"
+  - type: feature
+    text: "Private Collections: SQLite FTS5/BM25 over registered folders, inline text and URLs; hits are labeled private and files outside operator-registered roots are refused"
+  - type: feature
+    text: "Offline Workbench at /workbench: Ask with receipt cards, Search, Collections, Provenance & Audit and Engine Health with strict same-origin CSP and no CDN or Node build"
+  - type: feature
+    text: "Provenance ledger: append-only hash-chained retrieval_ledger in SQLite with triggers refusing UPDATE and DELETE, plus JSONL and Article 12-oriented exports"
+  - type: feature
+    text: "Audit packs: jiro audit pack builds a manifest-verified zip of ledger entries, evidence packets and referenced snapshots; jiro audit verify checks it offline"
+  - type: feature
+    text: "MCP ask, verify and collections tools; --profile minimal exposes only search, get_context, scrape, ask, verify and collections"
+  - type: feature
+    text: "Google CSE migration: jiro migrate cse scans a project for Custom Search Engine usage and translates CSE query parameters to a Jiro request with explicit deviations"
+  - type: feature
+    text: "jiro up starts the server and serves the Workbench; jiro connect --profile minimal writes the MCP profile flag into client configs"
+install: "pip install jirosearch==0.6.3"
+github: "https://github.com/DevAnimecx/jiro/releases/tag/v0.6.3"

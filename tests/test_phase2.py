@@ -128,7 +128,7 @@ def test_recipe_api(client):
     r = client.post("/scrape", json={
         "url": "https://example.com",
         "format": "text",
-        "recipe": {"css": {"title": "h1"}},
+        "recipe": {"css": {"title": "title"}},
     })
     assert r.status_code == 200
     assert "recipe_result" in r.json()

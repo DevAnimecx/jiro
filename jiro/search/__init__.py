@@ -2,20 +2,15 @@
 
 Provides hybrid search, relevance scoring, filters, highlights, answer synthesis,
 multi-query search capabilities, and structured output extraction.
+
+Exports are resolved lazily: importing a lightweight submodule such as
+``jiro.search.filters`` must not pull in numpy, embeddings and the hybrid
+searcher (about 0.3s of startup on every uncached search).
 """
 
 from __future__ import annotations
 
-# Import main classes for external use
-from jiro.search.hybrid import HybridSearcher
-from jiro.search.reranker import CrossEncoderReranker, rerank
-from jiro.search.embeddings import EmbeddingModel, embed_texts, semantic_similarity
-from jiro.search.relevance import RelevanceScorer, RelevanceScore, RelevanceBreakdown
-from jiro.search.filters import SearchFilter, FilterConfig, get_engines_for_category
-from jiro.search.highlights import HighlightExtractor, extract_highlights_from_content
-from jiro.search.answer import AnswerSynthesizer, AnswerResult
-from jiro.search.multiquery import MultiQuerySearcher, MultiQueryRequest, generate_sub_queries
-from jiro.search.structured import StructuredExtractor, ExtractionResult, SchemaValidator, extract_structured
+from jiro._lazy import lazy_exports
 
 __all__ = [
     # Hybrid search
@@ -51,3 +46,29 @@ __all__ = [
     "SchemaValidator",
     "extract_structured",
 ]
+
+lazy_exports(globals(), {
+    "HybridSearcher": "jiro.search.hybrid",
+    "CrossEncoderReranker": "jiro.search.reranker",
+    "rerank": "jiro.search.reranker",
+    "EmbeddingModel": "jiro.search.embeddings",
+    "embed_texts": "jiro.search.embeddings",
+    "semantic_similarity": "jiro.search.embeddings",
+    "RelevanceScorer": "jiro.search.relevance",
+    "RelevanceScore": "jiro.search.relevance",
+    "RelevanceBreakdown": "jiro.search.relevance",
+    "SearchFilter": "jiro.search.filters",
+    "FilterConfig": "jiro.search.filters",
+    "get_engines_for_category": "jiro.search.filters",
+    "HighlightExtractor": "jiro.search.highlights",
+    "extract_highlights_from_content": "jiro.search.highlights",
+    "AnswerSynthesizer": "jiro.search.answer",
+    "AnswerResult": "jiro.search.answer",
+    "MultiQuerySearcher": "jiro.search.multiquery",
+    "MultiQueryRequest": "jiro.search.multiquery",
+    "generate_sub_queries": "jiro.search.multiquery",
+    "StructuredExtractor": "jiro.search.structured",
+    "ExtractionResult": "jiro.search.structured",
+    "SchemaValidator": "jiro.search.structured",
+    "extract_structured": "jiro.search.structured",
+})

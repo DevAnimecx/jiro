@@ -21,6 +21,28 @@ from jiro.log import get_logger
 log = get_logger("jiro.cache")
 
 
+def search_filter_key(req: Any) -> str:
+    """Filters are part of the search cache identity, not post-processing."""
+    return "|".join([
+        ",".join(getattr(req, "include_domains", None) or []),
+        ",".join(getattr(req, "exclude_domains", None) or []),
+        getattr(req, "start_date", None) or "",
+        getattr(req, "end_date", None) or "",
+        getattr(req, "category", None) or "",
+        getattr(req, "time_range", None) or "any",
+    ])
+
+
+def search_cache_key(cache: Any, req: Any) -> str:
+    """Cache key for a search request, mirroring SearchOrchestrator."""
+    return cache.make_key(
+        "search", req.engine, req.q, req.type, req.num, req.start,
+        req.location, req.language, req.safe, req.time_range, req.device,
+        req.gl, req.hl, req.mode, getattr(req, "depth", "basic"),
+        search_filter_key(req),
+    )
+
+
 class MemoryCache:
     def __init__(self, max_entries: int = 4096) -> None:
         self._store: "OrderedDict[str, tuple[Any, float]]" = OrderedDict()

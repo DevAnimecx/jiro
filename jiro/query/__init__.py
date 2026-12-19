@@ -7,23 +7,34 @@ returns sentence-level facts where every fact carries the URL that supports it.
 
 from __future__ import annotations
 
-from jiro.query.config import WebQueryConfig, web_query_config
-from jiro.query.errors import (
-    WebQueryDisabledError,
-    WebQueryError,
-    WebQueryParseError,
-)
-from jiro.query.executor import WebQueryExecutor
-from jiro.query.parser import parse, parse_many, tokenize
-from jiro.query.planner import plan_query
-from jiro.query.schema import (
-    Fact,
-    QueryPlan,
-    SourceRef,
-    WebQueryResult,
-    WebQuerySpec,
-)
-from jiro.query.service import build_web_query_executor
+from jiro._lazy import lazy_exports
+
+_CFG = "jiro.query.config"
+_ERR = "jiro.query.errors"
+_EXEC = "jiro.query.executor"
+_PARSER = "jiro.query.parser"
+_PLANNER = "jiro.query.planner"
+_SCHEMA = "jiro.query.schema"
+_SERVICE = "jiro.query.service"
+
+lazy_exports(globals(), {
+    "WebQueryConfig": _CFG,
+    "web_query_config": _CFG,
+    "WebQueryDisabledError": _ERR,
+    "WebQueryError": _ERR,
+    "WebQueryParseError": _ERR,
+    "WebQueryExecutor": _EXEC,
+    "parse": _PARSER,
+    "parse_many": _PARSER,
+    "tokenize": _PARSER,
+    "plan_query": _PLANNER,
+    "Fact": _SCHEMA,
+    "QueryPlan": _SCHEMA,
+    "SourceRef": _SCHEMA,
+    "WebQueryResult": _SCHEMA,
+    "WebQuerySpec": _SCHEMA,
+    "build_web_query_executor": _SERVICE,
+})
 
 __all__ = [
     "Fact",

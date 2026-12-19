@@ -1,7 +1,8 @@
 """BYOK LLM providers + a dependency-free fallback synthesizer.
 
 Providers are called with plain ``httpx`` — no heavy SDKs. Supported:
-openai, openrouter, ollama (OpenAI-compatible), anthropic, gemini.
+openai, openrouter, groq, mistral, deepseek, custom (OpenAI-compatible),
+ollama, anthropic, gemini/google.
 If no provider/key is configured, ``LLM.answer()`` transparently falls back
 to an extractive synthesizer so ``/ai/search`` always works.
 """
@@ -307,29 +308,59 @@ class GeminiProvider(LLMProvider):
 PROVIDERS: Dict[str, Any] = {
     "openai": OpenAICompatProvider,
     "openrouter": OpenAICompatProvider,
+    "groq": OpenAICompatProvider,
+    "mistral": OpenAICompatProvider,
+    "deepseek": OpenAICompatProvider,
+    "custom": OpenAICompatProvider,
     "ollama": OpenAICompatProvider,
     "anthropic": AnthropicProvider,
     "gemini": GeminiProvider,
 }
 
+# Provider names accepted by the runtime config API and UI.
+PROVIDER_ALIASES: Dict[str, str] = {"google": "gemini", "google-ai": "gemini"}
+
+OPENAI_COMPAT_NAMES = {
+    "openai", "openrouter", "ollama", "groq", "mistral", "deepseek", "custom",
+}
+
 BASE_URLS = {
+    "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
+    "groq": "https://api.groq.com/openai/v1",
+    "mistral": "https://api.mistral.ai/v1",
+    "deepseek": "https://api.deepseek.com/v1",
     "ollama": "http://localhost:11434/v1",
 }
 
 
+def normalize_provider_name(name: Optional[str], fallback: str = "openai") -> str:
+    raw = (name or fallback or "openai").strip().lower()
+    return PROVIDER_ALIASES.get(raw, raw)
+
+
 def build_provider(settings: Settings, *, provider: Optional[str] = None,
-                   model: Optional[str] = None) -> LLMProvider:
-    name = (provider or settings.llm.get("provider") or "openai").lower()
+                   model: Optional[str] = None,
+                   api_key: Optional[str] = None,
+                   base_url: Optional[str] = None) -> LLMProvider:
+    name = normalize_provider_name(provider or settings.llm.get("provider"))
     if name not in PROVIDERS:
         raise LLMError(f"unsupported LLM provider '{name}'",
                        details={"available": sorted(PROVIDERS)})
     cls = PROVIDERS[name]
     kwargs: Dict[str, Any] = {}
-    if name in ("openai", "openrouter", "ollama"):
+    if api_key is not None:
+        kwargs["api_key"] = api_key
+    if name in OPENAI_COMPAT_NAMES:
         kwargs["name"] = name
-        if name in BASE_URLS and not settings.llm.get("base_url"):
-            kwargs["base_url"] = BASE_URLS[name]
+        resolved_base = (base_url if base_url is not None
+                         else (settings.llm.get("base_url") or ""))
+        if not resolved_base:
+            resolved_base = BASE_URLS.get(name, "")
+        if name == "custom" and not resolved_base:
+            raise LLMError("custom provider requires a base_url")
+        if resolved_base:
+            kwargs["base_url"] = resolved_base
     return cls(settings, model=model, **kwargs)
 
 
@@ -337,33 +368,43 @@ class LLM:
     """Facade: try the configured LLM; fall back to extractive synthesis."""
 
     def __init__(self, settings: Settings, *, provider: Optional[str] = None,
-                 model: Optional[str] = None) -> None:
+                 model: Optional[str] = None,
+                 api_key: Optional[str] = None,
+                 base_url: Optional[str] = None) -> None:
         self.settings = settings
-        self.provider_name = provider or settings.llm.get("provider") or "openai"
+        self.provider_name = normalize_provider_name(
+            provider or settings.llm.get("provider")
+        )
         self.model = model or settings.llm.get("model") or "gpt-4o-mini"
+        self._api_key_override = api_key
+        self._base_url_override = base_url
         self._llm: Optional[LLMProvider] = None
+
+    def _build(self) -> LLMProvider:
+        return build_provider(
+            self.settings, provider=self.provider_name, model=self.model,
+            api_key=self._api_key_override,
+            base_url=self._base_url_override,
+        )
 
     @property
     def available(self) -> bool:
         cfg = self.settings.llm
-        key = (cfg.get("api_key") or "").strip()
+        key = ((self._api_key_override if self._api_key_override is not None
+                else cfg.get("api_key")) or "").strip()
         return bool(key) or self.provider_name == "ollama"
 
     async def complete(self, messages: List[Dict[str, str]], *,
                        system: Optional[str] = None) -> str:
         if self._llm is None:
-            self._llm = build_provider(
-                self.settings, provider=self.provider_name, model=self.model
-            )
+            self._llm = self._build()
         return await self._llm.complete(messages, system=system)
 
     async def complete_stream(self, messages: List[Dict[str, str]], *,
                               system: Optional[str] = None) -> AsyncIterator[str]:
         """Yield answer tokens as they arrive from the LLM."""
         if self._llm is None:
-            self._llm = build_provider(
-                self.settings, provider=self.provider_name, model=self.model
-            )
+            self._llm = self._build()
         if hasattr(self._llm, "complete_stream"):
             async for token in self._llm.complete_stream(messages, system=system):
                 yield token

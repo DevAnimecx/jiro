@@ -5,6 +5,83 @@ All notable changes to Jiro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-19
+
+**"Receipts."** Search the web and your own files; every answer carries
+receipts. Verified answers with claim-level quotes, private local collections,
+an offline Workbench, a hash-chained provenance ledger with audit packs, and an
+easier way to connect agents. Additive schema; existing databases open in place.
+
+### Added
+- **Receipts Engine (`jiro.receipts/v1`).** `POST /ask`, `jiro ask --verified`,
+  and the MCP `ask` tool return evidence packets where each claim carries an
+  exact quote span, source URL, fetch time, snapshot SHA-256, engine requested vs
+  served, and disagreement flags. Claim statuses are `verified`, `partial` and
+  `unsupported`. Numeric and negation conflicts across related sources are
+  flagged (`conflict:numeric`, `conflict:negation`) and downgrade the packet.
+- **Refusals.** When no source supports an answer, Jiro returns a stored,
+  hash-sealed packet with `status: "insufficient_evidence"` and a first-class
+  `refusal {type, reason, message}`. Reasons include `no_sources`,
+  `no_collection_sources`, `web_retrieval_failed`, `no_claims`,
+  `no_supported_claims`, and `no_supporting_quote`.
+- **Verification.** `POST /verify`, `jiro verify <claim>`, `jiro verify --packet`,
+  `--claim-id`, and `--pack` re-check stored packets, individual claims, free
+  claims, and audit packs against stored snapshots without network access.
+- **Private Collections.** SQLite FTS5/BM25 search over text-like files
+  (`.txt`, `.md`, `.html`, `.json`, `.jsonl`, `.csv`, `.log`), inline text and
+  URLs ingested through the shared scraper. Operator-registered roots
+  (`collections.roots` / `JIRO_COLLECTION_ROOTS`) with `root://alias/rel`
+  support; anything outside a root is refused. Re-ingest skips identical content
+  (`unchanged`), changed content updates in place; hits are labeled `private`.
+  REST `/collections/*` and CLI `jiro collections list|create|ingest|search|docs|doc|remove-doc|delete|roots`.
+- **Offline Workbench.** `jiro up` serves `/workbench` from the same Python
+  process: Ask with receipt cards, Search, Collections, Provenance/Audit, and
+  Engine Health. Self-contained HTML/CSS/JS with strict
+  `Content-Security-Policy: default-src 'self'`; no CDN, no Node build, no
+  inline scripts or styles.
+- **Provenance ledger.** Append-only, hash-chained `retrieval_ledger` SQLite
+  table with triggers refusing `UPDATE`/`DELETE`. `GET /provenance/summary`,
+  `/ledger`, `/verify`, `/export?format=jsonl|a12`, `/audit-pack`;
+  `jiro audit verify|export|pack`.
+- **Audit packs.** Zip with `manifest.json` (per-file SHA-256),
+  `ledger.jsonl`, `ledger_a12.json`, `verification_report.json`,
+  `methodology.md`, `version.json`, `config.redacted.json`, `packets/*.json` and
+  referenced `snapshots/*.json`. `jiro audit verify pack.zip` checks the
+  manifest, rejects unlisted files, verifies the ledger chain/head and packet
+  hashes. Per-packet bundles via `GET /receipts/{id}/bundle` and
+  `jiro audit pack --packet <id>`.
+- **MCP tools and profiles.** New MCP tools `ask`, `verify`, and `collections`
+  (list/create/ingest/search/documents/delete). `--profile minimal` (or
+  `JIRO_MCP_PROFILE=minimal`) exposes only `search`, `get_context`, `scrape`,
+  `ask`, `verify`, `collections`; other tools return `INVALID_PARAMS` with the
+  available set. `jiro connect --profile minimal` writes the flag into client
+  configs.
+- **Google CSE migration.** `jiro migrate mapping` and `jiro migrate cse` scan a
+  project for Custom Search Engine usage and translate CSE query parameters
+  (`q`, `num`, `start`, `safe`, `hl`, `gl`, `lr`, `siteSearch`, `searchType`,
+  `dateRestrict`) into a `/search.json` request with explicit deviations for
+  non-portable parameters.
+
+### Changed
+- MCP tool count is now 29. The `dashboard` MCP App surfaces receipts and
+  provenance.
+- HTTP API grows from 115 to 132 paths; `openapi-3.1.json` regenerated.
+- `jiro mcp` and `jiro connect` accept `--profile full|minimal`.
+- `jiro serve` and `jiro up` share one launcher; `jiro up --open` opens the
+  Workbench.
+
+### Upgrade
+```bash
+pip install --upgrade jirosearch==0.6.3
+jiro --version   # jiro v0.6.3
+jiro up          # http://127.0.0.1:8000/workbench
+```
+
+Note: verification is deterministic and offline (exact quotes, hashes, simple
+numeric/negation conflicts) and audit packs support record-keeping and review,
+not legal certification. PDF ingestion, embeddings and vector search are not
+part of 0.6.3.
+
 ## [0.6.1] - 2026-12-02
 
 **The CLI, rebuilt.** A focused UX release: the command line now has a home

@@ -901,6 +901,169 @@ CREATE TABLE IF NOT EXISTS a2a_tasks (
     created_at   REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_a2a_tasks_created ON a2a_tasks(created_at DESC);
+
+-- ==========================================================================
+-- 0.6.3 "Receipts": verified answers, private collections, provenance ledger.
+-- Additive tables; existing databases gain them on the next connect().
+-- ==========================================================================
+
+-- Immutable snapshots backing receipts. A snapshot is the exact text a quote
+-- was checked against (fetched page content, snippet fallback, or collection
+-- document text), keyed by the SHA-256 of that text.
+CREATE TABLE IF NOT EXISTS receipt_snapshots (
+    hash             TEXT PRIMARY KEY,
+    url              TEXT NOT NULL,
+    title            TEXT NOT NULL DEFAULT '',
+    fetched          INTEGER NOT NULL DEFAULT 0,
+    fetched_at       REAL NOT NULL,
+    engine_requested TEXT NOT NULL DEFAULT '',
+    engine_served    TEXT NOT NULL DEFAULT '',
+    content          TEXT NOT NULL DEFAULT '',
+    meta             TEXT NOT NULL DEFAULT '{}'
+);
+
+-- One row per verified answer. `packet_json` is the canonical evidence packet
+-- (schema jiro.receipts/v1); `packet_hash` is the SHA-256 of that packet with
+-- the hash field removed so tampering is detectable.
+CREATE TABLE IF NOT EXISTS evidence_packets (
+    id               TEXT PRIMARY KEY,
+    query            TEXT NOT NULL,
+    answer           TEXT NOT NULL,
+    status           TEXT NOT NULL,
+    scope            TEXT NOT NULL DEFAULT 'web',
+    provider         TEXT NOT NULL DEFAULT '',
+    model            TEXT NOT NULL DEFAULT '',
+    owner_key_id     TEXT,
+    refusal_reason   TEXT NOT NULL DEFAULT '',
+    claims_count     INTEGER NOT NULL DEFAULT 0,
+    verified_count   INTEGER NOT NULL DEFAULT 0,
+    partial_count    INTEGER NOT NULL DEFAULT 0,
+    unsupported_count INTEGER NOT NULL DEFAULT 0,
+    latency_ms       REAL NOT NULL DEFAULT 0,
+    created_at       REAL NOT NULL,
+    packet_hash      TEXT NOT NULL,
+    engine_requested TEXT NOT NULL DEFAULT '',
+    engine_served    TEXT NOT NULL DEFAULT '',
+    packet_json      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_evidence_packets_owner
+    ON evidence_packets(owner_key_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_evidence_packets_created
+    ON evidence_packets(created_at DESC);
+
+-- Flattened claims for SQL inspection. The packet remains the source of truth.
+CREATE TABLE IF NOT EXISTS evidence_claims (
+    id            TEXT PRIMARY KEY,
+    packet_id     TEXT NOT NULL,
+    idx           INTEGER NOT NULL,
+    text          TEXT NOT NULL,
+    status        TEXT NOT NULL,
+    confidence    REAL NOT NULL DEFAULT 0,
+    source_url    TEXT NOT NULL DEFAULT '',
+    source_title  TEXT NOT NULL DEFAULT '',
+    source_label  TEXT NOT NULL DEFAULT 'web',
+    quote         TEXT NOT NULL DEFAULT '',
+    quote_start   INTEGER NOT NULL DEFAULT 0,
+    quote_end     INTEGER NOT NULL DEFAULT 0,
+    snapshot_hash TEXT NOT NULL DEFAULT '',
+    receipt_id    TEXT NOT NULL DEFAULT '',
+    flags         TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS idx_evidence_claims_packet
+    ON evidence_claims(packet_id, idx);
+
+-- Private, operator-scoped collections (SQLite FTS5 / BM25 retrieval).
+CREATE TABLE IF NOT EXISTS collections (
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL UNIQUE,
+    description  TEXT NOT NULL DEFAULT '',
+    owner_key_id TEXT,
+    metadata     TEXT NOT NULL DEFAULT '{}',
+    created_at   REAL NOT NULL,
+    updated_at   REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS collection_documents (
+    id             TEXT PRIMARY KEY,
+    collection_id  TEXT NOT NULL,
+    source_type    TEXT NOT NULL DEFAULT 'file',
+    uri            TEXT NOT NULL,
+    title          TEXT NOT NULL DEFAULT '',
+    mime           TEXT NOT NULL DEFAULT 'text/plain',
+    size_bytes     INTEGER NOT NULL DEFAULT 0,
+    content_sha256 TEXT NOT NULL,
+    content        TEXT NOT NULL DEFAULT '',
+    fetched_at     REAL NOT NULL,
+    added_at       REAL NOT NULL,
+    updated_at     REAL NOT NULL,
+    meta           TEXT NOT NULL DEFAULT '{}',
+    UNIQUE(collection_id, uri)
+);
+CREATE INDEX IF NOT EXISTS idx_collection_docs_collection
+    ON collection_documents(collection_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS collection_chunks (
+    id            TEXT PRIMARY KEY,
+    collection_id TEXT NOT NULL,
+    document_id   TEXT NOT NULL,
+    chunk_index   INTEGER NOT NULL,
+    text          TEXT NOT NULL,
+    start_char    INTEGER NOT NULL DEFAULT 0,
+    end_char      INTEGER NOT NULL DEFAULT 0,
+    chunk_hash    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_collection_chunks_doc
+    ON collection_chunks(document_id, chunk_index);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS collection_chunks_fts USING fts5(
+    chunk_id UNINDEXED,
+    collection_id UNINDEXED,
+    document_id UNINDEXED,
+    text
+);
+
+-- Append-only retrieval ledger (hash-chained). Triggers refuse UPDATE/DELETE
+-- so the only supported mutation is appending a new entry.
+CREATE TABLE IF NOT EXISTS retrieval_ledger (
+    id                TEXT PRIMARY KEY,
+    seq               INTEGER NOT NULL UNIQUE,
+    created_at        REAL NOT NULL,
+    event_type        TEXT NOT NULL,
+    principal         TEXT NOT NULL DEFAULT 'anonymous',
+    query             TEXT NOT NULL DEFAULT '',
+    scope             TEXT NOT NULL DEFAULT '',
+    engine_requested  TEXT NOT NULL DEFAULT '',
+    engine_served     TEXT NOT NULL DEFAULT '',
+    skipped_reasons   TEXT NOT NULL DEFAULT '[]',
+    collection_ids    TEXT NOT NULL DEFAULT '[]',
+    document_ids      TEXT NOT NULL DEFAULT '[]',
+    urls              TEXT NOT NULL DEFAULT '[]',
+    snapshot_hashes   TEXT NOT NULL DEFAULT '[]',
+    quote_spans       TEXT NOT NULL DEFAULT '[]',
+    extractor_version TEXT NOT NULL DEFAULT 'jiro-receipts/1',
+    model_version     TEXT NOT NULL DEFAULT '',
+    retention         TEXT NOT NULL DEFAULT 'indefinite',
+    packet_id         TEXT NOT NULL DEFAULT '',
+    details           TEXT NOT NULL DEFAULT '{}',
+    prev_hash         TEXT NOT NULL DEFAULT '',
+    entry_hash        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_retrieval_ledger_created
+    ON retrieval_ledger(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_retrieval_ledger_packet
+    ON retrieval_ledger(packet_id);
+
+CREATE TRIGGER IF NOT EXISTS trg_retrieval_ledger_no_update
+BEFORE UPDATE ON retrieval_ledger
+BEGIN
+    SELECT RAISE(ABORT, 'retrieval_ledger is append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_retrieval_ledger_no_delete
+BEFORE DELETE ON retrieval_ledger
+BEGIN
+    SELECT RAISE(ABORT, 'retrieval_ledger is append-only');
+END;
 """
 
 

@@ -62,51 +62,124 @@ class TelegramScraper(BaseSocialScraper):
         return self._parse_channel_page(html, channel, limit)
     
     async def search(self, query: str, limit: int = 25) -> List[SocialPost]:
-        """Search Telegram public channels/messages."""
-        # Use Google search to find Telegram content
-        search_url = f"https://www.google.com/search?q=site:t.me {query}"
+        """Search Telegram public channels/groups via Lyzem (Bing fallback)."""
+        results = await self._search_lyzem(query, limit)
+        if results:
+            return results[:limit]
+
+        from urllib.parse import quote_plus
+
+        search_url = f"https://www.bing.com/search?q={quote_plus('site:t.me ' + query)}"
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
         }
         
         try:
-            text, resp = await self.client.get(search_url, engine=self.platform, extra_headers=headers)
+            text, resp = await self.client.get(search_url, engine=f"{self.platform}:bing", extra_headers=headers)
             return self._parse_search_results(text, limit)
-        except Exception:
+        except Exception as exc:
+            log.debug("Telegram search failed: %s", exc)
             return []
 
+    async def _search_lyzem(self, query: str, limit: int) -> List[SocialPost]:
+        """Search public Telegram channels/groups/bots through Lyzem."""
+        from selectolax.lexbor import LexborHTMLParser as HTMLParser
+
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+        results: List[SocialPost] = []
+        seen = set()
+        for kind in ("channels", "groups", "bots"):
+            if len(results) >= limit:
+                break
+            try:
+                text, resp = await self.client.get("https://lyzem.com/search", engine=f"{self.platform}:lyzem",
+                    params={"q": query, "f": kind},
+                    extra_headers=headers,
+                )
+            except Exception as exc:
+                log.debug("Lyzem %s search failed: %s", kind, exc)
+                continue
+            if getattr(resp, "status_code", 200) != 200:
+                continue
+            tree = HTMLParser(text)
+            for item in tree.css("li.search-result, .search-result"):
+                title_link = item.css_first(".search-result-title a") or item.css_first("a[href*='t.me/']")
+                if not title_link:
+                    continue
+                link = title_link.attributes.get("href", "")
+                m = re.search(r"t\.me/([A-Za-z0-9_]+)", link)
+                if not m:
+                    continue
+                channel = m.group(1)
+                key = channel.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                title = title_link.text(strip=True)
+                desc_elem = item.css_first(".search-result-descr")
+                desc = desc_elem.text(strip=True) if desc_elem else ""
+                body = "\n".join(part for part in (title, desc) if part).strip() or title or channel
+                results.append(
+                    build_post(
+                        platform="telegram",
+                        post_type="search_result",
+                        url=f"https://t.me/{channel}",
+                        id=channel,
+                        text=body,
+                        timestamp=None,
+                        author={"username": channel, "display_name": title or channel},
+                        engagement={},
+                        media=[],
+                    )
+                )
+                if len(results) >= limit:
+                    break
+        return results
+
     def _parse_search_results(self, html: str, limit: int) -> List[SocialPost]:
-        """Parse Google search results for Telegram content."""
+        """Parse Bing search results for Telegram content."""
         results = []
         from selectolax.lexbor import LexborHTMLParser as HTMLParser
+        from jiro.scraping.client import normalize_url
         tree = HTMLParser(html)
         
-        for item in tree.css("div.g")[:limit]:
+        for item in tree.css("li.b_algo")[: limit * 2]:
             try:
-                title_elem = item.css_first("h3")
-                link_elem = item.css_first("a")
-                snippet_elem = item.css_first("div.VwiC3b")
+                link_elem = item.css_first("h2 a") or item.css_first("a")
+                if not link_elem:
+                    continue
+                title = link_elem.text(strip=True)
+                link = normalize_url(link_elem.attributes.get("href", ""))
+                snippet_elem = item.css_first("p") or item.css_first("div.b_caption")
+                snippet = snippet_elem.text(strip=True) if snippet_elem else ""
                 
-                if title_elem and link_elem:
-                    title = title_elem.text(strip=True)
-                    link = link_elem.attributes.get("href", "")
-                    snippet = snippet_elem.text(strip=True) if snippet_elem else ""
-                    
-                    if "t.me" in link:
-                        channel = re.search(r"t\.me/([^/?]+)", link)
-                        channel_name = channel.group(1) if channel else ""
-                        
-                        results.append(build_post(
-                            platform="telegram",
-                            post_type="search_result",
-                            url=link,
-                            id=channel_name,
-                            text=f"{title}\n{snippet}",
-                            timestamp=None,
-                            author={"username": channel_name},
-                            engagement={},
-                            media=[],
-                        ))
+                if "t.me/" not in link:
+                    continue
+                
+                channel = re.search(r"t\.me/([^/?#]+)", link)
+                channel_name = channel.group(1) if channel else ""
+                msg = re.search(r"t\.me/[^/]+/(\d+)", link)
+                
+                results.append(build_post(
+                    platform="telegram",
+                    post_type="search_result",
+                    url=link,
+                    id=msg.group(1) if msg else channel_name,
+                    text=f"{title}\n{snippet}".strip(),
+                    timestamp=None,
+                    author={"username": channel_name, "display_name": title},
+                    engagement={},
+                    media=[],
+                ))
+                if len(results) >= limit:
+                    break
             except Exception:
                 log.debug("silenced fallback", exc_info=True)
                 continue
@@ -114,16 +187,72 @@ class TelegramScraper(BaseSocialScraper):
         return results
     
     async def _get_message(self, channel: str, message_id: str, url: str) -> SocialPost:
-        """Get a single message from channel preview."""
-        url = f"{self.PREVIEW_URL}{channel}/{message_id}"
-        html = await self._fetch_html(url)
-        
-        messages = self._parse_channel_page(html, channel, 1)
-        for msg in messages:
-            if msg.data.get("id") == message_id:
-                return msg
+        """Get a single message from the embed or channel preview."""
+        candidates = [
+            f"https://t.me/{channel}/{message_id}?embed=1",
+            f"{self.PREVIEW_URL}{channel}/{message_id}",
+        ]
+        for page_url in candidates:
+            try:
+                html = await self._fetch_html(page_url)
+            except Exception as exc:
+                log.debug("Telegram message fetch failed for %s: %s", page_url, exc)
+                continue
+            
+            for msg in self._parse_channel_page(html, channel, 50):
+                if str(msg.get("data", {}).get("id", "")) == str(message_id):
+                    return msg
+            
+            single = self._parse_single_message(html, channel, message_id, url)
+            if single:
+                return single
         
         raise ValueError("Message not found in channel preview")
+
+    def _parse_single_message(
+        self, html: str, channel: str, message_id: str, url: str
+    ) -> Optional[SocialPost]:
+        """Fallback for embed pages without a data-post attribute."""
+        from selectolax.lexbor import LexborHTMLParser as HTMLParser
+
+        tree = HTMLParser(html)
+        text_elem = tree.css_first("div.tgme_widget_message_text")
+        text = text_elem.text(strip=True) if text_elem else ""
+
+        if not text:
+            meta = re.search(
+                r'<meta[^>]+(?:property|name)=["\'](?:og:description|description)["\'][^>]+content=["\']([^"\']*)',
+                html,
+                re.IGNORECASE,
+            )
+            if not meta:
+                meta = re.search(
+                    r'<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\'](?:og:description|description)["\']',
+                    html,
+                    re.IGNORECASE,
+                )
+            text = meta.group(1) if meta else ""
+
+        if not text:
+            return None
+
+        media = []
+        for img_elem in tree.css("a.tgme_widget_message_photo_wrap"):
+            href = img_elem.attributes.get("href", "")
+            if href:
+                media.append({"type": "image", "url": href})
+
+        return build_post(
+            platform="telegram",
+            post_type="message",
+            url=url or f"https://t.me/{channel}/{message_id}",
+            id=message_id,
+            text=text,
+            timestamp=None,
+            author={"username": channel, "display_name": self._extract_channel_name(html) or channel},
+            engagement={},
+            media=media,
+        )
     
     async def _get_channel(self, username: str) -> SocialProfile:
         """Get channel info from preview page."""

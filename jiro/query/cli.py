@@ -12,14 +12,6 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from jiro.cache import CacheManager
-from jiro.config import Settings
-from jiro.db import Database
-from jiro.query.errors import WebQueryError
-from jiro.query.service import build_web_query_executor
-from jiro.scraping.client import ScrapingClient
-from jiro.scraping.engines import SearchOrchestrator
-
 query_app = typer.Typer(
     help="Query the web like a database with a restricted SQL dialect.",
     no_args_is_help=True,
@@ -35,6 +27,13 @@ EXAMPLE = (
 
 
 async def _with_query(action):
+    from jiro.cache import CacheManager
+    from jiro.config import Settings
+    from jiro.db import Database
+    from jiro.query.service import build_web_query_executor
+    from jiro.scraping.client import ScrapingClient
+    from jiro.scraping.engines import SearchOrchestrator
+
     settings = Settings.load()
     db = Database(settings.db_path)
     await db.connect()
@@ -113,6 +112,8 @@ def query_run(
 
         jiro query "SELECT facts, sources, confidence FROM web WHERE topic = 'rust 2026' LIMIT 5"
     """
+    from jiro.query.errors import WebQueryError
+
     try:
         result = asyncio.run(_with_query(lambda executor: executor.run(sql)))
     except WebQueryError as exc:
@@ -135,6 +136,7 @@ def query_parse(
     json_output: bool = typer.Option(False, "--json", "-j"),
 ) -> None:
     """Validate a query without touching the network."""
+    from jiro.query.errors import WebQueryError
     from jiro.query.parser import parse
     from jiro.query.planner import plan_query
 

@@ -72,24 +72,26 @@ PLATFORM_PATTERNS = [
 
 
 # Action patterns within platforms
+# Order matters: more specific actions are checked before profile patterns.
+QUERY_TAIL = r"/?(?:\?[^#]*)?$"
 ACTION_PATTERNS = {
     "twitter": {
         "post": [r"twitter\.com/\w+/status/\d+", r"x\.com/\w+/status/\d+"],
-        "profile": [r"twitter\.com/\w+/?$", r"x\.com/\w+/?$"],
+        "profile": [rf"twitter\.com/\w+{QUERY_TAIL}", rf"x\.com/\w+{QUERY_TAIL}"],
         "list": [r"twitter\.com/\w+/lists/\d+"],
     },
     "threads": {
         "post": [r"threads\.net/@[\w.]+/post/[\w-]+"],
-        "profile": [r"threads\.net/@[\w.]+/?$"],
+        "profile": [rf"threads\.net/@[\w.]+{QUERY_TAIL}"],
     },
     "instagram": {
         "post": [r"instagram\.com/p/[\w-]+", r"instagram\.com/reel/[\w-]+", r"instagram\.com/tv/[\w-]+"],
-        "profile": [r"instagram\.com/[\w.]+/?$"],
+        "profile": [rf"instagram\.com/(?!p/|reel/|tv/|explore/|stories/|accounts/|direct/)[\w.]+{QUERY_TAIL}"],
         "tag": [r"instagram\.com/explore/tags/[\w-]+"],
     },
     "tiktok": {
         "post": [r"tiktok\.com/@[\w.]+/video/\d+"],
-        "profile": [r"tiktok\.com/@[\w.]+/?$"],
+        "profile": [rf"tiktok\.com/@[\w.]+{QUERY_TAIL}"],
         "tag": [r"tiktok\.com/tag/[\w-]+"],
     },
     "youtube": {
@@ -100,7 +102,7 @@ ACTION_PATTERNS = {
     },
     "reddit": {
         "post": [r"reddit\.com/r/\w+/comments/\w+/"],
-        "subreddit": [r"reddit\.com/r/\w+/?$"],
+        "subreddit": [rf"reddit\.com/r/\w+{QUERY_TAIL}"],
         "profile": [r"reddit\.com/user/\w+", r"reddit\.com/u/\w+"],
         "search": [r"reddit\.com/search"],
     },
@@ -111,21 +113,21 @@ ACTION_PATTERNS = {
     },
     "facebook": {
         "post": [r"facebook\.com/\w+/posts/", r"facebook\.com/permalink\.php"],
-        "profile": [r"facebook\.com/\w+/?$"],
+        "profile": [rf"facebook\.com/(?!pages/|groups/|watch/|events/|marketplace/|share/|reel/|videos/|permalink\.php|story\.php)[\w.]+{QUERY_TAIL}"],
         "page": [r"facebook\.com/pages/"],
     },
     "telegram": {
-        "channel": [r"t\.me/[\w]+/?$", r"t\.me/s/[\w]+"],
         "post": [r"t\.me/[\w]+/\d+"],
+        "channel": [rf"t\.me/(?:s/)?[\w]+{QUERY_TAIL}"],
     },
     "pinterest": {
         "pin": [r"pinterest\.com/pin/\d+"],
-        "profile": [r"pinterest\.com/[\w.]+/?$"],
-        "board": [r"pinterest\.com/[\w.]+/[\w-]+"],
+        "profile": [rf"pinterest\.com/[\w.]+{QUERY_TAIL}"],
+        "board": [rf"pinterest\.com/(?!pin/)[\w.]+/[\w-]+{QUERY_TAIL}"],
     },
     "hackernews": {
         "post": [r"news\.ycombinator\.com/item\?id=\d+"],
-        "user": [r"news\.ycombinator\.com/user?id=\w+"],
+        "user": [r"news\.ycombinator\.com/user\?id=[\w-]+"],
     },
     "bluesky": {
         "post": [r"bsky\.app/profile/[\w.]+/post/[\w-]+"],

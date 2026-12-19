@@ -13,6 +13,10 @@ through these routes, so anything an agent can do you can do with `curl`.
 | Group | Routes | Purpose |
 |-------|-------:|---------|
 | `/search`, `/search.json` | 5 | Multi-engine search, JSON/CSV/XML/RSS |
+| `/ask`, `/verify` | 2 | Verified answers with receipts; claim/packet verification |
+| `/receipts/*` | 4 | Evidence packets, re-verify, per-packet bundle |
+| `/provenance/*` | 5 | Ledger summary/list/verify, JSONL/A12 export, audit pack |
+| `/collections/*` | 6 | Private collections: roots, documents, FTS5/BM25 search |
 | `/scrape` | 2 | Read a URL as markdown/text/HTML, recipes |
 | `/context` | 1 | Search + read + fit a token budget |
 | `/v1/graph/*` | 13 | Query graph, plan, evidence packets, handoff |
@@ -30,8 +34,44 @@ through these routes, so anything an agent can do you can do with `curl`.
 | `/plugins/*` | 7 | Engine plugins |
 | `/jobs/*`, `/alerts/*`, `/proxy/*` | 7 | Jobs, alerts, proxy status |
 
-115 paths in total. The OpenAPI document is the source of truth; this page is
-the map.
+132 paths in total. The OpenAPI document is the source of truth; this page is
+the map. The offline Workbench (`/workbench`, `/workbench/static/app.css`,
+`/workbench/static/app.js`) is served by the same app and excluded from the
+OpenAPI schema.
+
+## Receipts and provenance
+
+```bash
+curl -X POST http://localhost:8000/ask \
+  -H "Content-Type: application/json" \
+  -d '{"query": "When was Python first released?", "scope": "web"}'
+
+curl -X POST http://localhost:8000/verify \
+  -H "Content-Type: application/json" \
+  -d '{"claim": "Python was created by Guido van Rossum.", "scope": "web"}'
+```
+
+- `POST /ask`: `query`, optional `scope` (`web | collection | both`),
+  `collection_ids`, `max_sources`. Returns a `jiro.receipts/v1` packet.
+- `POST /verify`: `claim`, or `packet_id` with optional `claim_id`.
+- `GET /receipts`, `GET /receipts/{packet_id}`,
+  `POST /receipts/{packet_id}/verify`, `GET /receipts/{packet_id}/bundle`.
+- `GET /provenance/summary`, `/provenance/ledger`, `/provenance/verify`,
+  `/provenance/export?format=jsonl|a12`, `/provenance/audit-pack`.
+
+## Collections
+
+- `GET /collections/roots`: operator-registered roots and `root://` aliases.
+- `GET/POST /collections`: list and create.
+- `GET/POST /collections/{id}/documents`: list documents, or ingest
+  `{ "path": "root://notes/doc.md" }`, `{ "text": "...", "title": "..." }` or
+  `{ "url": "https://..." }`.
+- `GET/DELETE /collections/{id}/documents/{document_id}`.
+- `POST /collections/search`: `{ "query": "...", "collection_ids": [], "limit": 10 }`;
+  results are BM25-ranked chunks labeled `private`.
+
+See [receipts.md](receipts.md) for schema details, statuses, refusal reasons and
+the Workbench.
 
 ## Search
 

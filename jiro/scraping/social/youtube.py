@@ -172,6 +172,36 @@ class YouTubeScraper(BaseSocialScraper):
             except Exception:
                 continue
         
+        # Fallback: search index (Bing)
+        clean = (username or "").strip().lstrip("@")
+        try:
+            results = await self._web_search_posts(
+                clean, 3, site="youtube.com", url_must_contain="/@"
+            )
+            if results:
+                first = results[0]
+                fdata = first.get("data", {}) if isinstance(first, dict) else {}
+                fauthor = fdata.get("author", {}) if isinstance(fdata, dict) else {}
+                raw_title = fauthor.get("display_name", "") or ""
+                title = raw_title.split(" - ")[0].strip() if raw_title else clean
+                channel_url = self._build_channel_url(clean)
+                return build_profile(
+                    platform="youtube",
+                    username=clean,
+                    url=channel_url,
+                    profile_data={
+                        "author": {
+                            "username": clean,
+                            "display_name": title,
+                            "bio": fdata.get("text", ""),
+                            "profile_url": channel_url,
+                        },
+                        "engagement": {},
+                    },
+                )
+        except Exception:
+            log.debug("YouTube web search profile fallback failed", exc_info=True)
+
         # Fallback
         return build_profile(
             platform="youtube",
@@ -213,7 +243,9 @@ class YouTubeScraper(BaseSocialScraper):
         """Search YouTube videos."""
         # InnerTube search
         try:
-            return await self._search_innertube(query, limit)
+            results = await self._search_innertube(query, limit)
+            if results:
+                return results
         except Exception:
             log.debug("InnerTube search failed", exc_info=True)
         
@@ -233,10 +265,89 @@ class YouTubeScraper(BaseSocialScraper):
                             results.append(post)
                         except Exception:
                             continue
-                return results
+                if results:
+                    return results
             except Exception:
                 continue
         
+        return await self._web_search_posts(
+            query, limit, site="youtube.com", url_must_contain="/watch"
+        )
+
+    async def scrape_shorts(self, url: str) -> SocialPost:
+        """Scrape a YouTube Short (same metadata as its video)."""
+        return await self.scrape_post(url)
+
+    def _extract_playlist_id(self, url: str) -> Optional[str]:
+        match = re.search(r"[?&]list=([A-Za-z0-9_-]+)", url)
+        if match:
+            return match.group(1)
+        match = re.search(r"youtube\.com/playlist/([A-Za-z0-9_-]+)", url)
+        return match.group(1) if match else None
+
+    async def scrape_playlist(self, url: str, limit: int = 25) -> List[SocialPost]:
+        """Scrape videos in a YouTube playlist via InnerTube browse."""
+        playlist_id = self._extract_playlist_id(url)
+        if not playlist_id:
+            raise ValueError("Could not extract playlist ID from URL")
+        data = await self._innertube_request("browse", {"browseId": f"VL{playlist_id}"})
+        results: List[SocialPost] = []
+        seen = set()
+
+        def walk(node: Any) -> None:
+            if len(results) >= limit:
+                return
+            if isinstance(node, dict):
+                renderer = node.get("playlistVideoRenderer")
+                if isinstance(renderer, dict):
+                    vid = renderer.get("videoId", "")
+                    if vid and vid not in seen:
+                        seen.add(vid)
+                        results.append(self._normalize_video_renderer(renderer, f"https://youtube.com/watch?v={vid}"))
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    walk(value)
+
+        walk(data)
+        if not results:
+            for vid in re.findall(r'"videoId":"([0-9A-Za-z_-]{11})"', json.dumps(data)):
+                if vid in seen:
+                    continue
+                seen.add(vid)
+                results.append(build_post(
+                    platform="youtube",
+                    post_type="video",
+                    url=f"https://youtube.com/watch?v={vid}",
+                    id=vid,
+                    text="",
+                    timestamp=None,
+                    author={},
+                    engagement={},
+                    media=[{"type": "video", "url": f"https://youtube.com/watch?v={vid}", "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"}],
+                ))
+                if len(results) >= limit:
+                    break
+        return results[:limit]
+
+    async def scrape_timeline(self, username: str, limit: int = 20) -> List[SocialPost]:
+        """Recent uploads from a channel."""
+        try:
+            results = await self.scrape_channel_videos(username, limit)
+            if results:
+                return results
+        except Exception as exc:
+            log.debug("YouTube channel timeline failed: %s", exc)
+        try:
+            clean = username.lstrip("@")
+            results = await self._web_search_posts(
+                clean, limit, site="youtube.com", url_must_contain="/watch"
+            )
+            if results:
+                return results[:limit]
+        except Exception:
+            log.debug("YouTube web search timeline fallback failed", exc_info=True)
         return []
     
     async def scrape_comments(self, url: str, limit: int = 50) -> List[Dict[str, Any]]:
@@ -337,7 +448,7 @@ class YouTubeScraper(BaseSocialScraper):
             **body,
         }
         
-        text, resp = await self.client.post(url, engine=self.platform, extra_headers=headers, content=json.dumps(full_body))
+        text, resp = await self.client.post(url, engine=f"{self.platform}:innertube", extra_headers=headers, json=full_body)
         
         if resp.status_code == 429:
             raise RateLimitError("youtube")
@@ -406,19 +517,50 @@ class YouTubeScraper(BaseSocialScraper):
         """Get channel videos via InnerTube browse with pagination."""
         if not (channel_id.startswith("UC") and len(channel_id) == 24):
             profile = await self._scrape_profile_innertube(channel_id)
-            channel_id = profile.data.get("id", "")
+            channel_id = self._profile_data(profile).get("id", "")
             if not channel_id:
                 raise ValueError("Could not resolve channel ID")
         
         all_videos = []
         continuation = None
-        
+
+        # Resolve the Videos tab's browse params from the channel page. YouTube
+        # rotates this token; the legacy "CAISAhAB" value now falls back to Home.
+        videos_params = ""
+        try:
+            _first = await self._innertube_request("browse", {"browseId": channel_id})
+            _tabs = (
+                _first.get("contents", {})
+                .get("twoColumnBrowseResultsRenderer", {})
+                .get("tabs", [])
+            )
+            for _tab in _tabs:
+                _tr = _tab.get("tabRenderer", {}) or {}
+                _url = (
+                    ((_tr.get("endpoint") or {}).get("browseEndpoint") or {})
+                    .get("canonicalBaseUrl", "")
+                ) or (
+                    ((_tr.get("endpoint") or {}).get("commandMetadata") or {})
+                    .get("webCommandMetadata", {})
+                    .get("url", "")
+                )
+                if (_tr.get("title") or "").lower() == "videos" or _url.endswith("/videos"):
+                    videos_params = (
+                        ((_tr.get("endpoint") or {}).get("browseEndpoint") or {}).get("params", "")
+                    )
+                    if videos_params:
+                        break
+        except Exception:
+            log.debug("YouTube videos-tab params lookup failed", exc_info=True)
+        if not videos_params:
+            videos_params = "EgZ2aWRlb3PyBgQKAjoA"
+
         while len(all_videos) < limit:
             body = {"browseId": channel_id}
             if continuation:
                 body["continuation"] = continuation
             else:
-                body["params"] = "CAISAhAB"  # Videos tab
+                body["params"] = videos_params
             
             data = await self._innertube_request("browse", body)
             
@@ -456,6 +598,13 @@ class YouTubeScraper(BaseSocialScraper):
                 if vid:
                     video_url = f"https://youtube.com/watch?v={vid}"
                     all_videos.append(self._normalize_video_renderer(video_renderer, video_url))
+                    continue
+
+                lockup = rich_item.get("lockupViewModel", {})
+                if lockup:
+                    post = self._normalize_lockup_view_model(lockup)
+                    if post is not None:
+                        all_videos.append(post)
             
             # Continuation
             continuation_items = (
@@ -672,6 +821,67 @@ class YouTubeScraper(BaseSocialScraper):
             media=media,
         )
     
+    def _normalize_lockup_view_model(self, lockup: Dict) -> Optional[SocialPost]:
+        """Normalize a lockupViewModel (new channel grid item format)."""
+        vid = lockup.get("contentId", "")
+        if not vid:
+            return None
+        url = f"https://youtube.com/watch?v={vid}"
+
+        md = (lockup.get("metadata") or {}).get("lockupMetadataViewModel") or {}
+        title = ((md.get("title") or {}).get("content") or "").strip()
+        parts: List[str] = []
+        rows = (
+            ((md.get("metadata") or {}).get("contentMetadataViewModel") or {})
+            .get("metadataRows") or []
+        )
+        for row in rows:
+            for part in row.get("metadataParts") or []:
+                text = ((part.get("text") or {}).get("content") or "").strip()
+                if text:
+                    parts.append(text)
+        views = None
+        for p in parts:
+            low = p.lower()
+            if "view" in low or "watching" in low:
+                views = normalize_number(p)
+
+        thumb_vm = (lockup.get("contentImage") or {}).get("thumbnailViewModel") or {}
+        sources = ((thumb_vm.get("image") or {}).get("sources") or [])
+        thumbnail = sources[-1].get("url", "") if sources else ""
+        duration = None
+        for overlay in thumb_vm.get("overlays") or []:
+            badges = ((overlay.get("thumbnailBottomOverlayViewModel") or {}).get("badges") or [])
+            for badge in badges:
+                bvm = badge.get("thumbnailBadgeViewModel") or {}
+                text = bvm.get("text") or ""
+                if ":" in text:
+                    ps = text.split(":")
+                    try:
+                        if len(ps) == 3:
+                            duration = int(ps[0]) * 3600 + int(ps[1]) * 60 + int(ps[2])
+                        elif len(ps) == 2:
+                            duration = int(ps[0]) * 60 + int(ps[1])
+                    except ValueError:
+                        pass
+                    if duration is not None:
+                        break
+            if duration is not None:
+                break
+
+        media = [{"type": "video", "url": url, "thumbnail": thumbnail, "duration": duration}]
+        return build_post(
+            platform="youtube",
+            post_type="video",
+            url=url,
+            id=vid,
+            text=title,
+            timestamp=None,
+            author={},
+            engagement={"views": views, "likes": None},
+            media=media,
+        )
+
     def _normalize_video_renderer(self, renderer: Dict, url: str) -> SocialPost:
         """Normalize a videoRenderer from search/channel results."""
         vid = renderer.get("videoId", "")

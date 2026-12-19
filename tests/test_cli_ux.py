@@ -23,7 +23,7 @@ def _render(renderable) -> str:
 def test_home_screen_shows_brand_and_next_steps() -> None:
     output = _render(home_screen(server_running=False))
 
-    assert "The Agentic Era" in output
+    assert "Receipts" in output
     assert "Start here" in output
     assert "jiro search" in output
     assert "jiro serve" in output

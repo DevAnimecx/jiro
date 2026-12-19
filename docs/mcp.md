@@ -146,19 +146,36 @@ records the change for rollback. To undo: `jiro setup --uninstall --client curso
 
 ## Tools
 
-26 tools. The core ones:
+29 tools, with an optional `minimal` profile. The core ones:
 
 | Tool | Description |
 |------|-------------|
 | `search` | Web search across 9 engines, 6 search types (web/images/news/videos/shopping/places) |
 | `get_context` | Search, read and return one context block sized to a token budget |
 | `scrape` | URL → markdown / text / html / json |
+| `ask` | Verified answer with an evidence packet and claim-level receipts |
+| `verify` | Verify a claim, a stored packet, or an audit pack |
+| `collections` | Create, ingest, list and search private local collections (SQLite FTS5/BM25) |
 | `ai_search` | Agentic research with citations (plan → search → read → synthesize) |
 | `search_graph` | Execute a query graph, return the evidence packet |
 | `web_query` | SQL-like structured query over the web with freshness, trust and domain filters |
 | `social_scrape` | One of 12 social platforms, normalized output |
 | `list_engines` | Engines with their observed success rate |
 | `research_thread` | Durable research: spawn, steer, pause, resume, collect |
+
+### Tool profiles
+
+```bash
+jiro mcp --profile minimal       # stdio server
+jiro connect --profile minimal   # write the flag into client configs
+```
+
+- `full` (default): all 29 tools.
+- `minimal`: only `search`, `get_context`, `scrape`, `ask`, `verify`,
+  `collections`. `tools/list` returns just those six; calling any other tool
+  returns JSON-RPC `-32602` (`INVALID_PARAMS`) with the available tools in
+  `error.data.available_tools`. `JIRO_MCP_PROFILE=minimal` works as an env
+  alternative.
 
 ## Prompts
 

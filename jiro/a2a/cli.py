@@ -5,25 +5,15 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import datetime
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
-import httpx
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from jiro.a2a.delegate import A2AClient
-from jiro.a2a.discovery import (
-    PeerRegistry,
-    discover_mdns,
-    mdns_available,
-    normalise_url,
-    probe,
-)
-from jiro.a2a.protocol import A2AError, TaskRequest
-from jiro.a2a.roles import normalise_role
-from jiro.config import Settings
-from jiro.db import Database
+if TYPE_CHECKING:
+    from jiro.a2a.discovery import PeerRegistry
+    from jiro.config import Settings
 
 network_app = typer.Typer(
     help="Agent-to-agent peers: add, list, remove, discover and delegate.",
@@ -39,10 +29,26 @@ def _when(value: float) -> str:
 
 
 def _settings(config: Optional[str]) -> Settings:
+    from jiro.config import Settings
     return Settings.load(config) if config else Settings.load()
 
 
+def discover_mdns(*args, **kwargs):
+    """Lazy proxy kept module-level so callers/tests can patch it."""
+    from jiro.a2a.discovery import discover_mdns as _impl
+    return _impl(*args, **kwargs)
+
+
+def mdns_available(*args, **kwargs):
+    """Lazy proxy kept module-level so callers/tests can patch it."""
+    from jiro.a2a.discovery import mdns_available as _impl
+    return _impl(*args, **kwargs)
+
+
 async def _with_registry(action, config: Optional[str] = None):
+    from jiro.a2a.discovery import PeerRegistry
+    from jiro.db import Database
+
     settings = _settings(config)
     db = Database(settings.db_path)
     await db.connect()
@@ -83,6 +89,11 @@ def network_add(
         False, "--no-probe", help="Register without fetching the agent card"),
     config: Optional[str] = typer.Option(None, "--config", "-c"),
 ) -> None:
+    import httpx
+    from jiro.a2a.discovery import probe
+    from jiro.a2a.protocol import A2AError
+    from jiro.a2a.roles import normalise_role
+
     async def action(registry: PeerRegistry, settings: Settings):
         card = None
         healthy = False
@@ -143,9 +154,25 @@ def network_discover(
     json_output: bool = typer.Option(False, "--json", "-j"),
     config: Optional[str] = typer.Option(None, "--config", "-c"),
 ) -> None:
+    import httpx
+    from jiro.a2a.discovery import probe
+    from jiro.a2a.protocol import A2AError
+
     urls = asyncio.run(discover_mdns(timeout))
     if not urls:
-        if not mdns_available():
+        available = mdns_available()
+        if json_output:
+            print(json.dumps({
+                "urls": [],
+                "mdns_available": available,
+                "message": (
+                    "mDNS unavailable: install the optional zeroconf package"
+                    if not available
+                    else "no Jiro instances answered on the LAN"
+                ),
+            }, indent=2))
+            return
+        if not available:
             console.print(
                 "[yellow]mDNS unavailable[/yellow]: install the optional "
                 "[bold]zeroconf[/bold] package, or use "
@@ -182,6 +209,10 @@ def network_card(
     url: str = typer.Argument(...),
     config: Optional[str] = typer.Option(None, "--config", "-c"),
 ) -> None:
+    import httpx
+    from jiro.a2a.discovery import probe
+    from jiro.a2a.protocol import A2AError
+
     try:
         card = asyncio.run(probe(url))
     except (A2AError, httpx.HTTPError) as exc:
@@ -199,6 +230,10 @@ def network_delegate(
     query: Optional[str] = typer.Option(None, "--query", help="Override the search query"),
     json_output: bool = typer.Option(False, "--json", "-j"),
 ) -> None:
+    import httpx
+    from jiro.a2a.delegate import A2AClient
+    from jiro.a2a.protocol import A2AError, TaskRequest
+
     payload: dict[str, Any] = {}
     if sql:
         payload["sql"] = sql
@@ -234,4 +269,11 @@ def network_delegate(
     console.print_json(json.dumps(result.result, indent=2, default=str))
 
 
-__all__ = ["network_app", "normalise_url"]
+def __getattr__(name: str):
+    if name == "normalise_url":
+        from jiro.a2a.discovery import normalise_url
+        return normalise_url
+    raise AttributeError(name)
+
+
+__all__ = ["network_app"]

@@ -45,9 +45,31 @@ query parameters, request bodies or API keys — no PII/secret leakage.
 - **Data residency**: because Jiro is self-hosted, all data stays in your
   infrastructure.
 
+## Provenance ledger (0.6.3 Receipts)
+
+Every verified ask, verify, collection ingest and collection search appends to
+`retrieval_ledger`, an append-only hash-chained SQLite table. SQLite triggers
+refuse `UPDATE` and `DELETE`. Entries carry retrieval metadata, packet hashes,
+URLs and snapshot hashes — not full page text.
+
+- `GET /provenance/summary`, `/provenance/ledger`, `/provenance/verify`.
+- `GET /provenance/export?format=jsonl|a12`: hash-chained JSONL or an
+  Article 12-oriented JSON projection.
+- `GET /provenance/audit-pack` and `jiro audit pack`: a zip with a SHA-256
+  manifest, ledger export, verification report, methodology, redacted config,
+  evidence packets and referenced snapshots. `jiro audit verify pack.zip`
+  checks it offline.
+- Collection hits are labeled `private`; collection packets keep hashed
+  snapshots of local document text alongside web receipts.
+
+Audit packs and exports **support record-keeping and review; they are not a
+legal certification or a guarantee of source accuracy**.
+
 ## Best practices
 
 1. Set a descriptive `user_agent` identifying your project.
 2. Enable `strict_mode` for conservative crawling.
 3. Use BYOK residential proxies and respect rate limits.
 4. Keep `tos_acknowledgments` for audit trails.
+5. Register only the folders you intend to index via `collections.roots`, and
+   keep `jiro audit verify` / `jiro audit pack` in your retention workflow.

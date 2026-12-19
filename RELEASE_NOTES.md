@@ -1,3 +1,65 @@
+# Jiro 0.6.3 — Receipts
+
+**Released: December 19, 2026 · Self-hosted only · MIT · Free**
+
+0.6.3 makes answers checkable and brings your own files into the same search.
+Every verified answer is an evidence packet with claim-level receipts: exact
+quote spans, source URLs, fetch times, snapshot SHA-256 hashes, and honest
+refusals when the evidence is missing. Private collections, an offline
+Workbench, a hash-chained provenance ledger and audit packs ship in the same
+single-process SQLite install.
+
+```bash
+pip install --upgrade jirosearch==0.6.3
+jiro up
+```
+
+## Highlights
+
+- **Verified answers with receipts** — `jiro ask "..." --verified`,
+  `POST /ask`, MCP `ask`. Claims are `verified`, `partial` or `unsupported`;
+  conflicting sources are flagged; unsupported answers become a stored
+  `insufficient_evidence` refusal instead of a guess.
+- **Verify anything** — `jiro verify "claim" --scope web`,
+  `jiro verify --packet <id>`, `jiro verify --pack audit.zip`; `POST /verify`.
+- **Private Collections** — register folders, ingest files, URLs or text, and
+  search locally with SQLite FTS5/BM25. Every hit is labeled `private`.
+- **Workbench** — `jiro up` serves `/workbench`: Ask with receipt cards, Search,
+  Collections, Provenance/Audit and Engine Health. Self-contained, same-origin
+  CSP, no CDN or Node build.
+- **Provenance ledger & audit packs** — append-only hash-chained SQLite ledger
+  with update/delete triggers; `jiro audit export` (`jsonl`, `a12`),
+  `jiro audit pack`, `jiro audit verify`.
+- **Easier distribution** — `jiro connect --profile minimal` limits MCP clients
+  to `search`, `get_context`, `scrape`, `ask`, `verify`, `collections`;
+  `jiro migrate cse` checks a codebase for Google Custom Search Engine usage and
+  translates CSE query parameters.
+
+## Try it
+
+```bash
+jiro up                                                      # Workbench
+jiro ask "When was Python first released?" --verified        # receipts
+jiro verify "Python was created by Guido van Rossum." --scope web
+jiro collections create "Notes"
+jiro collections ingest col_... root://notes/launch.md
+jiro audit pack --out audit.zip && jiro audit verify audit.zip
+jiro migrate cse --path . --params "q=ai+act&cx=abc&num=5&start=1"
+```
+
+## Upgrade
+
+```bash
+pip install --upgrade jirosearch==0.6.3
+jiro --version   # jiro v0.6.3
+```
+
+Additive schema and configuration (`collections`, `receipts`); existing 0.6.x
+databases open in place. See [docs/receipts.md](docs/receipts.md) and
+[CHANGELOG.md](CHANGELOG.md) for the full list.
+
+---
+
 # Jiro 0.6.1 — The CLI, rebuilt
 
 **Released: December 2, 2026 · Self-hosted only · MIT · Free**

@@ -14,7 +14,7 @@ A practical comparison for teams choosing a **search API for AI agents**.
 | Watches / change diffs | Yes | No |
 | Trust graph per domain | Yes | No |
 | Social platforms | 12 (Reddit, X, HN, ...) | No |
-| MCP server | 26 tools, stateless 2026-07-28 | Yes |
+| MCP server | 29 tools, stateless 2026-07-28 | Yes |
 | Data leaves your network | Only the requests you make | Yes, to their cloud |
 | License | MIT | Proprietary |
 | Cost | $0 + your infrastructure | Usage-based credits |

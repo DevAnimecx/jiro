@@ -447,12 +447,17 @@ def setup_client(
     server_url: str | None = None,
     api_key: str | None = None,
     dry_run: bool = False,
+    profile: str = "full",
 ) -> Dict[str, Any]:
     """Configure a client for local (stdio) or remote (HTTP) MCP.
 
     ``server_url`` points at any Jiro instance you run, local or on another
     machine. There is no vendor endpoint: remote means *your* server.
+    ``profile`` is "full" or "minimal" (verified-answer tool surface).
     """
+    profile = str(profile or "full").strip().lower()
+    if profile not in ("full", "minimal"):
+        return {"ok": False, "error": f"Unknown profile: {profile} (choose: full, minimal)"}
     client = CLIENTS.get(client_id)
     if not client:
         return {"ok": False, "error": f"Unknown client: {client_id}"}
@@ -509,7 +514,7 @@ def setup_client(
         )
         hint = f"Remote MCP configured at {url}. Restart {client['name']}."
     else:
-        config_value = client["config"]()
+        config_value = _apply_mcp_profile(client["config"](), profile)
         hint = client.get("launch_hint", "")
 
     keys = client["config_key"]
@@ -686,15 +691,35 @@ def detect_configured() -> List[str]:
     return _detect_all()
 
 
+def _apply_mcp_profile(config_value: Dict[str, Any], profile: str) -> Dict[str, Any]:
+    """Append ``--profile <name>`` to a local stdio client's launch command."""
+    if profile == "full":
+        return config_value
+    flag = ["--profile", profile]
+    result = dict(config_value)
+    args = result.get("args")
+    command = result.get("command")
+    if isinstance(args, list):
+        if flag[0] not in args:
+            result["args"] = [*args, *flag]
+    elif isinstance(command, list):
+        if flag[0] not in command:
+            result["command"] = [*command, *flag]
+    else:
+        result["args"] = [*flag]
+    return result
+
+
 def run_setup(
     client_id: str,
     force: bool = False,
     server_url: str | None = None,
     api_key: str | None = None,
     dry_run: bool = False,
+    profile: str = "full",
 ) -> int:
     result = setup_client(client_id, force, server_url=server_url, api_key=api_key,
-                          dry_run=dry_run)
+                          dry_run=dry_run, profile=profile)
     if result.get("ok"):
         prefix = "[DRY]" if dry_run else ("[GUIDE]" if result.get("guided") else "[OK]")
         print(f"{prefix} {result['message']}")
@@ -715,12 +740,13 @@ def run_auto_setup(
     server_url: str | None = None,
     api_key: str | None = None,
     force: bool = False,
+    profile: str = "full",
 ) -> int:
     found = _detect_all()
     if json_output:
         results = [
             setup_client(cid, force=force, server_url=server_url,
-                         api_key=api_key, dry_run=dry_run)
+                         api_key=api_key, dry_run=dry_run, profile=profile)
             for cid in found
         ]
         print(json.dumps({"detected": found, "results": results}, indent=2))
@@ -735,7 +761,7 @@ def run_auto_setup(
     exit_code = 0
     for cid in found:
         rc = run_setup(cid, force=force, server_url=server_url,
-                       api_key=api_key, dry_run=dry_run)
+                       api_key=api_key, dry_run=dry_run, profile=profile)
         if rc != 0:
             exit_code = rc
     return exit_code
@@ -749,11 +775,13 @@ def run_connect(
     force: bool = False,
     dry_run: bool = False,
     json_output: bool = False,
+    profile: str = "full",
 ) -> int:
     """``jiro connect [client]`` — the whole setup in one command."""
     if not client_id:
         return run_auto_setup(dry_run=dry_run, json_output=json_output,
-                              server_url=server_url, api_key=api_key, force=force)
+                              server_url=server_url, api_key=api_key, force=force,
+                              profile=profile)
 
     resolved = resolve_client_id(client_id)
     if resolved not in CLIENTS:
@@ -763,11 +791,11 @@ def run_connect(
 
     if json_output:
         result = setup_client(resolved, force=force, server_url=server_url,
-                              api_key=api_key, dry_run=dry_run)
+                              api_key=api_key, dry_run=dry_run, profile=profile)
         print(json.dumps(result, indent=2))
         return 0 if result.get("ok") else 1
     rc = run_setup(resolved, force=force, server_url=server_url,
-                   api_key=api_key, dry_run=dry_run)
+                   api_key=api_key, dry_run=dry_run, profile=profile)
     if rc == 0:
         client = CLIENTS[resolved]
         if client.get("kind") != "cli" and not dry_run:

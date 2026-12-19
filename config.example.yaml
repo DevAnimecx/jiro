@@ -319,3 +319,17 @@ logging:
 privacy:
   log_queries: false                # never store query text unless you opt in
   log_payloads: false
+
+collections:
+  enabled: true
+  roots: []                         # operator-registered directories; root://<alias>/<rel>
+  max_file_bytes: 2000000
+  chunk_chars: 900
+  chunk_overlap: 150
+  max_search_results: 20
+
+receipts:
+  enabled: true
+  default_scope: web                # web | collection | both
+  ledger_retention: indefinite
+  max_claims: 60

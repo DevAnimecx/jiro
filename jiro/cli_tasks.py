@@ -11,16 +11,14 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from jiro.db import Database
-from jiro.runtime import HandlerRegistry, SqlTaskRepository, TaskRuntime
-from jiro.runtime.builtin import register_builtin_handlers
-from jiro.runtime.types import TaskState
+if TYPE_CHECKING:
+    from jiro.runtime import TaskRuntime
 
 tasks_app = typer.Typer(help="Durable tasks: submit, inspect, cancel.", no_args_is_help=True)
 
@@ -32,7 +30,7 @@ def _error(exc: Exception) -> None:
     raise typer.Exit(1)
 
 
-async def _with_runtime(action, *, start_workers: bool = True):
+async def _with_runtime(action, *, start_workers: bool = True, config: Optional[str] = None):
     """Open the database, build a runtime, run ``action``, then clean up.
 
     Args:
@@ -40,10 +38,14 @@ async def _with_runtime(action, *, start_workers: bool = True):
         start_workers: whether to start the worker pool. Reads do not need it;
             ``submit --wait`` does. Starting it also runs recovery, which is why
             ``recover`` deliberately does not need a separate path.
+        config: optional config file path.
     """
     from jiro.config import Settings
+    from jiro.db import Database
+    from jiro.runtime import HandlerRegistry, SqlTaskRepository, TaskRuntime
+    from jiro.runtime.builtin import register_builtin_handlers
 
-    settings = Settings.load()
+    settings = Settings.load(config)
     db = Database(settings.db_path)
     await db.connect()
     registry = HandlerRegistry()
@@ -81,6 +83,8 @@ class _LocalServices:
 
 
 def _render_status(record: Any) -> None:
+    from jiro.runtime.types import TaskState
+
     colour = {
         TaskState.SUCCEEDED: "green",
         TaskState.FAILED: "red",
@@ -98,13 +102,15 @@ def _render_status(record: Any) -> None:
 
 
 @tasks_app.command("types", help="List registered task types and their input schemas.")
-def list_types() -> None:
+def list_types(
+    config: Optional[str] = typer.Option(None, "--config", "-c"),
+) -> None:
     """Show what can be submitted, and what each type accepts."""
 
     async def action(runtime: TaskRuntime) -> Dict[str, Any]:
         return dict(runtime.registry.describe())
 
-    described = asyncio.run(_with_runtime(action, start_workers=False))
+    described = asyncio.run(_with_runtime(action, start_workers=False, config=config))
     if not described:
         console.print("[yellow]No task types registered.[/yellow]")
         return
@@ -125,6 +131,7 @@ def submit_task(
     timeout: Optional[float] = typer.Option(None, "--timeout", help="Attempt timeout in seconds."),
     idempotency_key: Optional[str] = typer.Option(None, "--idempotency-key", "-k"),
     wait: bool = typer.Option(False, "--wait", help="Block until terminal."),
+    config: Optional[str] = typer.Option(None, "--config", "-c"),
 ) -> None:
     """Validate and durably persist a task, optionally waiting for the result."""
     try:
@@ -154,7 +161,7 @@ def submit_task(
         return final
 
     try:
-        record = asyncio.run(_with_runtime(action, start_workers=wait))
+        record = asyncio.run(_with_runtime(action, start_workers=wait, config=config))
     except Exception as exc:  # surface the runtime's own error taxonomy
         _error(exc)
         return
@@ -166,12 +173,13 @@ def submit_task(
 @tasks_app.command("status", help="Show a task's status and result.")
 def task_status(
     task_id: str = typer.Argument(..., help="Task id, e.g. task_abc123."),
+    config: Optional[str] = typer.Option(None, "--config", "-c"),
 ) -> None:
     async def action(runtime: TaskRuntime) -> Any:
         return await runtime.get(task_id, owner_key_id=None, enforce_owner=False)
 
     try:
-        record = asyncio.run(_with_runtime(action, start_workers=False))
+        record = asyncio.run(_with_runtime(action, start_workers=False, config=config))
     except Exception as exc:
         _error(exc)
         return
@@ -184,19 +192,39 @@ def task_status(
 def list_tasks(
     limit: int = typer.Option(20, "--limit", "-n"),
     state: Optional[str] = typer.Option(None, "--state", help="Filter by state."),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Print raw JSON"),
+    config: Optional[str] = typer.Option(None, "--config", "-c"),
 ) -> None:
+    from jiro.runtime.types import TaskState
+
     states = [TaskState(state)] if state else None
 
     async def action(runtime: TaskRuntime) -> List[Any]:
         return await runtime.list(owner_key_id=None, limit=limit, states=states)
 
     try:
-        records = asyncio.run(_with_runtime(action, start_workers=False))
+        records = asyncio.run(_with_runtime(action, start_workers=False, config=config))
     except ValueError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
     except Exception as exc:
         _error(exc)
+        return
+    if json_output:
+        print(json.dumps([
+            {
+                "id": record.id,
+                "type": record.type,
+                "state": record.state.value,
+                "attempts": record.attempts,
+                "max_attempts": record.limits.max_attempts,
+                "created_at": record.created_at,
+                "updated_at": record.updated_at,
+                "error_code": record.error_code,
+                "error_message": record.error_message,
+            }
+            for record in records
+        ], indent=2, default=str))
         return
     if not records:
         console.print("[yellow]No tasks.[/yellow]")
@@ -214,12 +242,15 @@ def list_tasks(
 
 
 @tasks_app.command("cancel", help="Request cancellation of a task.")
-def cancel_task(task_id: str = typer.Argument(...)) -> None:
+def cancel_task(
+    task_id: str = typer.Argument(...),
+    config: Optional[str] = typer.Option(None, "--config", "-c"),
+) -> None:
     async def action(runtime: TaskRuntime) -> Any:
         return await runtime.cancel(task_id, owner_key_id=None, enforce_owner=False)
 
     try:
-        record = asyncio.run(_with_runtime(action, start_workers=False))
+        record = asyncio.run(_with_runtime(action, start_workers=False, config=config))
     except Exception as exc:
         _error(exc)
         return
@@ -232,12 +263,15 @@ def cancel_task(task_id: str = typer.Argument(...)) -> None:
 
 
 @tasks_app.command("events", help="Show a task's lifecycle events.")
-def task_events(task_id: str = typer.Argument(...)) -> None:
+def task_events(
+    task_id: str = typer.Argument(...),
+    config: Optional[str] = typer.Option(None, "--config", "-c"),
+) -> None:
     async def action(runtime: TaskRuntime) -> List[Any]:
         return await runtime.events(task_id, owner_key_id=None)
 
     try:
-        events = asyncio.run(_with_runtime(action, start_workers=False))
+        events = asyncio.run(_with_runtime(action, start_workers=False, config=config))
     except Exception as exc:
         _error(exc)
         return
@@ -253,14 +287,16 @@ def task_events(task_id: str = typer.Argument(...)) -> None:
 
 
 @tasks_app.command("recover", help="Reconcile durable state (runs at startup too).")
-def recover() -> None:
+def recover(
+    config: Optional[str] = typer.Option(None, "--config", "-c"),
+) -> None:
     """Run a reconciliation pass and report what changed."""
 
     async def action(runtime: TaskRuntime) -> Any:
         return await runtime.recover()
 
     try:
-        report = asyncio.run(_with_runtime(action, start_workers=False))
+        report = asyncio.run(_with_runtime(action, start_workers=False, config=config))
     except Exception as exc:
         _error(exc)
         return

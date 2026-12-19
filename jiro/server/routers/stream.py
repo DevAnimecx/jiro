@@ -9,9 +9,10 @@ Provides both Server-Sent Events (SSE) and WebSocket transports for:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
-from typing import Any, AsyncIterator, Dict
+from typing import Any, AsyncIterator, Dict, Optional
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
@@ -82,6 +83,17 @@ def _sse(event: str, data: Any) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
+def _parse_filters(raw: str) -> Optional[Dict[str, Any]]:
+    """Parse optional JSON filters passed by the SuperJiro bridge."""
+    if not raw or not raw.strip():
+        return None
+    try:
+        parsed = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 @router.get("/ai/search/stream", summary="Agentic search as SSE stream")
 async def ai_search_stream(
     request: Request,
@@ -89,13 +101,15 @@ async def ai_search_stream(
     max_sources: int = 5,
     llm_provider: str = "",
     llm_model: str = "",
+    filters: str = "",
     ctx: AuthContext = Depends(get_auth_context),
     agent: Agent = Depends(get_agent),
 ):
     request.state.auth = ctx
     req = AISearchRequest(query=query, max_sources=max_sources,
                           llm_provider=llm_provider or None,
-                          llm_model=llm_model or None)
+                          llm_model=llm_model or None,
+                          filters=_parse_filters(filters))
 
     async def gen() -> AsyncIterator[str]:
         yield _sse("start", {"query": req.query, "max_sources": req.max_sources})
@@ -103,6 +117,7 @@ async def ai_search_stream(
             async for event in agent.research_stream(
                 req.query, max_sources=req.max_sources,
                 provider=req.llm_provider, model=req.llm_model,
+                filters=req.filters,
             ):
                 yield _sse(event["type"], event)
         except Exception as exc:  # pragma: no cover - safety
@@ -114,33 +129,75 @@ async def ai_search_stream(
                              media_type="text/event-stream")
 
 
-@router.get("/ai/agent/stream", summary="Multi-step autonomous research as SSE stream")
+@router.get("/ai/agent/stream", summary="Multi-step autonomous research as live SSE stream")
 async def ai_agent_stream(
     request: Request,
     goal: str,
     max_steps: int = 5,
     max_sources: int = 8,
+    max_sources_per_step: int = 3,
+    refine: bool = True,
+    filters: str = "",
     ctx: AuthContext = Depends(get_auth_context),
     agent: Agent = Depends(get_agent),
 ):
     request.state.auth = ctx
-    req = AgentRequest(goal=goal, max_steps=max_steps, max_sources=max_sources)
+    req = AgentRequest(
+        goal=goal, max_steps=max_steps, max_sources=max_sources,
+        max_sources_per_step=max_sources_per_step, refine=refine,
+        filters=_parse_filters(filters),
+    )
 
     async def gen() -> AsyncIterator[str]:
         yield _sse("start", {"goal": req.goal, "max_steps": req.max_steps})
+        queue: asyncio.Queue = asyncio.Queue()
+        sentinel = object()
+
+        async def on_step(step: Dict[str, Any]) -> None:
+            await queue.put(step)
+
+        async def runner() -> None:
+            try:
+                result = await agent.run_agent(
+                    req.goal, max_steps=req.max_steps, max_sources=req.max_sources,
+                    max_sources_per_step=req.max_sources_per_step,
+                    refine=req.refine, filters=req.filters,
+                    step_callback=on_step,
+                )
+                await queue.put(("__result__", result))
+            except Exception as exc:  # pragma: no cover - safety
+                await queue.put(("__error__", str(exc)))
+            finally:
+                await queue.put(sentinel)
+
+        task = asyncio.create_task(runner())
         try:
-            # run the full agent, then emit steps incrementally
-            result = await agent.run_agent(
-                req.goal, max_steps=req.max_steps, max_sources=req.max_sources,
-                max_sources_per_step=req.max_sources_per_step, refine=req.refine,
-            )
-            for step in result.get("reasoning_steps", []):
-                yield _sse("step", step)
-            yield _sse("answer", {"answer": result.get("answer", ""),
-                                  "citations": result.get("citations", []),
-                                  "provider": result.get("provider")})
-        except Exception as exc:  # pragma: no cover
-            yield _sse("error", {"error": str(exc)})
+            while True:
+                item = await queue.get()
+                if item is sentinel:
+                    break
+                if isinstance(item, tuple):
+                    kind, payload = item
+                    if kind == "__error__":
+                        yield _sse("error", {"error": payload})
+                    elif kind == "__result__":
+                        yield _sse("answer", {
+                            "answer": payload.get("answer", ""),
+                            "citations": payload.get("citations", []),
+                            "provider": payload.get("provider"),
+                            "model": payload.get("model"),
+                            "sources_used": len(payload.get("sources_used", []) or []),
+                            "reasoning_steps": payload.get("reasoning_steps", []),
+                        })
+                else:
+                    yield _sse("step", item)
+        finally:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except BaseException:
+                    pass
         yield _sse("done", {})
         await record_usage(request, endpoint="/ai/agent/stream", status=200, query=goal)
 

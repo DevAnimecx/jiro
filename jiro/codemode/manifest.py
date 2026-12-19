@@ -1,6 +1,6 @@
 """Generate Code Mode stubs from Jiro's existing MCP tool schemas.
 
-A Code Mode prompt contains a handful of function signatures, not 25 JSON
+A Code Mode prompt contains a handful of function signatures, not 29 JSON
 schemas. This module renders those signatures from the schemas in
 :func:`jiro.ai.tools.mcp_tools`, so the stubs and the tools cannot drift apart:
 if a schema changes, the generated stub changes on the next build.

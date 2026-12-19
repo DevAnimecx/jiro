@@ -35,6 +35,7 @@ async def ai_agent(
         body.goal, max_steps=body.max_steps, max_sources=body.max_sources,
         max_sources_per_step=body.max_sources_per_step, refine=body.refine,
         provider=body.llm_provider, model=body.llm_model,
+        filters=body.filters,
     )
     latency_ms = (time.perf_counter() - started) * 1000
     await record_usage(request, endpoint="/ai/agent", status=200, latency_ms=latency_ms,
@@ -57,6 +58,7 @@ async def ai_search(
     result = await agent.research(
         body.query, max_sources=body.max_sources,
         provider=body.llm_provider, model=body.llm_model,
+        filters=body.filters,
     )
     latency_ms = (time.perf_counter() - started) * 1000
     await record_usage(request, endpoint="/ai/search", status=200, latency_ms=latency_ms,

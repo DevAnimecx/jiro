@@ -20,18 +20,8 @@ from typing import Any, Dict, Optional
 
 import typer
 from rich.console import Console
-from rich.markdown import Markdown
-from rich.panel import Panel
 from rich.table import Table
 from typer.core import TyperGroup
-
-from jiro.cache import CacheManager
-from jiro.config import Settings
-from jiro.db import Database
-from jiro.scraping.client import ScrapingClient
-from jiro.scraping.engines import SearchOrchestrator
-from jiro.threads.app import build_thread_manager, prepare_thread_manager
-from jiro.threads.types import ThreadState
 
 
 class DefaultThreadGroup(TyperGroup):
@@ -63,6 +53,10 @@ def _owner() -> Optional[str]:
 
 
 async def _with_threads(action, *, with_adapters: bool = False):
+    from jiro.config import Settings
+    from jiro.db import Database
+    from jiro.threads.app import build_thread_manager, prepare_thread_manager
+
     settings = Settings.load()
     db = Database(settings.db_path)
     await db.connect()
@@ -70,6 +64,12 @@ async def _with_threads(action, *, with_adapters: bool = False):
     try:
         orchestrator = None
         if with_adapters:
+            # Only spawn/resume need the search engine stack; status/steer/kill
+            # read the thread store directly and shouldn't pay ~1s to import it.
+            from jiro.cache import CacheManager
+            from jiro.scraping.client import ScrapingClient
+            from jiro.scraping.engines import SearchOrchestrator
+
             client = ScrapingClient(settings)
             cache = CacheManager(
                 db if settings.cache_type == "sqlite" else None,
@@ -87,7 +87,15 @@ async def _with_threads(action, *, with_adapters: bool = False):
         except Exception:
             console.print("[red]thread schema is incomplete[/red]")
             raise typer.Exit(1)
-        return await action(manager)
+        try:
+            return await action(manager)
+        except Exception as exc:
+            from jiro.threads.errors import ThreadError
+            if isinstance(exc, ThreadError):
+                from jiro.cli_ui import console as _c, error
+                _c.print(error(str(exc)))
+                raise typer.Exit(1)
+            raise
     finally:
         if client is not None:
             await client.close()
@@ -106,6 +114,9 @@ def _show(payload: Dict[str, Any], as_json: bool) -> None:
     if as_json:
         console.print_json(json.dumps(payload, default=str))
         return
+    from rich.markdown import Markdown
+    from rich.panel import Panel
+
     result = payload.get("result") or {}
     if not isinstance(result, dict):
         result = {}
@@ -255,6 +266,8 @@ def list_threads(
     """List threads for this owner, newest first."""
 
     async def action(manager):
+        from jiro.threads.types import ThreadState
+
         states = []
         if state != "all":
             try:

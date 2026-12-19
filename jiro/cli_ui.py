@@ -88,7 +88,7 @@ def make_wordmark() -> Text:
 def make_logo() -> Panel:
     """Premium Jiro CLI logo and version line."""
     subtitle = Text()
-    subtitle.append("  The Agentic Era", style=f"bold {ORANGE}")
+    subtitle.append("  Receipts", style=f"bold {ORANGE}")
     subtitle.append(f"   v{__version__}", style=f"dim {DIM}")
     subtitle.append("\n  self-hosted · MIT · no account", style=f"dim {DIM}")
 
@@ -105,7 +105,7 @@ def make_logo_compact() -> Panel:
     logo = Text()
     logo.append("  jiro", style=f"bold {ORANGE}")
     logo.append(f"  v{__version__}", style=f"dim {DIM}")
-    logo.append("\n  The Agentic Era", style=f"dim {DIM}")
+    logo.append("\n  Receipts", style=f"dim {DIM}")
     return Panel(logo, border_style=ORANGE, box=box.ROUNDED, padding=(0, 1))
 
 
@@ -126,40 +126,59 @@ def make_brand_bar() -> Rule:
 # Status lines
 # ---------------------------------------------------------------------------
 
-def success(msg: str) -> Text:
+def _msg_text(msg: Any) -> str:
+    """Coerce arbitrary payloads (e.g. FastAPI 422 detail lists) to text."""
+    if isinstance(msg, str):
+        return msg
+    if isinstance(msg, list):
+        parts = []
+        for item in msg:
+            if isinstance(item, dict):
+                loc = ".".join(str(x) for x in item.get("loc", []) if x != "body")
+                text = str(item.get("msg", item))
+                parts.append(f"{loc}: {text}" if loc else text)
+            else:
+                parts.append(str(item))
+        return "; ".join(parts)
+    if isinstance(msg, dict):
+        return str(msg)
+    return str(msg)
+
+
+def success(msg: Any) -> Text:
     t = Text()
     t.append("  ✓ ", style=f"bold {GREEN}")
-    t.append(msg, style="bold white")
+    t.append(_msg_text(msg), style="bold white")
     return t
 
 
-def error(msg: str) -> Text:
+def error(msg: Any) -> Text:
     t = Text()
     t.append("  ✕ ", style=f"bold {RED}")
-    t.append(msg, style=f"bold {RED}")
+    t.append(_msg_text(msg), style=f"bold {RED}")
     return t
 
 
-def warning(msg: str) -> Text:
+def warning(msg: Any) -> Text:
     t = Text()
     t.append("  ! ", style=f"bold {YELLOW}")
-    t.append(msg, style=f"bold {YELLOW}")
+    t.append(_msg_text(msg), style=f"bold {YELLOW}")
     return t
 
 
-def info(msg: str) -> Text:
+def info(msg: Any) -> Text:
     t = Text()
     t.append("  › ", style=f"bold {CYAN}")
-    t.append(msg, style="white")
+    t.append(_msg_text(msg), style="white")
     return t
 
 
-def dim(msg: str) -> Text:
-    return Text(msg, style=f"dim {DIM}")
+def dim(msg: Any) -> Text:
+    return Text(_msg_text(msg), style=f"dim {DIM}")
 
 
-def accent(msg: str) -> Text:
-    return Text(msg, style=f"bold {ORANGE}")
+def accent(msg: Any) -> Text:
+    return Text(_msg_text(msg), style=f"bold {ORANGE}")
 
 
 def rule(title: str = "") -> Rule:
@@ -459,6 +478,7 @@ COMMAND_GROUPS: tuple[tuple[str, tuple[CommandInfo, ...]], ...] = (
         (
             CommandInfo("agent", "one-command cited report"),
             CommandInfo("ask", "answer with citations"),
+            CommandInfo("verify", "claim + packet receipts"),
             CommandInfo("ai", "providers + setup"),
             CommandInfo("graph", "query graph"),
             CommandInfo("memory", "inspect memory"),
@@ -471,6 +491,8 @@ COMMAND_GROUPS: tuple[tuple[str, tuple[CommandInfo, ...]], ...] = (
         "Data",
         (
             CommandInfo("query", "SQL-like web queries"),
+            CommandInfo("collections", "private file/URL search"),
+            CommandInfo("audit", "provenance ledger + packs"),
             CommandInfo("tasks", "durable tasks"),
             CommandInfo("social", "12 social platforms"),
         ),
@@ -478,6 +500,7 @@ COMMAND_GROUPS: tuple[tuple[str, tuple[CommandInfo, ...]], ...] = (
     (
         "Server",
         (
+            CommandInfo("up", "server + workbench"),
             CommandInfo("serve", "API + MCP"),
             CommandInfo("status", "system status"),
             CommandInfo("doctor", "diagnostics"),
@@ -491,6 +514,7 @@ COMMAND_GROUPS: tuple[tuple[str, tuple[CommandInfo, ...]], ...] = (
         "Setup",
         (
             CommandInfo("connect", "wire an MCP client"),
+            CommandInfo("migrate", "Google CSE migration"),
             CommandInfo("setup", "configure everything"),
             CommandInfo("update", "update Jiro"),
             CommandInfo("mcp", "MCP server"),
@@ -744,6 +768,7 @@ def serve_panel(
     table.add_column(style=f"bold {ORANGE}", width=10, no_wrap=True)
     table.add_column(style="white")
     rows = [
+        ("Workbench", f"{base}/workbench"),
         ("API", base),
         ("Docs", f"{base}/docs"),
         ("MCP", f"{base}/mcp"),

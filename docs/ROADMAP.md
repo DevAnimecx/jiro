@@ -4,14 +4,17 @@ Jiro is MIT and self-hosted only. There is no cloud edition, no credit system
 and no license server. Every feature listed here ships in the same package that
 `pip install jirosearch` gives you.
 
-## Where the project is (0.6.1)
+## Where the project is (0.6.3)
 
 | Area | Status |
 |------|--------|
 | Search | 9 built-in engines, fallback and substitution reporting |
 | Social | 12 platforms, normalized output |
 | Scraping | HTTP first, structured extraction, caching |
-| Agent surface | 26 MCP tools, 16 client setup targets, 115 HTTP routes, Code Mode stubs |
+| Agent surface | 29 MCP tools, 16 client setup targets, 132 HTTP routes, Code Mode stubs |
+| Receipts (0.6.3) | `POST /ask`, `POST /verify`, claim-level quote spans, hashed snapshots, refusals |
+| Collections (0.6.3) | Private local collections over SQLite FTS5/BM25, registered roots, text/URL ingestion |
+| Provenance (0.6.3) | Hash-chained ledger, per-packet bundles, JSONL/A12 export, audit packs, `/workbench` |
 | Research | Query graph, web-as-database queries, evidence packets, trust graph, durable task runtime |
 | Agent CLI | `jiro agent`: one command, cited comparison table, saved report, memory cache |
 | Context | `POST /context` with token budgets, freshness and domain filters |

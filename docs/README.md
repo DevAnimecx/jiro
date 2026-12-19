@@ -3,7 +3,7 @@
 Jiro is a **self-hosted, MIT-licensed search API and web scraping platform** for
 AI agents. It aggregates **9 search engines** and **12 social platforms** behind
 one HTTP API, adds a **query graph engine** that returns claims with resolvable
-source ids, and ships a **26-tool MCP server**.
+source ids, and ships a **29-tool MCP server**.
 
 There is no hosted service, no credit system and no account. Everything runs on
 your machine or your server.
@@ -13,6 +13,7 @@ your machine or your server.
 | Guide | What it covers |
 |-------|----------------|
 | [Install and quick start](../README.md#quick-start) | `pip install jirosearch`, `jiro serve`, first request |
+| [Receipts, Collections & Workbench](receipts.md) | Verified answers with receipts, private collections, offline Workbench, provenance ledger, audit packs, MCP profiles, CSE migration |
 | [Setup](setup.md) | Config, environment overrides, auth, Docker, Helm, upgrade, troubleshooting |
 | [API reference](api.md) | Route map, search/scrape/context/graph/memory/threads, errors |
 | [One-command research](agent.md) | `jiro agent "..."`: table, citations, saved report, memory cache |
@@ -49,6 +50,11 @@ Baidu directly, caches results locally in SQLite, and exposes them through an
 HTTP API plus an MCP server. It is **MIT-licensed** and designed to be
 self-hosted.
 
+- `POST /ask`: verified answer with an evidence packet and claim-level receipts.
+- `POST /verify`: verify a claim, a stored packet, or an audit pack zip.
+- `/collections/*`: private local collections indexed with SQLite FTS5/BM25.
+- `/provenance/*`: hash-chained ledger, JSONL/A12 exports and audit packs.
+- `/workbench`: offline-first Workbench UI served by the same process.
 - `POST /search` and `GET /search`: structured results from 9 engines.
 - `POST /context`: cited web text that fits a token budget.
 - `POST /v1/graph/search`: claim-level evidence packets.
@@ -68,11 +74,11 @@ self-hosted.
 
 ```bash
 pip install jirosearch
-jiro serve
+jiro up        # API, docs and Workbench at http://localhost:8000/workbench
 ```
 
 Open `http://localhost:8000/docs` for the interactive API reference. For agent
-setup, run `jiro connect`.
+setup, run `jiro connect` (or `jiro connect --profile minimal`).
 
 Machine-readable summaries live in [`llms.txt`](../llms.txt) and
 [`llms-full.txt`](../llms-full.txt).

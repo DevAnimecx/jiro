@@ -191,7 +191,7 @@ class ScrapeRequest(BaseModel):
 class ScrapeResponse(BaseModel):
     url: str
     title: str = ""
-    content: str = ""
+    content: Any = ""
     links: List[Dict[str, Any]] = Field(default_factory=list)
     images: List[Dict[str, Any]] = Field(default_factory=list)
     metadata: Dict[str, Any] = Field(default_factory=dict)
@@ -222,6 +222,8 @@ class AISearchRequest(BaseModel):
     stream: bool = False
     llm_provider: Optional[str] = None
     llm_model: Optional[str] = None
+    filters: Optional[Dict[str, Any]] = Field(
+        None, description="Optional search filters (time_range, region, language, safe, domains, engines)")
 
 
 class AISearchResponse(BaseModel):
@@ -243,6 +245,8 @@ class AgentRequest(BaseModel):
     return_answer: bool = True
     llm_provider: Optional[str] = None
     llm_model: Optional[str] = None
+    filters: Optional[Dict[str, Any]] = Field(
+        None, description="Optional search filters (time_range, region, language, safe, domains, engines)")
 
 
 class JobCreate(BaseModel):

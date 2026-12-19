@@ -408,12 +408,15 @@ def _validate_result(result: Any) -> bool:
     return True
 
 
-async def heal_async(scraper: Any, method: Callable, *args: Any, **kwargs: Any) -> Any:
+async def heal_async(scraper: Any, method: Callable, *args: Any, accept_empty: bool = False, **kwargs: Any) -> Any:
     """Call ``method`` with automatic healing on failure (async version).
 
     Retries up to ``MAX_HEAL_RETRIES`` times, applying increasingly
     aggressive recovery strategies based on the error type. Supports
     cancellation via ``asyncio.CancelledError``.
+
+    When ``accept_empty`` is true, empty lists/dicts are treated as valid
+    results (used by search methods where "no matches" is a success).
     """
     platform = getattr(scraper, "platform", "unknown")
 
@@ -429,7 +432,7 @@ async def heal_async(scraper: Any, method: Callable, *args: Any, **kwargs: Any) 
             result = method(*args, **kwargs)
             if asyncio.iscoroutine(result):
                 result = await result
-            if not _validate_result(result):
+            if not accept_empty and not _validate_result(result):
                 raise EmptyResultError(f"empty result from {platform}.{getattr(method, '__name__', method)}")
             await _stats.record_success(platform)
             return result
