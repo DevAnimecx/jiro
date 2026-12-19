@@ -1,0 +1,3626 @@
+{
+  "schema_version": 1,
+  "backend": "http",
+  "engine": "auto",
+  "num": 5,
+  "base_url": "http://127.0.0.1:8765",
+  "queries": 100,
+  "concurrency": 4,
+  "passes": 2,
+  "started_at": "2026-12-19T19:14:41+00:00",
+  "elapsed_s": 215.451,
+  "environment": {
+    "version": "0.6.3",
+    "commit": "fcc8dd3",
+    "git_dirty": false,
+    "python": "3.14.3",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel"
+  },
+  "query_set": {
+    "count": 100,
+    "sha256": "20e9ee994de13b0ce5629045211f900cd88dfb8149d7c72897510c4303c6c8f8"
+  },
+  "latency_ms": {
+    "p50": 769.28,
+    "p95": 9588.8,
+    "p99": 10456.82
+  },
+  "cache_hit_rate": 0.81,
+  "avg_citations": 4.82,
+  "accuracy": 0.553,
+  "cost_usd": 0.0,
+  "errors": 30,
+  "outcomes": [
+    {
+      "id": "1:1",
+      "q": "what is the capital of Australia",
+      "latency_ms": 4101.17,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://en.m.wikipedia.org/wiki/Canberra",
+        "https://www.britannica.com/place/Australia",
+        "https://www.britannica.com/place/Canberra",
+        "https://www.worldatlas.com/articles/what-is-the-capital-of-australia.html",
+        "https://en.m.wikipedia.org/wiki/Australia"
+      ]
+    },
+    {
+      "id": "2:1",
+      "q": "python asyncio gather vs wait",
+      "latency_ms": 8294.68,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://stackoverflow.com/questions/42231161/asyncio-gather-vs-asyncio-wait-vs-asyncio-taskgroup",
+        "https://superfastpython.com/asyncio-gather-vs-wait/",
+        "https://docs.python.org/3/library/asyncio-task.html",
+        "https://www.pythontutorials.net/blog/asyncio-gather-vs-asyncio-wait-vs-asyncio-taskgroup/",
+        "https://codemia.io/knowledge-hub/path/asynciogather_vs_asynciowait_vs_asynciotaskgroup"
+      ]
+    },
+    {
+      "id": "3:1",
+      "q": "fastapi background tasks documentation",
+      "latency_ms": 8985.08,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://fastapi.tiangolo.com/tutorial/background-tasks/",
+        "https://fastapi.tiangolo.com/reference/background/",
+        "https://betterstack.com/community/guides/scaling-python/background-tasks-in-fastapi/",
+        "https://devhints.io/fastapi-background-tasks",
+        "https://github.com/fastapi/fastapi/blob/master/docs/en/docs/tutorial/background-tasks.md"
+      ]
+    },
+    {
+      "id": "4:1",
+      "q": "sqlite WAL mode concurrency",
+      "latency_ms": 10456.82,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://coddy.tech/docs/sqlite/wal-mode-and-concurrency",
+        "https://sqlite.org/lockingv3.html",
+        "https://sqlite.org/wal.html",
+        "https://backendside.com/blog/2026/10/27/sqlite-wal-mode-locking-concurrency/",
+        "https://stackoverflow.com/questions/4060772/sqlite-concurrent-access"
+      ]
+    },
+    {
+      "id": "5:1",
+      "q": "postgresql vs sqlite for small applications",
+      "latency_ms": 5587.55,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://dba.stackexchange.com/questions/284880/what-are-the-pros-and-cons-of-using-postgres-over-sqlite-for-tiny-and-small-proj",
+        "https://getmind.io/blog/sqlite-vs-postgresql/"
+      ]
+    },
+    {
+      "id": "6:1",
+      "q": "how does a vector database work",
+      "latency_ms": 1994.42,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://datascience.stackexchange.com/questions/123181/how-do-vector-databases-work-for-the-lay-coder",
+        "https://outcomeschool.com/blog/how-does-a-vector-database-work"
+      ]
+    },
+    {
+      "id": "7:1",
+      "q": "BM25 ranking algorithm explained",
+      "latency_ms": 2629.22,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/nlp/what-is-bm25-best-matching-25-algorithm/",
+        "https://en.wikipedia.org/wiki/Okapi_BM25",
+        "https://spotintelligence.com/2026/10/23/bm25/",
+        "https://learncodecamp.net/bm-25/",
+        "https://learn.microsoft.com/en-us/azure/search/index-similarity-and-scoring"
+      ]
+    },
+    {
+      "id": "8:1",
+      "q": "reciprocal rank fusion formula",
+      "latency_ms": 2975.15,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking",
+        "https://medium.com/@devalshah1619/mathematical-intuition-behind-reciprocal-rank-fusion-rrf-explained-in-2-mins-002df0cc5e2a",
+        "https://redis.io/blog/reciprocal-rank-fusion/",
+        "https://ai-tldr.dev/learn/rag/retrieval-and-reranking/reciprocal-rank-fusion/",
+        "https://www.paradedb.com/learn/search-concepts/reciprocal-rank-fusion"
+      ]
+    },
+    {
+      "id": "9:1",
+      "q": "what is retrieval augmented generation",
+      "latency_ms": 2225.13,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://www.reddit.com/r/datascience/comments/16bja0s/why_is_retrieval_augmented_generation_rag_not/",
+        "https://www.oracle.com/in/artificial-intelligence/generative-ai/retrieval-augmented-generation-rag/"
+      ]
+    },
+    {
+      "id": "10:1",
+      "q": "how to evaluate a RAG pipeline",
+      "latency_ms": 540.92,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.calculatorsoup.com",
+        "https://doyourmath.com",
+        "https://math.do",
+        "https://www.omnicalculator.com",
+        "https://www.khanacademy.org"
+      ]
+    },
+    {
+      "id": "11:1",
+      "q": "OpenAI API pricing",
+      "latency_ms": 3888.81,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://openai.com",
+        "https://x.com",
+        "https://www.linkedin.com",
+        "https://www.reddit.com",
+        "https://chatgpt.com"
+      ]
+    },
+    {
+      "id": "12:1",
+      "q": "Anthropic Claude model comparison",
+      "latency_ms": 3355.52,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.anthropic.com",
+        "https://claude.com",
+        "https://en.wikipedia.org",
+        "https://portal.anthropic.com",
+        "https://www.anthropic.com"
+      ]
+    },
+    {
+      "id": "13:1",
+      "q": "Ollama run models locally",
+      "latency_ms": 2418.02,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://ollama.com/",
+        "https://ollama.com/download/windows",
+        "https://ollama.eu.com/",
+        "https://github.com/ollama/ollama",
+        "https://www.geeksforgeeks.org/artificial-intelligence/what-is-ollama/"
+      ]
+    },
+    {
+      "id": "14:1",
+      "q": "MCP specification 2026",
+      "latency_ms": 2278.04,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.linkedin.com",
+        "https://www.linkedin.com",
+        "https://it.linkedin.com",
+        "https://it.linkedin.com",
+        "https://de.linkedin.com"
+      ]
+    },
+    {
+      "id": "15:1",
+      "q": "Claude Code MCP server setup",
+      "latency_ms": 10003.49,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://www.reddit.com/r/ClaudeAI/comments/1o5s3e8/has_anyone_here_hooked_up_claude_desktop_with_a/",
+        "https://decodo.com/blog/claude-mcp-setup"
+      ]
+    },
+    {
+      "id": "16:1",
+      "q": "OpenCode documentation",
+      "latency_ms": 23615.95,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "baidu",
+      "result_count": 5,
+      "urls": [
+        "http://www.baidu.com/link?url=052T_0ycmdjdesDQdR38FS0J-kmZ4FOoT-Kotp4y5j-QmHvlp4Lkug9aO781x5mhVg8GUL5cGD3IVhUG6-eLcpTnJfpsDR5-XmhoLk6SP7_",
+        "http://www.baidu.com/link?url=052T_0ycmdjdesDQdR38FS0J-kmZ4FOoT-Kotp4y5j-QmHvlp4Lkug9aO781x5mhVg8GUL5cGD3IVhUG6-eLcpTnJfpsDR5-XmhoLk6SP7_",
+        "http://www.baidu.com/link?url=EXzNQEmkNZh1zTyThSeRhFsM-RzcIP3oV0ecW4vrlzDlwOPDV2kOctmob4j9tcpp62bN6H_RZ8jpwnZk_8dV-K",
+        "http://www.baidu.com/link?url=EXzNQEmkNZh1zTyThSeRhFsM-RzcIP3oV0ecW4vrlzDlwOPDV2kOctmob4j9tcpp62bN6H_RZ8jpwnZk_8dV-K",
+        "http://www.baidu.com/link?url=gB3ni7nlQSQg1jwXh5Cl4KZIhUvxRUF_-6aAlcqe1u9BD1wd8_YKL6AtaVitw7Hc5cBj6jTZqCqCX2orjxN_6q"
+      ]
+    },
+    {
+      "id": "17:1",
+      "q": "Cursor rules for Python projects",
+      "latency_ms": 9781.56,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://www.reddit.com/r/cursor/comments/1jplf6u/sharing_my_cursorrules_after_several_successful/",
+        "https://www.datacamp.com/tutorial/cursor-rules"
+      ]
+    },
+    {
+      "id": "18:1",
+      "q": "GitHub Actions matrix build",
+      "latency_ms": 8237.06,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://github.com/",
+        "https://github.com/login",
+        "https://x.com/github",
+        "https://github.com/github",
+        "https://github.com/search"
+      ]
+    },
+    {
+      "id": "19:1",
+      "q": "Docker multi-stage build Python",
+      "latency_ms": 7620.02,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.docker.com/",
+        "https://www.docker.com/products/docker-desktop/",
+        "https://docs.docker.com/desktop/setup/install/windows-install/",
+        "https://www.geeksforgeeks.org/devops/introduction-to-docker/",
+        "https://app.docker.com/open-desktop"
+      ]
+    },
+    {
+      "id": "20:1",
+      "q": "Alpine Linux musl vs glibc",
+      "latency_ms": 16701.07,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "21:1",
+      "q": "Kubernetes readiness probe vs liveness probe",
+      "latency_ms": 9942.98,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+        "https://www.baeldung.com/ops/kubernetes-livenessprobe-readinessprobe",
+        "https://www.geeksforgeeks.org/devops/how-to-use-kubernetes-liveness-and-readiness-probes/",
+        "https://kodekloud.com/blog/liveness-vs-readiness-vs-startup-probes/"
+      ]
+    },
+    {
+      "id": "22:1",
+      "q": "Helm chart values override",
+      "latency_ms": 8036.08,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://helm.sh/docs/chart_template_guide/values_files/",
+        "https://stackoverflow.com/questions/72715933/helm-template-overriding-values-file",
+        "https://stackoverflow.com/questions/49580938/helm-overriding-chart-and-values-yaml-from-a-base-template-chart",
+        "https://oneuptime.com/blog/post/2026-01-17-helm-override-nested-values/view",
+        "https://helm.sh/docs/chart_best_practices/values/"
+      ]
+    },
+    {
+      "id": "23:1",
+      "q": "nginx reverse proxy websocket",
+      "latency_ms": 2787.04,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://stackoverflow.com",
+        "https://www.tutorialspoint.com",
+        "https://websocket.org",
+        "https://nginx.org",
+        "https://oneuptime.com"
+      ]
+    },
+    {
+      "id": "24:1",
+      "q": "Caddy automatic HTTPS",
+      "latency_ms": 4508.21,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://caddyserver.com/docs/automatic-https",
+        "https://caddyserver.com/",
+        "https://caddy.its-em.ma/v1/docs/automatic-https",
+        "https://fixmycert.com/guides/caddy-ssl-certificate/",
+        "https://github.com/caddyserver/caddy"
+      ]
+    },
+    {
+      "id": "25:1",
+      "q": "Cloudflare tunnel self hosted",
+      "latency_ms": 3884.95,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://developers.cloudflare.com/tunnel/",
+        "https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/",
+        "https://github.com/anderspitman/awesome-tunneling",
+        "https://semiherdogan.net/posts/cloudflare-tunnel-traefik-and-a-cleaner-self-hosted-setup/",
+        "https://www.xda-developers.com/i-use-cloudflare-tunnels-to-share-my-self-hosted-apps-publicly/"
+      ]
+    },
+    {
+      "id": "26:1",
+      "q": "Let's Encrypt rate limits",
+      "latency_ms": 3533.52,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://letsencrypt.org/docs/rate-limits/",
+        "https://letsencrypt.org/2026/02/24/rate-limits-45-day-certs",
+        "https://community.letsencrypt.org/t/rate-limits-for-lets-encrypt/6769",
+        "https://support.cpanel.net/hc/en-us/articles/1500000116581-Let-s-Encrypt-account-has-reached-a-rate-limit",
+        "https://github.com/letsencrypt/website/blob/main/content/en/docs/rate-limits.md"
+      ]
+    },
+    {
+      "id": "27:1",
+      "q": "OAuth 2.1 authorization code PKCE",
+      "latency_ms": 10405.62,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "28:1",
+      "q": "JWT best practices 2026",
+      "latency_ms": 6108.36,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://jsmanifest.com/jwt-security-best-practices-2026",
+        "https://devtoolkit.cloud/blog/jwt-security-best-practices-2026",
+        "https://ecosire.com/blog/jwt-authentication-best-practices",
+        "https://yashveerlabs.vercel.app/blog/jwt-best-practices-in-2026-what-has-changed",
+        "https://authparse.com/jwt-security-best-practices/"
+      ]
+    },
+    {
+      "id": "29:1",
+      "q": "OWASP API security top 10",
+      "latency_ms": 4665.65,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://api-security.owasp.org/",
+        "https://api-security.owasp.org/editions/2023/en/0x10-api-security-risks/",
+        "https://owasp.org/API-Security/editions/2023/en/0x11-t10",
+        "https://devguide.owasp.org/en/07-training-education/07-api-top-ten/",
+        "https://owasp.org/news/owasp-api-top10-2023"
+      ]
+    },
+    {
+      "id": "30:1",
+      "q": "GDPR data minimisation principle",
+      "latency_ms": 4636.11,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://gdpr-info.eu",
+        "https://en.wikipedia.org",
+        "https://gdpr.eu",
+        "https://eur-lex.europa.eu",
+        "https://gdpr.eu"
+      ]
+    },
+    {
+      "id": "31:1",
+      "q": "robots.txt crawl delay",
+      "latency_ms": 8854.63,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.conductor.com/academy/robotstxt/faq/crawl-delay-10/",
+        "https://seostudio.tools/blog/robots-txt-crawl-delay/",
+        "https://robotstxttest.com/resources/robots-txt-crawl-delay",
+        "https://robotstxtlab.net/glossary/crawl-delay",
+        "https://brightdata.com/glossary/crawl-delay"
+      ]
+    },
+    {
+      "id": "32:1",
+      "q": "web scraping legal precedent",
+      "latency_ms": 9185.93,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://scrapingapi.ai/blog/legal-battles-that-changed-web-scraping",
+        "https://www.scrapehero.com/web-scraping-legal-cases/",
+        "https://scrapecreators.com/blog/web-scraping-legal",
+        "https://www.datasostech.com/blog/is-web-scraping-legal-gdpr-ccpa-robots-txt-guide/",
+        "https://iswebscrapinglegal.com/blog/web-scraping-case-law/"
+      ]
+    },
+    {
+      "id": "33:1",
+      "q": "HTTP 429 retry after header",
+      "latency_ms": 8000.35,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After",
+        "https://learn.microsoft.com/en-us/microsoft-cloud/dev/dev-proxy/concepts/retry-after-header",
+        "https://http.dev/retry-after",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429",
+        "https://www.geeksforgeeks.org/computer-networks/http-headers-retry-after/"
+      ]
+    },
+    {
+      "id": "34:1",
+      "q": "curl impersonate TLS fingerprint",
+      "latency_ms": 6175.03,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "35:1",
+      "q": "Playwright headless detection",
+      "latency_ms": 8844.71,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "36:1",
+      "q": "Camoufox browser automation",
+      "latency_ms": 8128.73,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "37:1",
+      "q": "Selenium vs Playwright performance",
+      "latency_ms": 7058.68,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.selenium.dev/",
+        "https://www.selenium.dev/downloads/",
+        "https://en.wikipedia.org/wiki/Selenium",
+        "https://www.webmd.com/a-to-z-guides/supplement-guide-selenium",
+        "https://www.tutorialspoint.com/selenium/index.htm"
+      ]
+    },
+    {
+      "id": "38:1",
+      "q": "CSS selector nth child",
+      "latency_ms": 5312.2,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com",
+        "https://www.w3schools.com",
+        "https://www.geeksforgeeks.org",
+        "https://en.wikipedia.org",
+        "https://www.tutorialspoint.com"
+      ]
+    },
+    {
+      "id": "39:1",
+      "q": "XPath contains text",
+      "latency_ms": 9546.76,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com",
+        "https://en.wikipedia.org",
+        "https://www.geeksforgeeks.org",
+        "https://www.w3schools.com",
+        "https://devhints.io"
+      ]
+    },
+    {
+      "id": "40:1",
+      "q": "HTML parsing selectolax",
+      "latency_ms": 9843.93,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com/html/",
+        "https://www.w3schools.com/html/html_basic.asp",
+        "https://onecompiler.com/html",
+        "https://www.freecodecamp.org/news/introduction-to-html-basics/",
+        "https://en.wikipedia.org/wiki/Html"
+      ]
+    },
+    {
+      "id": "41:1",
+      "q": "BeautifulSoup vs lxml speed",
+      "latency_ms": 9643.04,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://pytutorial.com/beautifulsoup-vs-lxml-which-python-parser-to-use/",
+        "https://www.python-web-scraping.com/the-complete-guide-to-python-web-scraping/parsing-html-with-beautifulsoup/beautifulsoup-vs-lxml-which-parser-is-faster/",
+        "https://finedata.ai/blog/beautifulsoup-vs-lxml-parser-tradeoffs/",
+        "https://dev.to/dmitriiweb/beautifulsoup-vs-lxml-a-practical-performance-comparison-1l0a",
+        "https://stackoverflow.com/questions/1922032/parsing-html-in-python-lxml-or-beautifulsoup-which-of-these-is-better-for-wha"
+      ]
+    },
+    {
+      "id": "42:1",
+      "q": "Python httpx async client timeout",
+      "latency_ms": 9818.58,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.python-httpx.org/advanced/timeouts/",
+        "https://www.python-httpx.org/async/",
+        "https://realpython.com/python-httpx/",
+        "https://stackoverflow.com/questions/74858910/how-to-prevent-httpx-timeout-in-python",
+        "https://stackoverflow.com/questions/79708570/why-httpx-timeout-not-working-with-stream-response"
+      ]
+    },
+    {
+      "id": "43:1",
+      "q": "aiohttp connection pool limit",
+      "latency_ms": 9135.5,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://stackoverflow.com/questions/53961359/understanding-aiohttp-tcpconnector-pooling-connection-limits",
+        "https://docs.aiohttp.org/en/v3.10.4/_modules/aiohttp/connector.html",
+        "https://stackoverflow.com/questions/35196974/aiohttp-set-maximum-number-of-requests-per-second",
+        "https://www.ancisoft.com/blog/understanding-aiohttp-tcpconnector-pooling-connection-limits/",
+        "http://docs.aiohttp.org/en/stable/client_advanced.html"
+      ]
+    },
+    {
+      "id": "44:1",
+      "q": "asyncio semaphore pattern",
+      "latency_ms": 7726.68,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://docs.python.org",
+        "https://www.geeksforgeeks.org",
+        "https://realpython.com",
+        "https://docs.python.org",
+        "https://www.datacamp.com"
+      ]
+    },
+    {
+      "id": "45:1",
+      "q": "Python 3.13 free threading",
+      "latency_ms": 6918.31,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.python.org/",
+        "https://www.python.org/downloads/",
+        "https://www.programiz.com/python-programming/online-compiler/",
+        "https://www.w3schools.com/python/",
+        "https://en.wikipedia.org/wiki/Python_(programming_language)"
+      ]
+    },
+    {
+      "id": "46:1",
+      "q": "Python 3.12 performance changes",
+      "latency_ms": 6306.43,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.python.org",
+        "https://www.python.org",
+        "https://www.programiz.com",
+        "https://www.w3schools.com",
+        "https://en.wikipedia.org"
+      ]
+    },
+    {
+      "id": "47:1",
+      "q": "ruff linter rules",
+      "latency_ms": 9165.2,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://docs.astral.sh/ruff/rules/",
+        "https://docs.astral.sh/ruff/linter/",
+        "https://pydevtools.com/handbook/explanation/ruff-complete-guide/",
+        "https://github.com/astral-sh/ruff",
+        "https://github.com/astral-sh/ruff/blob/main/docs/linter.md"
+      ]
+    },
+    {
+      "id": "48:1",
+      "q": "mypy strict mode",
+      "latency_ms": 9156.89,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://pydevtools.com/handbook/how-to/how-to-configure-mypy-strict-mode/",
+        "https://mypy.readthedocs.io/en/stable/getting_started.html",
+        "https://mypy.readthedocs.io/en/stable/command_line.html",
+        "https://hrekov.com/blog/mypy-configuration-for-strict-typing",
+        "https://stackpractices.com/recipes/python-mypy-strict-type-checking/"
+      ]
+    },
+    {
+      "id": "49:1",
+      "q": "pytest asyncio mode auto",
+      "latency_ms": 9347.26,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://pytest-asyncio.readthedocs.io/en/stable/reference/configuration.html",
+        "https://stackoverflow.com/questions/49936724/async-fixtures-with-pytest",
+        "https://pypi.org/project/pytest-asyncio/",
+        "https://qaskills.sh/blog/pytest-asyncio-testing-guide",
+        "https://stackoverflow.com/questions/70015634/how-to-test-async-function-using-pytest"
+      ]
+    },
+    {
+      "id": "50:1",
+      "q": "hypothesis property based testing",
+      "latency_ms": 8288.52,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://hypothesis.readthedocs.io/",
+        "https://github.com/HypothesisWorks/hypothesis",
+        "https://pytutorial.com/property-based-testing-with-hypothesis/",
+        "https://semaphore.io/blog/property-based-testing-python-hypothesis-pytest",
+        "https://hypothesis.works/"
+      ]
+    },
+    {
+      "id": "51:1",
+      "q": "SQLite FTS5 ranking",
+      "latency_ms": 6785.42,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://sqlite.org/index.html",
+        "https://sqlite.org/download.html",
+        "https://sqlitebrowser.org/",
+        "https://sqlitelab.com/",
+        "https://www3.sqlite.org/about.html"
+      ]
+    },
+    {
+      "id": "52:1",
+      "q": "SQLite vector extension",
+      "latency_ms": 6779.96,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://sqlite.org",
+        "https://sqlite.org",
+        "https://sqlitebrowser.org",
+        "https://sqlitelab.com",
+        "https://www3.sqlite.org"
+      ]
+    },
+    {
+      "id": "53:1",
+      "q": "ONNX runtime Python inference",
+      "latency_ms": 7758.29,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://onnxruntime.ai/docs/get-started/with-python.html",
+        "https://onnxruntime.ai/inference",
+        "https://onnx.ai/onnx/intro/python",
+        "https://theneuralbase.com/onnx/qna/how-to-run-inference-with-onnx-runtime-in-python/",
+        "https://github.com/microsoft/onnxruntime"
+      ]
+    },
+    {
+      "id": "54:1",
+      "q": "sentence transformers all-MiniLM-L6-v2",
+      "latency_ms": 6609.8,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.grammar-monster.com/glossary/sentences.htm",
+        "https://en.wikipedia.org/wiki/Sentence_(linguistics)",
+        "https://www.bing.com/ck/a?!&&p=727cbfcf0422d3b7f825654c48307e0a533f9f643d47e664f8ff03417eba69c4JmltdHM9MTc5NzYzODQwMA&ptn=3&ver=2&hsh=4&fclid=285ab56d-0607-6c5d-2af7-ad59072d6dfc&u=a1aHR0cHM6Ly93d3cueW91dHViZS5jb20vd2F0Y2g_dj1UZWl1RzgxbWJJSQ&ntb=1",
+        "https://www.merriam-webster.com/dictionary/sentence",
+        "https://dictionary.cambridge.org/dictionary/english/sentence"
+      ]
+    },
+    {
+      "id": "55:1",
+      "q": "cosine similarity vs dot product",
+      "latency_ms": 9588.8,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://mljourney.com/cosine-similarity-vs-dot-product-vs-euclidean-distance/",
+        "https://samriddhl.medium.com/cosine-similarity-vs-2932ca4a6262",
+        "https://datascience.stackexchange.com/questions/744/cosine-similarity-versus-dot-product-as-distance-metrics",
+        "https://en.wikipedia.org/wiki/Cosine_similarity",
+        "https://ai-tldr.dev/learn/embeddings-vector-databases/similarity-search-indexing/cosine-similarity-vs-dot-product/"
+      ]
+    },
+    {
+      "id": "56:1",
+      "q": "Bayesian updating explained",
+      "latency_ms": 9452.29,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/machine-learning/bayesian-updating/",
+        "https://towardsdatascience.com/bayesian-updating-simply-explained-c2ed3e563588/",
+        "https://en.wikipedia.org/wiki/Bayesian_inference",
+        "https://www.statology.org/a-complete-guide-to-bayesian-statistics/",
+        "https://en.wikipedia.org/wiki/Bayesian_statistics"
+      ]
+    },
+    {
+      "id": "57:1",
+      "q": "beta distribution confidence interval",
+      "latency_ms": 9175.92,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://stats.stackexchange.com/questions/82475/calculate-the-confidence-interval-for-the-mean-of-a-beta-distribution",
+        "https://fastercapital.com/content/Confidence-Interval--Estimating-with-Assurance--Confidence-Intervals-in-Beta-Distribution.html",
+        "https://en.wikipedia.org/wiki/Beta_distribution",
+        "https://multiplecalculator.com/beta-distribution-confidence-interval-calculator.html",
+        "https://stats.stackexchange.com/questions/262003/how-are-95-confidence-intervals-for-beta-distribution-parameters-calculated"
+      ]
+    },
+    {
+      "id": "58:1",
+      "q": "Wilson score interval",
+      "latency_ms": 8322.9,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval",
+        "https://statisticsfundamentals.com/confidence-intervals/wilson-score-interval/",
+        "https://statisticsfundamentals.com/confidence-intervals/wilson-score-interval-worked-examples/",
+        "https://de.statisticseasily.com/Glossar/Was-ist-das-Wilson-Score-Intervall%3F/",
+        "https://de.wikipedia.org/wiki/Konfidenzintervall_f%C3%BCr_die_Erfolgswahrscheinlichkeit_der_Binomialverteilung"
+      ]
+    },
+    {
+      "id": "59:1",
+      "q": "statistical significance p-value",
+      "latency_ms": 6934.35,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.merriam-webster.com/dictionary/statistical",
+        "https://dictionary.cambridge.org/dictionary/english/statistical",
+        "https://en.m.wikipedia.org/wiki/Statistics",
+        "https://www.thefreedictionary.com/statistical",
+        "https://www.dictionary.com/browse/statistical"
+      ]
+    },
+    {
+      "id": "60:1",
+      "q": "A/B test sample size calculator",
+      "latency_ms": 670.37,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.evanmiller.org/ab-testing/sample-size.html",
+        "https://statsig.com/calculator",
+        "https://www.optimizely.com/tools/sample-size-calculator",
+        "https://calculatorhub.com/tools/ab-test-sample-size-calculator/",
+        "https://wingify.com/tools/ab-test-sample-size-calculator/"
+      ]
+    },
+    {
+      "id": "61:1",
+      "q": "best programming language 2026",
+      "latency_ms": 731.65,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://solangle.com/best-programming-languages-2026-salary-jobs.html",
+        "https://dev.to/badass_tech-ae2025/best-programming-languages-for-2026-5c5f",
+        "https://www.youtube.com/watch?v=naNcmnKskUE",
+        "https://mimo.org/blog/best-programming-languages-to-learn",
+        "https://usuallycorrect.com/blog/top-programming-languages-2026-27-best-languages-to-learn"
+      ]
+    },
+    {
+      "id": "62:1",
+      "q": "Rust vs Go for web services",
+      "latency_ms": 699.27,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://blog.jetbrains.com/rust/2025/06/12/rust-vs-go/",
+        "https://levelupgo.dev/blog/go-vs-rust-2026-honest-backend-comparison",
+        "https://www.danilchenko.dev/posts/rust-vs-go/",
+        "https://www.sefism.com/blog/go-vs-rust-for-backend-in-2026/",
+        "https://www.rustral.com/rust-vs-go/"
+      ]
+    },
+    {
+      "id": "63:1",
+      "q": "WebAssembly server side",
+      "latency_ms": 1161.38,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.manning.com/books/server-side-webassembly",
+        "https://www.webassembly.guide/webassembly-guide/webassembly/webassembly-in-the-server",
+        "https://blog.nginx.org/blog/server-side-webassembly-nginx-unit",
+        "https://webassembly.org/",
+        "https://github.com/WasmEdge/WasmEdge"
+      ]
+    },
+    {
+      "id": "64:1",
+      "q": "gRPC vs REST performance",
+      "latency_ms": 780.99,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/blogs/grpc-vs-rest/",
+        "https://markaicode.com/vs/grpc-vs-rest-in/",
+        "https://www.c-sharpcorner.com/article/grpc-vs-rest-apis-performance-scalability-and-use-cases-compared",
+        "https://asoasis.tech/articles/2026-04-17-0253-grpc-vs-rest-performance-comparison/",
+        "https://www.toptal.com/developers/grpc/grpc-vs-rest-api"
+      ]
+    },
+    {
+      "id": "65:1",
+      "q": "GraphQL federation",
+      "latency_ms": 9703.65,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "66:1",
+      "q": "OpenAPI 3.1 schema",
+      "latency_ms": 5059.28,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://openapis.org/",
+        "https://openai.com/api/",
+        "https://swagger.io/specification/v3.2/",
+        "https://openapi.com/",
+        "https://en.wikipedia.org/wiki/OpenAPI_Specification"
+      ]
+    },
+    {
+      "id": "67:1",
+      "q": "JSON Schema validation",
+      "latency_ms": 4737.73,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com",
+        "https://www.json.org",
+        "https://jsoneditoronline.org",
+        "https://en.wikipedia.org",
+        "https://www.geeksforgeeks.org"
+      ]
+    },
+    {
+      "id": "68:1",
+      "q": "HTTP/3 QUIC explained",
+      "latency_ms": 8025.22,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://en.wikipedia.org",
+        "https://www.geeksforgeeks.org",
+        "https://www.google.com",
+        "https://developer.mozilla.org",
+        "https://www.youtube.com"
+      ]
+    },
+    {
+      "id": "69:1",
+      "q": "TLS 1.3 handshake",
+      "latency_ms": 8256.6,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://learningnetwork.cisco.com/s/article/Explaining-TLSv1-3-Handshake",
+        "https://www.cloudflare.com/learning/ssl/what-happens-in-a-tls-handshake/",
+        "https://devcloudlab.com/blog/how-tls-works-handshake-to-mtls/",
+        "https://tls13.xargs.org/",
+        "https://elsolitario.org/en/2026/07/27/tls-1-3-handshake-that-encrypts-https/"
+      ]
+    },
+    {
+      "id": "70:1",
+      "q": "DNS over HTTPS",
+      "latency_ms": 7917.15,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/computer-networks/domain-name-system-dns-in-application-layer/",
+        "https://www.cloudflare.com/learning/dns/what-is-dns/",
+        "https://learn.microsoft.com/en-us/windows-server/networking/dns/dns-overview",
+        "https://dnschecker.org/",
+        "https://www.ibm.com/think/topics/dns"
+      ]
+    },
+    {
+      "id": "71:1",
+      "q": "BGP hijacking incident",
+      "latency_ms": 8400.45,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "72:1",
+      "q": "Linux OOM killer",
+      "latency_ms": 10096.06,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "73:1",
+      "q": "systemd service restart policy",
+      "latency_ms": 7991.66,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://en.wikipedia.org",
+        "https://systemd.io",
+        "https://www.geeksforgeeks.org",
+        "https://github.com",
+        "https://www.man7.org"
+      ]
+    },
+    {
+      "id": "74:1",
+      "q": "Windows Subsystem for Linux",
+      "latency_ms": 7784.47,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://learn.microsoft.com",
+        "https://developer.microsoft.com",
+        "https://learn.microsoft.com",
+        "https://github.com",
+        "https://woshub.com"
+      ]
+    },
+    {
+      "id": "75:1",
+      "q": "macOS Homebrew services",
+      "latency_ms": 3716.69,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.google.com",
+        "https://support.google.com",
+        "https://support.google.com",
+        "https://stackoverflow.com",
+        "https://stackoverflow.com"
+      ]
+    },
+    {
+      "id": "76:1",
+      "q": "Git rebase vs merge",
+      "latency_ms": 9898.21,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "77:1",
+      "q": "Git worktree workflow",
+      "latency_ms": 9569.45,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "78:1",
+      "q": "semantic versioning rules",
+      "latency_ms": 15767.03,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "79:1",
+      "q": "keep a changelog format",
+      "latency_ms": 5961.1,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://keep.google.com",
+        "https://keep.com",
+        "https://workspace.google.com",
+        "https://play.google.com",
+        "https://app.trykeep.com"
+      ]
+    },
+    {
+      "id": "80:1",
+      "q": "conventional commits",
+      "latency_ms": 7931.83,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.merriam-webster.com/dictionary/conventional",
+        "https://dictionary.cambridge.org/dictionary/english/conventional",
+        "https://dictionary.cambridge.org/us/dictionary/english/conventional",
+        "https://www.dictionary.com/browse/conventional",
+        "https://www.vocabulary.com/dictionary/conventional"
+      ]
+    },
+    {
+      "id": "81:1",
+      "q": "MIT license text",
+      "latency_ms": 6975.14,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "82:1",
+      "q": "Apache 2.0 patent grant",
+      "latency_ms": 6046.27,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.apache.org/",
+        "https://httpd.apache.org/",
+        "https://httpd.apache.org/download.cgi",
+        "https://www.tvsmotor.com/tvs-apache",
+        "https://netbeans.apache.org/front/main/index.html"
+      ]
+    },
+    {
+      "id": "83:1",
+      "q": "open source business model",
+      "latency_ms": 6204.02,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.torproject.org/",
+        "https://www.torproject.org/about/",
+        "https://www.torproject.org/press/",
+        "https://www.torproject.org/es/",
+        "https://www.torproject.org/thank-you/"
+      ]
+    },
+    {
+      "id": "84:1",
+      "q": "self-hosted search engine comparison",
+      "latency_ms": 6782.82,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "85:1",
+      "q": "SerpAPI alternatives",
+      "latency_ms": 6098.68,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "86:1",
+      "q": "Firecrawl pricing",
+      "latency_ms": 5820.98,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "87:1",
+      "q": "Crawl4AI documentation",
+      "latency_ms": 8306.02,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "88:1",
+      "q": "Tavily search API",
+      "latency_ms": 8328.72,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "89:1",
+      "q": "Brave Search API",
+      "latency_ms": 7692.49,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://brave.com/search/api/",
+        "https://search.brave.com/",
+        "https://www.searchapi.io/brave-api",
+        "https://api-dashboard.search.brave.com/documentation",
+        "https://api-dashboard.search.brave.com/register"
+      ]
+    },
+    {
+      "id": "90:1",
+      "q": "DuckDuckGo HTML endpoint",
+      "latency_ms": 7293.92,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://duckduckgo.com/",
+        "https://duckduckgo.com/windows",
+        "https://noai.duckduckgo.com/",
+        "https://en.wikipedia.org/wiki/DuckDuckGo",
+        "https://duckduckgo.com/about"
+      ]
+    },
+    {
+      "id": "91:1",
+      "q": "Bing search API retirement",
+      "latency_ms": 7915.23,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.bing.com",
+        "https://www.bing.com",
+        "https://rewards.bing.com",
+        "https://www.microsoft.com",
+        "https://en.wikipedia.org"
+      ]
+    },
+    {
+      "id": "92:1",
+      "q": "Google Programmable Search JSON API",
+      "latency_ms": 8066.29,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.google.co.in",
+        "https://www.google.com",
+        "https://search.google",
+        "https://en.wikipedia.org",
+        "https://about.google"
+      ]
+    },
+    {
+      "id": "93:1",
+      "q": "Yandex search API",
+      "latency_ms": 7637.53,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.bing.com/ck/a?!&&p=1cef5191cb4eeeee09aff5c068206ef685791bf667f07835b4fe5204f42a28e5JmltdHM9MTc5NzYzODQwMA&ptn=3&ver=2&hsh=4&fclid=285ab56d-0607-6c5d-2af7-ad59072d6dfc&u=a1aHR0cHM6Ly93d3cueW91dHViZS5jb20vd2F0Y2g_dj1oSnhhVkQ2ZUF0Yw&ntb=1",
+        "https://www.swissmilk.ch/fr/recettes-idees/recettes/SM2023_W-CH_02/croissants/",
+        "https://www.750g.com/croissant-chrono-r97592.htm",
+        "https://www.iletaitunefoislapatisserie.com/2023/09/croissants-magiques-faciles-et-rapides.html",
+        "https://cuisine.journaldesfemmes.fr/idees-recettes/2914163-l-incroyable-recette-de-croissant-express-de-norbert-tarayre/"
+      ]
+    },
+    {
+      "id": "94:1",
+      "q": "Baidu search API",
+      "latency_ms": 7594.67,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.baidu.com",
+        "https://wap.baidu.com",
+        "https://global.baidu.com",
+        "https://translate.baidu.com",
+        "https://www.baidu.com"
+      ]
+    },
+    {
+      "id": "95:1",
+      "q": "Reddit API terms",
+      "latency_ms": 8084.79,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.reddit.com/",
+        "https://www.reddit.com/r/all+/",
+        "https://redditinc.com/",
+        "https://developers.reddit.com/",
+        "https://investor.redditinc.com/overview/default.aspx"
+      ]
+    },
+    {
+      "id": "96:1",
+      "q": "X API pricing",
+      "latency_ms": 9408.09,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "97:1",
+      "q": "LinkedIn scraping policy",
+      "latency_ms": 8038.33,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.linkedin.com/",
+        "https://www.linkedin.com/company/linkedin",
+        "https://in.linkedin.com/company/linkedin",
+        "https://fr.linkedin.com/",
+        "https://br.linkedin.com/"
+      ]
+    },
+    {
+      "id": "98:1",
+      "q": "YouTube Data API quota",
+      "latency_ms": 9133.26,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "99:1",
+      "q": "Hacker News Algolia API",
+      "latency_ms": 9281.31,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://hn.algolia.com/api",
+        "https://www.algolia.com/developers/code-exchange/hacker-news",
+        "https://hn.algolia.com/",
+        "https://news.ycombinator.com/item?id=32540883",
+        "https://github.com/HackerNews/API"
+      ]
+    },
+    {
+      "id": "100:1",
+      "q": "Wikipedia REST API",
+      "latency_ms": 8070.97,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.wikipedia.org/",
+        "https://en.wikipedia.org/wiki/Main_Page",
+        "https://en.wikipedia.org/wiki/Wikipedia",
+        "https://es.wikipedia.org/wiki/Wikipedia:Portada",
+        "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal"
+      ]
+    },
+    {
+      "id": "1:2",
+      "q": "what is the capital of Australia",
+      "latency_ms": 18.98,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://en.m.wikipedia.org/wiki/Canberra",
+        "https://www.britannica.com/place/Australia",
+        "https://www.britannica.com/place/Canberra",
+        "https://www.worldatlas.com/articles/what-is-the-capital-of-australia.html",
+        "https://en.m.wikipedia.org/wiki/Australia"
+      ]
+    },
+    {
+      "id": "2:2",
+      "q": "python asyncio gather vs wait",
+      "latency_ms": 19.55,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://stackoverflow.com/questions/42231161/asyncio-gather-vs-asyncio-wait-vs-asyncio-taskgroup",
+        "https://superfastpython.com/asyncio-gather-vs-wait/",
+        "https://docs.python.org/3/library/asyncio-task.html",
+        "https://www.pythontutorials.net/blog/asyncio-gather-vs-asyncio-wait-vs-asyncio-taskgroup/",
+        "https://codemia.io/knowledge-hub/path/asynciogather_vs_asynciowait_vs_asynciotaskgroup"
+      ]
+    },
+    {
+      "id": "3:2",
+      "q": "fastapi background tasks documentation",
+      "latency_ms": 21.07,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://fastapi.tiangolo.com/tutorial/background-tasks/",
+        "https://fastapi.tiangolo.com/reference/background/",
+        "https://betterstack.com/community/guides/scaling-python/background-tasks-in-fastapi/",
+        "https://devhints.io/fastapi-background-tasks",
+        "https://github.com/fastapi/fastapi/blob/master/docs/en/docs/tutorial/background-tasks.md"
+      ]
+    },
+    {
+      "id": "4:2",
+      "q": "sqlite WAL mode concurrency",
+      "latency_ms": 22.12,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://coddy.tech/docs/sqlite/wal-mode-and-concurrency",
+        "https://sqlite.org/lockingv3.html",
+        "https://sqlite.org/wal.html",
+        "https://backendside.com/blog/2026/10/27/sqlite-wal-mode-locking-concurrency/",
+        "https://stackoverflow.com/questions/4060772/sqlite-concurrent-access"
+      ]
+    },
+    {
+      "id": "5:2",
+      "q": "postgresql vs sqlite for small applications",
+      "latency_ms": 19.15,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://dba.stackexchange.com/questions/284880/what-are-the-pros-and-cons-of-using-postgres-over-sqlite-for-tiny-and-small-proj",
+        "https://getmind.io/blog/sqlite-vs-postgresql/"
+      ]
+    },
+    {
+      "id": "6:2",
+      "q": "how does a vector database work",
+      "latency_ms": 19.17,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://datascience.stackexchange.com/questions/123181/how-do-vector-databases-work-for-the-lay-coder",
+        "https://outcomeschool.com/blog/how-does-a-vector-database-work"
+      ]
+    },
+    {
+      "id": "7:2",
+      "q": "BM25 ranking algorithm explained",
+      "latency_ms": 18.2,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/nlp/what-is-bm25-best-matching-25-algorithm/",
+        "https://en.wikipedia.org/wiki/Okapi_BM25",
+        "https://spotintelligence.com/2026/10/23/bm25/",
+        "https://learncodecamp.net/bm-25/",
+        "https://learn.microsoft.com/en-us/azure/search/index-similarity-and-scoring"
+      ]
+    },
+    {
+      "id": "8:2",
+      "q": "reciprocal rank fusion formula",
+      "latency_ms": 19.76,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking",
+        "https://medium.com/@devalshah1619/mathematical-intuition-behind-reciprocal-rank-fusion-rrf-explained-in-2-mins-002df0cc5e2a",
+        "https://redis.io/blog/reciprocal-rank-fusion/",
+        "https://ai-tldr.dev/learn/rag/retrieval-and-reranking/reciprocal-rank-fusion/",
+        "https://www.paradedb.com/learn/search-concepts/reciprocal-rank-fusion"
+      ]
+    },
+    {
+      "id": "9:2",
+      "q": "what is retrieval augmented generation",
+      "latency_ms": 19.54,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://www.reddit.com/r/datascience/comments/16bja0s/why_is_retrieval_augmented_generation_rag_not/",
+        "https://www.oracle.com/in/artificial-intelligence/generative-ai/retrieval-augmented-generation-rag/"
+      ]
+    },
+    {
+      "id": "10:2",
+      "q": "how to evaluate a RAG pipeline",
+      "latency_ms": 19.88,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.calculatorsoup.com",
+        "https://doyourmath.com",
+        "https://math.do",
+        "https://www.omnicalculator.com",
+        "https://www.khanacademy.org"
+      ]
+    },
+    {
+      "id": "11:2",
+      "q": "OpenAI API pricing",
+      "latency_ms": 20.02,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://openai.com",
+        "https://x.com",
+        "https://www.linkedin.com",
+        "https://www.reddit.com",
+        "https://chatgpt.com"
+      ]
+    },
+    {
+      "id": "12:2",
+      "q": "Anthropic Claude model comparison",
+      "latency_ms": 18.71,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.anthropic.com",
+        "https://claude.com",
+        "https://en.wikipedia.org",
+        "https://portal.anthropic.com",
+        "https://www.anthropic.com"
+      ]
+    },
+    {
+      "id": "13:2",
+      "q": "Ollama run models locally",
+      "latency_ms": 19.67,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://ollama.com/",
+        "https://ollama.com/download/windows",
+        "https://ollama.eu.com/",
+        "https://github.com/ollama/ollama",
+        "https://www.geeksforgeeks.org/artificial-intelligence/what-is-ollama/"
+      ]
+    },
+    {
+      "id": "14:2",
+      "q": "MCP specification 2026",
+      "latency_ms": 19.34,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.linkedin.com",
+        "https://www.linkedin.com",
+        "https://it.linkedin.com",
+        "https://it.linkedin.com",
+        "https://de.linkedin.com"
+      ]
+    },
+    {
+      "id": "15:2",
+      "q": "Claude Code MCP server setup",
+      "latency_ms": 19.2,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://www.reddit.com/r/ClaudeAI/comments/1o5s3e8/has_anyone_here_hooked_up_claude_desktop_with_a/",
+        "https://decodo.com/blog/claude-mcp-setup"
+      ]
+    },
+    {
+      "id": "16:2",
+      "q": "OpenCode documentation",
+      "latency_ms": 21.64,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "baidu",
+      "result_count": 5,
+      "urls": [
+        "http://www.baidu.com/link?url=052T_0ycmdjdesDQdR38FS0J-kmZ4FOoT-Kotp4y5j-QmHvlp4Lkug9aO781x5mhVg8GUL5cGD3IVhUG6-eLcpTnJfpsDR5-XmhoLk6SP7_",
+        "http://www.baidu.com/link?url=052T_0ycmdjdesDQdR38FS0J-kmZ4FOoT-Kotp4y5j-QmHvlp4Lkug9aO781x5mhVg8GUL5cGD3IVhUG6-eLcpTnJfpsDR5-XmhoLk6SP7_",
+        "http://www.baidu.com/link?url=EXzNQEmkNZh1zTyThSeRhFsM-RzcIP3oV0ecW4vrlzDlwOPDV2kOctmob4j9tcpp62bN6H_RZ8jpwnZk_8dV-K",
+        "http://www.baidu.com/link?url=EXzNQEmkNZh1zTyThSeRhFsM-RzcIP3oV0ecW4vrlzDlwOPDV2kOctmob4j9tcpp62bN6H_RZ8jpwnZk_8dV-K",
+        "http://www.baidu.com/link?url=gB3ni7nlQSQg1jwXh5Cl4KZIhUvxRUF_-6aAlcqe1u9BD1wd8_YKL6AtaVitw7Hc5cBj6jTZqCqCX2orjxN_6q"
+      ]
+    },
+    {
+      "id": "17:2",
+      "q": "Cursor rules for Python projects",
+      "latency_ms": 22.86,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "brave",
+      "result_count": 2,
+      "urls": [
+        "https://www.reddit.com/r/cursor/comments/1jplf6u/sharing_my_cursorrules_after_several_successful/",
+        "https://www.datacamp.com/tutorial/cursor-rules"
+      ]
+    },
+    {
+      "id": "18:2",
+      "q": "GitHub Actions matrix build",
+      "latency_ms": 20.99,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://github.com/",
+        "https://github.com/login",
+        "https://x.com/github",
+        "https://github.com/github",
+        "https://github.com/search"
+      ]
+    },
+    {
+      "id": "19:2",
+      "q": "Docker multi-stage build Python",
+      "latency_ms": 21.92,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.docker.com/",
+        "https://www.docker.com/products/docker-desktop/",
+        "https://docs.docker.com/desktop/setup/install/windows-install/",
+        "https://www.geeksforgeeks.org/devops/introduction-to-docker/",
+        "https://app.docker.com/open-desktop"
+      ]
+    },
+    {
+      "id": "20:2",
+      "q": "Alpine Linux musl vs glibc",
+      "latency_ms": 2537.08,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://tuxcare.com",
+        "https://www.chainguard.dev",
+        "https://wiki.musl-libc.org",
+        "https://wiki.alpinelinux.org",
+        "https://stackoverflow.com"
+      ]
+    },
+    {
+      "id": "21:2",
+      "q": "Kubernetes readiness probe vs liveness probe",
+      "latency_ms": 13.66,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+        "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+        "https://www.baeldung.com/ops/kubernetes-livenessprobe-readinessprobe",
+        "https://www.geeksforgeeks.org/devops/how-to-use-kubernetes-liveness-and-readiness-probes/",
+        "https://kodekloud.com/blog/liveness-vs-readiness-vs-startup-probes/"
+      ]
+    },
+    {
+      "id": "22:2",
+      "q": "Helm chart values override",
+      "latency_ms": 14.65,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://helm.sh/docs/chart_template_guide/values_files/",
+        "https://stackoverflow.com/questions/72715933/helm-template-overriding-values-file",
+        "https://stackoverflow.com/questions/49580938/helm-overriding-chart-and-values-yaml-from-a-base-template-chart",
+        "https://oneuptime.com/blog/post/2026-01-17-helm-override-nested-values/view",
+        "https://helm.sh/docs/chart_best_practices/values/"
+      ]
+    },
+    {
+      "id": "23:2",
+      "q": "nginx reverse proxy websocket",
+      "latency_ms": 15.76,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://stackoverflow.com",
+        "https://www.tutorialspoint.com",
+        "https://websocket.org",
+        "https://nginx.org",
+        "https://oneuptime.com"
+      ]
+    },
+    {
+      "id": "24:2",
+      "q": "Caddy automatic HTTPS",
+      "latency_ms": 16.64,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://caddyserver.com/docs/automatic-https",
+        "https://caddyserver.com/",
+        "https://caddy.its-em.ma/v1/docs/automatic-https",
+        "https://fixmycert.com/guides/caddy-ssl-certificate/",
+        "https://github.com/caddyserver/caddy"
+      ]
+    },
+    {
+      "id": "25:2",
+      "q": "Cloudflare tunnel self hosted",
+      "latency_ms": 16.87,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://developers.cloudflare.com/tunnel/",
+        "https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/",
+        "https://github.com/anderspitman/awesome-tunneling",
+        "https://semiherdogan.net/posts/cloudflare-tunnel-traefik-and-a-cleaner-self-hosted-setup/",
+        "https://www.xda-developers.com/i-use-cloudflare-tunnels-to-share-my-self-hosted-apps-publicly/"
+      ]
+    },
+    {
+      "id": "26:2",
+      "q": "Let's Encrypt rate limits",
+      "latency_ms": 16.04,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://letsencrypt.org/docs/rate-limits/",
+        "https://letsencrypt.org/2026/02/24/rate-limits-45-day-certs",
+        "https://community.letsencrypt.org/t/rate-limits-for-lets-encrypt/6769",
+        "https://support.cpanel.net/hc/en-us/articles/1500000116581-Let-s-Encrypt-account-has-reached-a-rate-limit",
+        "https://github.com/letsencrypt/website/blob/main/content/en/docs/rate-limits.md"
+      ]
+    },
+    {
+      "id": "27:2",
+      "q": "OAuth 2.1 authorization code PKCE",
+      "latency_ms": 4051.35,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://auth0.com/docs/get-started/authentication-and-authorization-flow/authorization-code-flow-with-pkce",
+        "https://oauth.net/2/grant-types/authorization-code/",
+        "https://www.descope.com/learn/post/pkce",
+        "https://learn.microsoft.com/en-us/plugins/plugin-authentication-oauth",
+        "https://oauth.net/2.1/"
+      ]
+    },
+    {
+      "id": "28:2",
+      "q": "JWT best practices 2026",
+      "latency_ms": 11.44,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://jsmanifest.com/jwt-security-best-practices-2026",
+        "https://devtoolkit.cloud/blog/jwt-security-best-practices-2026",
+        "https://ecosire.com/blog/jwt-authentication-best-practices",
+        "https://yashveerlabs.vercel.app/blog/jwt-best-practices-in-2026-what-has-changed",
+        "https://authparse.com/jwt-security-best-practices/"
+      ]
+    },
+    {
+      "id": "29:2",
+      "q": "OWASP API security top 10",
+      "latency_ms": 9.67,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://api-security.owasp.org/",
+        "https://api-security.owasp.org/editions/2023/en/0x10-api-security-risks/",
+        "https://owasp.org/API-Security/editions/2023/en/0x11-t10",
+        "https://devguide.owasp.org/en/07-training-education/07-api-top-ten/",
+        "https://owasp.org/news/owasp-api-top10-2023"
+      ]
+    },
+    {
+      "id": "30:2",
+      "q": "GDPR data minimisation principle",
+      "latency_ms": 10.38,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://gdpr-info.eu",
+        "https://en.wikipedia.org",
+        "https://gdpr.eu",
+        "https://eur-lex.europa.eu",
+        "https://gdpr.eu"
+      ]
+    },
+    {
+      "id": "31:2",
+      "q": "robots.txt crawl delay",
+      "latency_ms": 10.65,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.conductor.com/academy/robotstxt/faq/crawl-delay-10/",
+        "https://seostudio.tools/blog/robots-txt-crawl-delay/",
+        "https://robotstxttest.com/resources/robots-txt-crawl-delay",
+        "https://robotstxtlab.net/glossary/crawl-delay",
+        "https://brightdata.com/glossary/crawl-delay"
+      ]
+    },
+    {
+      "id": "32:2",
+      "q": "web scraping legal precedent",
+      "latency_ms": 10.06,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://scrapingapi.ai/blog/legal-battles-that-changed-web-scraping",
+        "https://www.scrapehero.com/web-scraping-legal-cases/",
+        "https://scrapecreators.com/blog/web-scraping-legal",
+        "https://www.datasostech.com/blog/is-web-scraping-legal-gdpr-ccpa-robots-txt-guide/",
+        "https://iswebscrapinglegal.com/blog/web-scraping-case-law/"
+      ]
+    },
+    {
+      "id": "33:2",
+      "q": "HTTP 429 retry after header",
+      "latency_ms": 10.48,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After",
+        "https://learn.microsoft.com/en-us/microsoft-cloud/dev/dev-proxy/concepts/retry-after-header",
+        "https://http.dev/retry-after",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429",
+        "https://www.geeksforgeeks.org/computer-networks/http-headers-retry-after/"
+      ]
+    },
+    {
+      "id": "34:2",
+      "q": "curl impersonate TLS fingerprint",
+      "latency_ms": 4787.51,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "35:2",
+      "q": "Playwright headless detection",
+      "latency_ms": 4505.8,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "36:2",
+      "q": "Camoufox browser automation",
+      "latency_ms": 9440.45,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://camoufox.com/",
+        "https://github.com/jo-inc/camofox-browser",
+        "https://camoubrowser.com/",
+        "https://github.com/daijro/camoufox",
+        "https://camoufox.com/python/usage/"
+      ]
+    },
+    {
+      "id": "37:2",
+      "q": "Selenium vs Playwright performance",
+      "latency_ms": 5.8,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.selenium.dev/",
+        "https://www.selenium.dev/downloads/",
+        "https://en.wikipedia.org/wiki/Selenium",
+        "https://www.webmd.com/a-to-z-guides/supplement-guide-selenium",
+        "https://www.tutorialspoint.com/selenium/index.htm"
+      ]
+    },
+    {
+      "id": "38:2",
+      "q": "CSS selector nth child",
+      "latency_ms": 4.75,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com",
+        "https://www.w3schools.com",
+        "https://www.geeksforgeeks.org",
+        "https://en.wikipedia.org",
+        "https://www.tutorialspoint.com"
+      ]
+    },
+    {
+      "id": "39:2",
+      "q": "XPath contains text",
+      "latency_ms": 6.06,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com",
+        "https://en.wikipedia.org",
+        "https://www.geeksforgeeks.org",
+        "https://www.w3schools.com",
+        "https://devhints.io"
+      ]
+    },
+    {
+      "id": "40:2",
+      "q": "HTML parsing selectolax",
+      "latency_ms": 5.87,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com/html/",
+        "https://www.w3schools.com/html/html_basic.asp",
+        "https://onecompiler.com/html",
+        "https://www.freecodecamp.org/news/introduction-to-html-basics/",
+        "https://en.wikipedia.org/wiki/Html"
+      ]
+    },
+    {
+      "id": "41:2",
+      "q": "BeautifulSoup vs lxml speed",
+      "latency_ms": 10.7,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://pytutorial.com/beautifulsoup-vs-lxml-which-python-parser-to-use/",
+        "https://www.python-web-scraping.com/the-complete-guide-to-python-web-scraping/parsing-html-with-beautifulsoup/beautifulsoup-vs-lxml-which-parser-is-faster/",
+        "https://finedata.ai/blog/beautifulsoup-vs-lxml-parser-tradeoffs/",
+        "https://dev.to/dmitriiweb/beautifulsoup-vs-lxml-a-practical-performance-comparison-1l0a",
+        "https://stackoverflow.com/questions/1922032/parsing-html-in-python-lxml-or-beautifulsoup-which-of-these-is-better-for-wha"
+      ]
+    },
+    {
+      "id": "42:2",
+      "q": "Python httpx async client timeout",
+      "latency_ms": 5.61,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.python-httpx.org/advanced/timeouts/",
+        "https://www.python-httpx.org/async/",
+        "https://realpython.com/python-httpx/",
+        "https://stackoverflow.com/questions/74858910/how-to-prevent-httpx-timeout-in-python",
+        "https://stackoverflow.com/questions/79708570/why-httpx-timeout-not-working-with-stream-response"
+      ]
+    },
+    {
+      "id": "43:2",
+      "q": "aiohttp connection pool limit",
+      "latency_ms": 5.78,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://stackoverflow.com/questions/53961359/understanding-aiohttp-tcpconnector-pooling-connection-limits",
+        "https://docs.aiohttp.org/en/v3.10.4/_modules/aiohttp/connector.html",
+        "https://stackoverflow.com/questions/35196974/aiohttp-set-maximum-number-of-requests-per-second",
+        "https://www.ancisoft.com/blog/understanding-aiohttp-tcpconnector-pooling-connection-limits/",
+        "http://docs.aiohttp.org/en/stable/client_advanced.html"
+      ]
+    },
+    {
+      "id": "44:2",
+      "q": "asyncio semaphore pattern",
+      "latency_ms": 7.86,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://docs.python.org",
+        "https://www.geeksforgeeks.org",
+        "https://realpython.com",
+        "https://docs.python.org",
+        "https://www.datacamp.com"
+      ]
+    },
+    {
+      "id": "45:2",
+      "q": "Python 3.13 free threading",
+      "latency_ms": 6.86,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.python.org/",
+        "https://www.python.org/downloads/",
+        "https://www.programiz.com/python-programming/online-compiler/",
+        "https://www.w3schools.com/python/",
+        "https://en.wikipedia.org/wiki/Python_(programming_language)"
+      ]
+    },
+    {
+      "id": "46:2",
+      "q": "Python 3.12 performance changes",
+      "latency_ms": 8.52,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.python.org",
+        "https://www.python.org",
+        "https://www.programiz.com",
+        "https://www.w3schools.com",
+        "https://en.wikipedia.org"
+      ]
+    },
+    {
+      "id": "47:2",
+      "q": "ruff linter rules",
+      "latency_ms": 5.85,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://docs.astral.sh/ruff/rules/",
+        "https://docs.astral.sh/ruff/linter/",
+        "https://pydevtools.com/handbook/explanation/ruff-complete-guide/",
+        "https://github.com/astral-sh/ruff",
+        "https://github.com/astral-sh/ruff/blob/main/docs/linter.md"
+      ]
+    },
+    {
+      "id": "48:2",
+      "q": "mypy strict mode",
+      "latency_ms": 5.59,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://pydevtools.com/handbook/how-to/how-to-configure-mypy-strict-mode/",
+        "https://mypy.readthedocs.io/en/stable/getting_started.html",
+        "https://mypy.readthedocs.io/en/stable/command_line.html",
+        "https://hrekov.com/blog/mypy-configuration-for-strict-typing",
+        "https://stackpractices.com/recipes/python-mypy-strict-type-checking/"
+      ]
+    },
+    {
+      "id": "49:2",
+      "q": "pytest asyncio mode auto",
+      "latency_ms": 6.99,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://pytest-asyncio.readthedocs.io/en/stable/reference/configuration.html",
+        "https://stackoverflow.com/questions/49936724/async-fixtures-with-pytest",
+        "https://pypi.org/project/pytest-asyncio/",
+        "https://qaskills.sh/blog/pytest-asyncio-testing-guide",
+        "https://stackoverflow.com/questions/70015634/how-to-test-async-function-using-pytest"
+      ]
+    },
+    {
+      "id": "50:2",
+      "q": "hypothesis property based testing",
+      "latency_ms": 6.05,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://hypothesis.readthedocs.io/",
+        "https://github.com/HypothesisWorks/hypothesis",
+        "https://pytutorial.com/property-based-testing-with-hypothesis/",
+        "https://semaphore.io/blog/property-based-testing-python-hypothesis-pytest",
+        "https://hypothesis.works/"
+      ]
+    },
+    {
+      "id": "51:2",
+      "q": "SQLite FTS5 ranking",
+      "latency_ms": 8.68,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://sqlite.org/index.html",
+        "https://sqlite.org/download.html",
+        "https://sqlitebrowser.org/",
+        "https://sqlitelab.com/",
+        "https://www3.sqlite.org/about.html"
+      ]
+    },
+    {
+      "id": "52:2",
+      "q": "SQLite vector extension",
+      "latency_ms": 7.97,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://sqlite.org",
+        "https://sqlite.org",
+        "https://sqlitebrowser.org",
+        "https://sqlitelab.com",
+        "https://www3.sqlite.org"
+      ]
+    },
+    {
+      "id": "53:2",
+      "q": "ONNX runtime Python inference",
+      "latency_ms": 7.14,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://onnxruntime.ai/docs/get-started/with-python.html",
+        "https://onnxruntime.ai/inference",
+        "https://onnx.ai/onnx/intro/python",
+        "https://theneuralbase.com/onnx/qna/how-to-run-inference-with-onnx-runtime-in-python/",
+        "https://github.com/microsoft/onnxruntime"
+      ]
+    },
+    {
+      "id": "54:2",
+      "q": "sentence transformers all-MiniLM-L6-v2",
+      "latency_ms": 6.18,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.grammar-monster.com/glossary/sentences.htm",
+        "https://en.wikipedia.org/wiki/Sentence_(linguistics)",
+        "https://www.bing.com/ck/a?!&&p=727cbfcf0422d3b7f825654c48307e0a533f9f643d47e664f8ff03417eba69c4JmltdHM9MTc5NzYzODQwMA&ptn=3&ver=2&hsh=4&fclid=285ab56d-0607-6c5d-2af7-ad59072d6dfc&u=a1aHR0cHM6Ly93d3cueW91dHViZS5jb20vd2F0Y2g_dj1UZWl1RzgxbWJJSQ&ntb=1",
+        "https://www.merriam-webster.com/dictionary/sentence",
+        "https://dictionary.cambridge.org/dictionary/english/sentence"
+      ]
+    },
+    {
+      "id": "55:2",
+      "q": "cosine similarity vs dot product",
+      "latency_ms": 7.12,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://mljourney.com/cosine-similarity-vs-dot-product-vs-euclidean-distance/",
+        "https://samriddhl.medium.com/cosine-similarity-vs-2932ca4a6262",
+        "https://datascience.stackexchange.com/questions/744/cosine-similarity-versus-dot-product-as-distance-metrics",
+        "https://en.wikipedia.org/wiki/Cosine_similarity",
+        "https://ai-tldr.dev/learn/embeddings-vector-databases/similarity-search-indexing/cosine-similarity-vs-dot-product/"
+      ]
+    },
+    {
+      "id": "56:2",
+      "q": "Bayesian updating explained",
+      "latency_ms": 8.82,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/machine-learning/bayesian-updating/",
+        "https://towardsdatascience.com/bayesian-updating-simply-explained-c2ed3e563588/",
+        "https://en.wikipedia.org/wiki/Bayesian_inference",
+        "https://www.statology.org/a-complete-guide-to-bayesian-statistics/",
+        "https://en.wikipedia.org/wiki/Bayesian_statistics"
+      ]
+    },
+    {
+      "id": "57:2",
+      "q": "beta distribution confidence interval",
+      "latency_ms": 8.41,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://stats.stackexchange.com/questions/82475/calculate-the-confidence-interval-for-the-mean-of-a-beta-distribution",
+        "https://fastercapital.com/content/Confidence-Interval--Estimating-with-Assurance--Confidence-Intervals-in-Beta-Distribution.html",
+        "https://en.wikipedia.org/wiki/Beta_distribution",
+        "https://multiplecalculator.com/beta-distribution-confidence-interval-calculator.html",
+        "https://stats.stackexchange.com/questions/262003/how-are-95-confidence-intervals-for-beta-distribution-parameters-calculated"
+      ]
+    },
+    {
+      "id": "58:2",
+      "q": "Wilson score interval",
+      "latency_ms": 7.22,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval",
+        "https://statisticsfundamentals.com/confidence-intervals/wilson-score-interval/",
+        "https://statisticsfundamentals.com/confidence-intervals/wilson-score-interval-worked-examples/",
+        "https://de.statisticseasily.com/Glossar/Was-ist-das-Wilson-Score-Intervall%3F/",
+        "https://de.wikipedia.org/wiki/Konfidenzintervall_f%C3%BCr_die_Erfolgswahrscheinlichkeit_der_Binomialverteilung"
+      ]
+    },
+    {
+      "id": "59:2",
+      "q": "statistical significance p-value",
+      "latency_ms": 10.59,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.merriam-webster.com/dictionary/statistical",
+        "https://dictionary.cambridge.org/dictionary/english/statistical",
+        "https://en.m.wikipedia.org/wiki/Statistics",
+        "https://www.thefreedictionary.com/statistical",
+        "https://www.dictionary.com/browse/statistical"
+      ]
+    },
+    {
+      "id": "60:2",
+      "q": "A/B test sample size calculator",
+      "latency_ms": 9.27,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.evanmiller.org/ab-testing/sample-size.html",
+        "https://statsig.com/calculator",
+        "https://www.optimizely.com/tools/sample-size-calculator",
+        "https://calculatorhub.com/tools/ab-test-sample-size-calculator/",
+        "https://wingify.com/tools/ab-test-sample-size-calculator/"
+      ]
+    },
+    {
+      "id": "61:2",
+      "q": "best programming language 2026",
+      "latency_ms": 12.73,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://solangle.com/best-programming-languages-2026-salary-jobs.html",
+        "https://dev.to/badass_tech-ae2025/best-programming-languages-for-2026-5c5f",
+        "https://www.youtube.com/watch?v=naNcmnKskUE",
+        "https://mimo.org/blog/best-programming-languages-to-learn",
+        "https://usuallycorrect.com/blog/top-programming-languages-2026-27-best-languages-to-learn"
+      ]
+    },
+    {
+      "id": "62:2",
+      "q": "Rust vs Go for web services",
+      "latency_ms": 6.71,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://blog.jetbrains.com/rust/2025/06/12/rust-vs-go/",
+        "https://levelupgo.dev/blog/go-vs-rust-2026-honest-backend-comparison",
+        "https://www.danilchenko.dev/posts/rust-vs-go/",
+        "https://www.sefism.com/blog/go-vs-rust-for-backend-in-2026/",
+        "https://www.rustral.com/rust-vs-go/"
+      ]
+    },
+    {
+      "id": "63:2",
+      "q": "WebAssembly server side",
+      "latency_ms": 8.75,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.manning.com/books/server-side-webassembly",
+        "https://www.webassembly.guide/webassembly-guide/webassembly/webassembly-in-the-server",
+        "https://blog.nginx.org/blog/server-side-webassembly-nginx-unit",
+        "https://webassembly.org/",
+        "https://github.com/WasmEdge/WasmEdge"
+      ]
+    },
+    {
+      "id": "64:2",
+      "q": "gRPC vs REST performance",
+      "latency_ms": 7.69,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/blogs/grpc-vs-rest/",
+        "https://markaicode.com/vs/grpc-vs-rest-in/",
+        "https://www.c-sharpcorner.com/article/grpc-vs-rest-apis-performance-scalability-and-use-cases-compared",
+        "https://asoasis.tech/articles/2026-04-17-0253-grpc-vs-rest-performance-comparison/",
+        "https://www.toptal.com/developers/grpc/grpc-vs-rest-api"
+      ]
+    },
+    {
+      "id": "65:2",
+      "q": "GraphQL federation",
+      "latency_ms": 8113.15,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://graphql.org/learn/federation/",
+        "https://www.apollographql.com/docs/graphos/schema-design/federated-schemas/federation",
+        "https://graphql.org/resources/federation/",
+        "https://www.ibm.com/think/topics/graphql-federation",
+        "https://wundergraph.com/graphql-federation"
+      ]
+    },
+    {
+      "id": "66:2",
+      "q": "OpenAPI 3.1 schema",
+      "latency_ms": 9.66,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://openapis.org/",
+        "https://openai.com/api/",
+        "https://swagger.io/specification/v3.2/",
+        "https://openapi.com/",
+        "https://en.wikipedia.org/wiki/OpenAPI_Specification"
+      ]
+    },
+    {
+      "id": "67:2",
+      "q": "JSON Schema validation",
+      "latency_ms": 8.47,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.w3schools.com",
+        "https://www.json.org",
+        "https://jsoneditoronline.org",
+        "https://en.wikipedia.org",
+        "https://www.geeksforgeeks.org"
+      ]
+    },
+    {
+      "id": "68:2",
+      "q": "HTTP/3 QUIC explained",
+      "latency_ms": 5.93,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://en.wikipedia.org",
+        "https://www.geeksforgeeks.org",
+        "https://www.google.com",
+        "https://developer.mozilla.org",
+        "https://www.youtube.com"
+      ]
+    },
+    {
+      "id": "69:2",
+      "q": "TLS 1.3 handshake",
+      "latency_ms": 7.61,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://learningnetwork.cisco.com/s/article/Explaining-TLSv1-3-Handshake",
+        "https://www.cloudflare.com/learning/ssl/what-happens-in-a-tls-handshake/",
+        "https://devcloudlab.com/blog/how-tls-works-handshake-to-mtls/",
+        "https://tls13.xargs.org/",
+        "https://elsolitario.org/en/2026/07/27/tls-1-3-handshake-that-encrypts-https/"
+      ]
+    },
+    {
+      "id": "70:2",
+      "q": "DNS over HTTPS",
+      "latency_ms": 5.94,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/computer-networks/domain-name-system-dns-in-application-layer/",
+        "https://www.cloudflare.com/learning/dns/what-is-dns/",
+        "https://learn.microsoft.com/en-us/windows-server/networking/dns/dns-overview",
+        "https://dnschecker.org/",
+        "https://www.ibm.com/think/topics/dns"
+      ]
+    },
+    {
+      "id": "71:2",
+      "q": "BGP hijacking incident",
+      "latency_ms": 7810.72,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://en.wikipedia.org/wiki/BGP_hijacking",
+        "https://www.cloudflare.com/learning/security/glossary/bgp-hijacking/",
+        "https://nanog.org/stories/articles/a-brief-history-of-the-internets-biggest-bgp-incidents/",
+        "https://www.virtualizor.com/blog/security-incident-bgp-hijacking/",
+        "https://www.kentik.com/blog/a-brief-history-of-the-internets-biggest-bgp-incidents/"
+      ]
+    },
+    {
+      "id": "72:2",
+      "q": "Linux OOM killer",
+      "latency_ms": 7255.0,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://linuxhandbook.com/oom-killer/",
+        "https://www.kernel.org/doc/gorman/html/understand/understand016.html",
+        "https://www.oracle.com/technical-resources/articles/it-infrastructure/dev-oom-killer.html",
+        "https://www.baeldung.com/linux/memory-overcommitment-oom-killer",
+        "https://linuxize.com/post/how-to-diagnose-oom-killer-events-in-linux/"
+      ]
+    },
+    {
+      "id": "73:2",
+      "q": "systemd service restart policy",
+      "latency_ms": 17.63,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://en.wikipedia.org",
+        "https://systemd.io",
+        "https://www.geeksforgeeks.org",
+        "https://github.com",
+        "https://www.man7.org"
+      ]
+    },
+    {
+      "id": "74:2",
+      "q": "Windows Subsystem for Linux",
+      "latency_ms": 22.47,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://learn.microsoft.com",
+        "https://developer.microsoft.com",
+        "https://learn.microsoft.com",
+        "https://github.com",
+        "https://woshub.com"
+      ]
+    },
+    {
+      "id": "75:2",
+      "q": "macOS Homebrew services",
+      "latency_ms": 22.93,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.google.com",
+        "https://support.google.com",
+        "https://support.google.com",
+        "https://stackoverflow.com",
+        "https://stackoverflow.com"
+      ]
+    },
+    {
+      "id": "76:2",
+      "q": "Git rebase vs merge",
+      "latency_ms": 769.28,
+      "ok": true,
+      "cached": false,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://www.geeksforgeeks.org/git/git-difference-between-merging-and-rebasing/",
+        "https://www.atlassian.com/git/tutorials/merging-vs-rebasing",
+        "https://stackoverflow.com/questions/16666089/whats-the-difference-between-Git-merge-and-git-rebase",
+        "https://www.codebegun.com/compare/git-merge-vs-rebase",
+        "https://www.tutorialspoint.com/git/git-rebase-vs-merge.htm"
+      ]
+    },
+    {
+      "id": "77:2",
+      "q": "Git worktree workflow",
+      "latency_ms": 876.23,
+      "ok": true,
+      "cached": false,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://git-scm.com/docs/git-worktree",
+        "https://gist.github.com/ashwch/946ad983977c9107db7ee9abafeb95bd",
+        "https://dev.to/yankee/practical-guide-to-git-worktree-58o0",
+        "https://git-scm.com/docs/git-worktree/2.35.0",
+        "https://www.geeksforgeeks.org/git/git-worktree/"
+      ]
+    },
+    {
+      "id": "78:2",
+      "q": "semantic versioning rules",
+      "latency_ms": 15194.46,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "79:2",
+      "q": "keep a changelog format",
+      "latency_ms": 18.21,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://keep.google.com",
+        "https://keep.com",
+        "https://workspace.google.com",
+        "https://play.google.com",
+        "https://app.trykeep.com"
+      ]
+    },
+    {
+      "id": "80:2",
+      "q": "conventional commits",
+      "latency_ms": 17.29,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.merriam-webster.com/dictionary/conventional",
+        "https://dictionary.cambridge.org/dictionary/english/conventional",
+        "https://dictionary.cambridge.org/us/dictionary/english/conventional",
+        "https://www.dictionary.com/browse/conventional",
+        "https://www.vocabulary.com/dictionary/conventional"
+      ]
+    },
+    {
+      "id": "81:2",
+      "q": "MIT license text",
+      "latency_ms": 15414.37,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "82:2",
+      "q": "Apache 2.0 patent grant",
+      "latency_ms": 31.22,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.apache.org/",
+        "https://httpd.apache.org/",
+        "https://httpd.apache.org/download.cgi",
+        "https://www.tvsmotor.com/tvs-apache",
+        "https://netbeans.apache.org/front/main/index.html"
+      ]
+    },
+    {
+      "id": "83:2",
+      "q": "open source business model",
+      "latency_ms": 14.72,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.torproject.org/",
+        "https://www.torproject.org/about/",
+        "https://www.torproject.org/press/",
+        "https://www.torproject.org/es/",
+        "https://www.torproject.org/thank-you/"
+      ]
+    },
+    {
+      "id": "84:2",
+      "q": "self-hosted search engine comparison",
+      "latency_ms": 9885.96,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "85:2",
+      "q": "SerpAPI alternatives",
+      "latency_ms": 8940.45,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "86:2",
+      "q": "Firecrawl pricing",
+      "latency_ms": 5804.0,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "87:2",
+      "q": "Crawl4AI documentation",
+      "latency_ms": 5623.82,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "88:2",
+      "q": "Tavily search API",
+      "latency_ms": 3357.36,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "89:2",
+      "q": "Brave Search API",
+      "latency_ms": 21.66,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://brave.com/search/api/",
+        "https://search.brave.com/",
+        "https://www.searchapi.io/brave-api",
+        "https://api-dashboard.search.brave.com/documentation",
+        "https://api-dashboard.search.brave.com/register"
+      ]
+    },
+    {
+      "id": "90:2",
+      "q": "DuckDuckGo HTML endpoint",
+      "latency_ms": 21.53,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://duckduckgo.com/",
+        "https://duckduckgo.com/windows",
+        "https://noai.duckduckgo.com/",
+        "https://en.wikipedia.org/wiki/DuckDuckGo",
+        "https://duckduckgo.com/about"
+      ]
+    },
+    {
+      "id": "91:2",
+      "q": "Bing search API retirement",
+      "latency_ms": 19.77,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.bing.com",
+        "https://www.bing.com",
+        "https://rewards.bing.com",
+        "https://www.microsoft.com",
+        "https://en.wikipedia.org"
+      ]
+    },
+    {
+      "id": "92:2",
+      "q": "Google Programmable Search JSON API",
+      "latency_ms": 21.96,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.google.co.in",
+        "https://www.google.com",
+        "https://search.google",
+        "https://en.wikipedia.org",
+        "https://about.google"
+      ]
+    },
+    {
+      "id": "93:2",
+      "q": "Yandex search API",
+      "latency_ms": 16.09,
+      "ok": true,
+      "cached": true,
+      "accuracy": false,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.bing.com/ck/a?!&&p=1cef5191cb4eeeee09aff5c068206ef685791bf667f07835b4fe5204f42a28e5JmltdHM9MTc5NzYzODQwMA&ptn=3&ver=2&hsh=4&fclid=285ab56d-0607-6c5d-2af7-ad59072d6dfc&u=a1aHR0cHM6Ly93d3cueW91dHViZS5jb20vd2F0Y2g_dj1oSnhhVkQ2ZUF0Yw&ntb=1",
+        "https://www.swissmilk.ch/fr/recettes-idees/recettes/SM2023_W-CH_02/croissants/",
+        "https://www.750g.com/croissant-chrono-r97592.htm",
+        "https://www.iletaitunefoislapatisserie.com/2023/09/croissants-magiques-faciles-et-rapides.html",
+        "https://cuisine.journaldesfemmes.fr/idees-recettes/2914163-l-incroyable-recette-de-croissant-express-de-norbert-tarayre/"
+      ]
+    },
+    {
+      "id": "94:2",
+      "q": "Baidu search API",
+      "latency_ms": 19.82,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.baidu.com",
+        "https://wap.baidu.com",
+        "https://global.baidu.com",
+        "https://translate.baidu.com",
+        "https://www.baidu.com"
+      ]
+    },
+    {
+      "id": "95:2",
+      "q": "Reddit API terms",
+      "latency_ms": 24.98,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.reddit.com/",
+        "https://www.reddit.com/r/all+/",
+        "https://redditinc.com/",
+        "https://developers.reddit.com/",
+        "https://investor.redditinc.com/overview/default.aspx"
+      ]
+    },
+    {
+      "id": "96:2",
+      "q": "X API pricing",
+      "latency_ms": 3105.44,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "97:2",
+      "q": "LinkedIn scraping policy",
+      "latency_ms": 32.03,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.linkedin.com/",
+        "https://www.linkedin.com/company/linkedin",
+        "https://in.linkedin.com/company/linkedin",
+        "https://fr.linkedin.com/",
+        "https://br.linkedin.com/"
+      ]
+    },
+    {
+      "id": "98:2",
+      "q": "YouTube Data API quota",
+      "latency_ms": 3217.62,
+      "ok": false,
+      "cached": false,
+      "accuracy": null,
+      "error": "HTTP 502: all engines failed for this query",
+      "error_type": "http_502",
+      "engine": "",
+      "result_count": 0,
+      "urls": []
+    },
+    {
+      "id": "99:2",
+      "q": "Hacker News Algolia API",
+      "latency_ms": 24.13,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "duckduckgo",
+      "result_count": 5,
+      "urls": [
+        "https://hn.algolia.com/api",
+        "https://www.algolia.com/developers/code-exchange/hacker-news",
+        "https://hn.algolia.com/",
+        "https://news.ycombinator.com/item?id=32540883",
+        "https://github.com/HackerNews/API"
+      ]
+    },
+    {
+      "id": "100:2",
+      "q": "Wikipedia REST API",
+      "latency_ms": 25.32,
+      "ok": true,
+      "cached": true,
+      "accuracy": true,
+      "error": "",
+      "error_type": "",
+      "engine": "bing",
+      "result_count": 5,
+      "urls": [
+        "https://www.wikipedia.org/",
+        "https://en.wikipedia.org/wiki/Main_Page",
+        "https://en.wikipedia.org/wiki/Wikipedia",
+        "https://es.wikipedia.org/wiki/Wikipedia:Portada",
+        "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal"
+      ]
+    }
+  ]
+}

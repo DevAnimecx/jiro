@@ -411,27 +411,38 @@ jiro bench                       # 100 standard queries, 2 passes
 jiro bench --json --out bench.json
 ```
 
-```text
-        Jiro benchmark
-┌────────────────┬───────────┐
-│ Queries        │       100 │
-│ p50            │    412 ms │
-│ p95            │   1180 ms │
-│ p99            │   2410 ms │
-│ Cache hit rate │     98.0% │
-│ Avg citations  │       5.0 │
-│ Accuracy       │     74.0% │
-│ Cost           │     $0.00 │
-└────────────────┴───────────┘
-```
+Published run (2026-12-20; Jiro 0.6.3 `fcc8dd3`; Python 3.14.3; Windows 11;
+local network; fresh SQLite cache): [raw JSON](benchmarks/standard/results/2026-12-20-windows.json) ·
+[generated summary](benchmarks/standard/results/2026-12-20-windows.md).
 
-The numbers above show the shape of the report, not a published result; run it
-on your network and keep the JSON.
+| Metric | Value |
+|--------|-------|
+| Backend | http |
+| Queries | 100 |
+| Passes | 2 |
+| Concurrency | 4 |
+| Requests | 200 |
+| Errors | 30 |
+| p50 | 769.3 ms |
+| p95 | 9588.8 ms |
+| p99 | 10456.8 ms |
+| Cache hit rate | 81.0% |
+| Avg citations | 4.8 |
+| Accuracy | 55.3% |
+| Cost | $0.00 |
+| Elapsed | 215.5 s |
+
+One run on one network, with failures kept in the report: 30 of 200 requests
+returned HTTP 502 after every engine in the fallback chain failed. Latency
+percentiles use the 170 successful requests only. Accuracy is the share of
+successful requests whose expected domain appeared in the top 5 URLs; it is a
+domain-match signal, not a human relevance score.
 
 Pass 1 forces a fresh search; pass 2 measures the SQLite cache. The query set is
-published at `benchmarks/standard/queries.json`. There is no invented
-Crawl4AI/Firecrawl row: `benchmarks/standard/comparison.md` explains why no
-competitor row is published. See [docs/benchmarks.md](docs/benchmarks.md) and
+published at `benchmarks/standard/queries.json`. Rerun `jiro bench` on your
+network and keep the raw JSON; there is no invented Crawl4AI/Firecrawl row, and
+`benchmarks/standard/comparison.md` explains why no competitor row is published.
+See [docs/benchmarks.md](docs/benchmarks.md) and
 [docs/performance.md](docs/performance.md).
 
 ## Deploy
