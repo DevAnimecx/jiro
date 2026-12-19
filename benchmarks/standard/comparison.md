@@ -20,8 +20,9 @@ file does not assert them; check each vendor's official documentation.
 | License | MIT |
 | Cost per query | Your infrastructure |
 
-Jiro searches, fetches, remembers and answers. Other tools may start from a URL
-or focus on crawling; define the workload before comparing latencies or costs.
+Jiro searches, fetches, remembers and answers. Define the workload before
+comparing latencies or costs, and verify another product's current capabilities
+in its own documentation.
 
 ## Run the same queries
 
@@ -32,13 +33,10 @@ jiro serve &
 jiro bench --out benchmarks/standard/jiro.json
 ```
 
-Crawl4AI and Firecrawl: derive one URL list from a Jiro run over
-`benchmarks/standard/queries.json` (or your own search step), run those URLs
-through each product's current SDK or API, and write one JSON row per URL.
-Official documentation:
-
-- Crawl4AI: https://docs.crawl4ai.com/
-- Firecrawl: https://docs.firecrawl.dev/
+To compare a URL-fetch workload, derive one URL list from a Jiro run over
+`benchmarks/standard/queries.json` (or your own search step), then run those URLs
+through the other product's current SDK or API according to its official
+documentation, and write one JSON row per URL.
 
 ## Reporting rules used here
 

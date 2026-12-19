@@ -1,147 +1,73 @@
 # Where to play: low-competition, high-willingness-to-pay fields
 
 > **Historical internal memo (2026-10-22, Jiro 0.4.0 era).** Superseded by Jiro 0.6.3
-> (9 search engines, 12 social platforms, 29 MCP tools, MIT). Competitor details below
-> are not maintained; verify any vendor's current features and pricing at its official page.
+> (9 search engines, 12 social platforms, 29 MCP tools, MIT). Retained as strategy
+> context only. Competitor features, pricing and terms are not asserted here; verify
+> any vendor's current details at its official page.
 
-Filter used for every idea below, in this order:
-1. **Is someone legally required to buy it?** (Regulation creates budgets; enthusiasm does not.)
-2. **Can a large incumbent copy it in a quarter?** (If so, it's not a field.)
-3. **Does jiro already own the hard part?** (~23,000 lines of verification/research/graph/runtime code exists — verified in this repo.)
-4. **Will they pay per seat, per year, or per audit?** (Recurring, painful-to-rip-out.)
+## Original thesis
 
-Ideas that fail any filter are cut. That's why this list is short.
+The memo filtered opportunities by legal necessity, defensibility, existing Jiro
+subsystems, and willingness to pay. It identified two dated openings:
 
----
+1. **EU AI Act retrieval provenance.** Article 12 (record-keeping) requires high-risk AI
+   systems to technically allow automatic event logging. For the systems described in
+   the memo, the listed minimum includes the reference database checked and the input
+   data that led to a match. Article 19 sets a retention period of at least six months.
+   Primary sources: [Article 12](https://artificialintelligenceact.eu/article/12/),
+   [Article 19](https://artificialintelligenceact.eu/article/19/),
+   [implementation timeline](https://artificialintelligenceact.eu/implementation-timeline/)
+   (updated 2026-08-31).
+2. **Google Custom Search JSON API migration.** Google's
+   [overview page](https://developers.google.com/custom-search/v1/overview) states the
+   API is closed to new customers and existing customers can use it until 1 January
+   2027. Jiro's `/search` endpoint returns structured results; check Google's page for
+   current terms.
 
-## The single best opportunity: AI Act Article 12 search-provenance compliance
+## Why a self-hosted provenance layer is different
 
-**This is the one.** Everything else here is secondary.
+Jiro is MIT licensed, self-hosted, combines open-web search with private local
+collections, and keeps its SQLite data and hash-chained provenance ledger on the
+operator's hardware (`jiro/audit_chain.py`, `jiro/collections/`). Hosted services set
+their own logging, retention and sub-processor terms; buyers with audit requirements
+should read each vendor's current terms at the source.
 
-### Why it's a real market, not a guess
+## Jiro 0.6.3 capabilities (verified in this repository)
 
-The EU AI Act is phased and dated. Verified from the official tracker (updated 2026-08-31):
+- 9 search engines (`jiro/scraping/engine_catalog.py`)
+- 12 social platforms (`jiro/scraping/social_catalog.py`)
+- 29 MCP tools, 6 in `--profile minimal` (`jiro/ai/tools.py`)
+- receipts and verification (`jiro/receipts/`, `jiro/verification/`)
+- private collections (`jiro/collections/`)
+- query graphs and budgeted context (`jiro/graph/`, `jiro/context.py`)
+- runtime tasks and memory (`jiro/runtime/`, `jiro/memory/`)
 
-- **2 Aug 2026** — the remainder of the Act starts applying
-- **2 Dec 2027** — **Chapter III Sections 1–3 apply to high-risk AI systems** (Annex III)
-- **2 Aug 2028** — same for Annex I high-risk
+## Caveats carried forward from the memo
 
-**Article 12 (Record-Keeping)** requires high-risk systems to "technically allow for the automatic recording of events (logs)" over the system's lifetime. For Annex III point 1(a) systems, the *minimum* required logging is:
+- Enterprise and public-sector sales cycles are long; legal deadlines do not shorten
+  procurement.
+- Jiro does not provide legal certification or act as a notified body. Compliance
+  questions belong with counsel.
 
-- (a) period of each use (start and end timestamps)
-- **(b) "the reference database against which input data has been checked by the system"**
-- **(c) "the input data for which the search has led to a match"**
-- (d) identification of the natural persons who verified results
+## Historical ideas considered and rejected
 
-**Article 19** requires providers to retain those logs **at least six months**.
+Out-indexing incumbents, competing on lowest search-API price, selling an MCP tool
+marketplace, and selling a generic “AI research assistant” were rejected in the original
+memo as poor strategic fits for a self-hosted, MIT-licensed project.
 
-Read (b) and (c) again. **That is a legal requirement to log retrieval provenance: which source was searched, and which input matched.** In an AI system that retrieves documents, "the reference database" *is* the search layer. With a hosted service, confirm its logging and retention terms directly; self-hosted Jiro keeps that layer in your own database.
+## Vendor information
 
-### Why a self-hosted provenance layer is a different product
+Verify current features, MCP support, terms and pricing at each vendor's official site:
+[SerpAPI](https://serpapi.com/pricing) ·
+[Brave Search API](https://brave.com/search/api/) ·
+[Tavily](https://www.tavily.com/pricing) ·
+[Exa](https://exa.ai/pricing) ·
+[Firecrawl](https://docs.firecrawl.dev/) ·
+[Crawl4AI](https://docs.crawl4ai.com/) ·
+[Bright Data](https://docs.brightdata.com/) ·
+[ScraperAPI](https://docs.scraperapi.com/)
 
-- **Hosted search vendors** set their own logging, retention and sub-processor terms. Buyers who need an auditable retrieval log under their own control should verify each vendor's terms at the source; self-hosting puts the log in the buyer's database.
-- **Index tools** (Algolia, Meilisearch, Typesense) are built around a corpus you ingest yourself. Check their current docs for scope.
-- **Jiro** is MIT licensed, self-hosted, combines open-web search with private local collections, and exports a hash-chained provenance ledger on your hardware.
-
-**The requirement is dated. The buyer is legally exposed.** That combination is rare.
-
-### What to sell
-
-Not a search API. A **retrieval compliance layer**:
-
-```
-jiro provenance --export-a12 --system-id HR-2027-014
-→ append-only log: timestamp, query, source retrieved, engine/provenance,
-  match decision, operator identity, retention lock (>= 6 months)
-```
-
-Concretely, three SKUs:
-
-1. **Provenance Log** (per-node annual) — the Article 12(3) log, exportable, tamper-evident, retention-locked. This is the wedge.
-2. **Audit Pack** (per audit) — a generated evidence bundle for a notified body: logs + methodology + model/version manifest. Sell it annually *and* per examination.
-3. **Air-gapped deployment** (annual + support) — the same, fully offline, for defense/health/finance.
-
-### Why jiro already owns the hard part
-
-Verified in this repo, not aspirational:
-
-| Subsystem | Lines | Relevance |
-|---|---|---|
-| `jiro/verification/` | 2,300 | claim→evidence checking |
-| `jiro/research/` | 3,494 | multi-step sourced research |
-| `jiro/graph/` | 1,703 | budgeted query graphs with citation packets |
-| `jiro/runtime/` | 4,621 | durable tasks, retries, lifecycle |
-| `jiro/memory/` | 6,228 | persistent context |
-| `jiro/orchestration/` | 2,533 | multi-agent coordination |
-| **Total** | **~23,000** | already built |
-
-Plus, from this session: `status: "partial"` + exit 3 now records **when a result came from a different source than requested**. That was the bug I fixed. **It is the product.** The audit trail tells the customer "this answer came from a source you didn't ask for." In a compliance context that disclosure *is* the audit trail.
-
-### Brutal honesty about the risk
-
-This is a **long sales cycle with a hard deadline**. Buyers are enterprises and public bodies; procurement takes 6–18 months. To matter by Dec 2027 you need the first pilot signed in **Q1–Q2 2027**, which means the product must be demonstrable by **end of 2026**. That is aggressive but real — and the deadline is not yours to move.
-
-Also: you cannot become a notified body, and you should not try. Sell the *evidence*, not the certification.
-
----
-
-## Second opportunity: the Google CSE migration (short, tactical, cash now)
-
-Google Custom Search JSON API is **closed to new customers and terminates 2027-01-01**. Every integration must move. `/search.json` already matches SerpAPI's response shape — verified live in this session.
-
-**Sell:** a migration service + drop-in compatibility layer. Paid onboarding, not a subscription. This is the only idea here with revenue in **weeks**, because the deadline is 2 months out and the work is bounded.
-
-**Why low competition:** incumbents want you to adopt *their* API and rewrite. Jiro's pitch is "change your base URL and your params, keep your response parser."
-
----
-
-## Third: private-corpus federation for regulated industries
-
-The gap: open-web search and private-corpus search are usually separate products. Jiro combines both with one provenance trail — verify any tool's current scope in its own docs.
-
-**Who pays:** law firms (case law + open web), pharma (regulatory filings + literature), banks (internal policy + market data), insurance.
-
-**Why jiro:** multi-engine + structured extraction + `jiro/graph/` + the provenance log from opportunity #1. It's a superset of opportunity #1 with a higher price point and a narrower buyer.
-
-**Risk:** every one of those verticals already has a specialist. You'd be entering as a generalist. Only pursue *after* #1 lands a reference customer.
-
----
-
-## Ideas I considered and rejected
-
-Stated so you don't spend time on them:
-
-| Idea | Why rejected |
-|---|---|
-| **Out-index search incumbents on quality** | Requires owning an index. You scraped 76.7% substituted results — you cannot win this. |
-| **Cheaper search API** | Race to the bottom; you cannot undercut to zero and pay rent. |
-| **MCP tool marketplace** | MCP is the *channel*, not the product. Tools are free; nobody pays for a connector. |
-| **"AI research assistant"** | Crowded with funded players. No structural edge. |
-| **Selling the graph/orchestration layer alone** | Real tech, no buyer with a budget line item yet. It's an ingredient, not a SKU. |
-| **Certification / becoming a notified body** | Regulatory, capital-intensive, not a software business. |
-
----
-
-## Ranking by (money × low competition × speed to revenue)
-
-| Field | Competition | Buyer urgency | Revenue speed | Verdict |
-|---|---|---|---|---|
-| **AI Act Art. 12 provenance** | **Very low** | **Legally forced, Dec 2027** | Slow (12–18mo) | **Bet the company here** |
-| **Google CSE migration** | Low | Forced, Jan 2027 | **Fast (weeks)** | Fund the above |
-| **Private-corpus federation** | Medium | High | Slow | Second act |
-| Air-gapped deployment | Low | High | Medium | Attach to #1 as a SKU |
-
----
-
-## The 90-day starting move
-
-1. **Ship `jiro provenance --export-a12`** mapping Article 12(3)(a)–(d) to jiro's existing logs. Most of the data already exists; the work is the export format, retention lock, and tamper-evidence.
-2. **Publish the Article 12 mapping document** — clause by clause, showing how jiro satisfies each. This is the sales asset; buyers' compliance teams will read it before they talk to you.
-3. **Sign one design partner** in a regulated EU vertical — free or cheap, in exchange for a case study and the right to cite them.
-4. **Run the CSE migration offer in parallel** for near-term cash.
-
-**The one-line pitch:** *"The EU requires you to log which source your AI retrieved each answer from, starting December 2027. Jiro hands you that log — and it runs on your own hardware."*
-
----
-
-*Sources: EU AI Act [Article 12](https://artificialintelligenceact.eu/article/12/), [Article 19](https://artificialintelligenceact.eu/article/19/), [implementation timeline](https://artificialintelligenceact.eu/implementation-timeline/) (updated 2026-08-31) · [Google CSE](https://developers.google.com/custom-search/v1/overview) · Jiro measurements from `JIRO_MARKET_RANKING.md`, verified 2026-10-22.*
+**Related primary sources:** [Google CSE overview](https://developers.google.com/custom-search/v1/overview) ·
+[EU AI Act Article 12](https://artificialintelligenceact.eu/article/12/) ·
+[Article 19](https://artificialintelligenceact.eu/article/19/) ·
+[implementation timeline](https://artificialintelligenceact.eu/implementation-timeline/).

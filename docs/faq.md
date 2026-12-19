@@ -33,9 +33,11 @@ and Jiro fell back. The response says so: `search_metadata.engine_requested`,
 fallback as the requested engine.
 
 **Google keeps returning 429.**
-Datacenter IPs get challenged. Use `engine: auto` or DuckDuckGo/Bing, or add a
-residential proxy under `scraping.proxy`. See [performance.md](performance.md)
-for the circuit breaker settings.
+Search engines can return 429s, CAPTCHAs or blocks depending on your IP, query and
+volume. Jiro records fallback in `search_metadata` and lets you retry with
+`engine: auto` or another engine. Per-engine block rates are not published yet.
+Proxy configuration lives under `scraping.proxy`; see [performance.md](performance.md)
+for circuit-breaker settings.
 
 **How fresh are results?**
 Whatever the engine serves. `fresh: true` bypasses Jiro's cache; it cannot make

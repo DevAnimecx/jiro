@@ -121,7 +121,7 @@ class TestManifest:
     def test_prompt_is_compact(self) -> None:
         manifest = build_manifest()
         prompt = manifest.prompt()
-        assert "25 tools" in prompt or f"{len(manifest.tools)} tools" in prompt
+        assert f"{len(manifest.tools)} tools" in prompt
         assert len(prompt) < len(manifest.to_json())
         for tool in manifest.tools:
             assert tool.safe_name in prompt
